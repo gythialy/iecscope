@@ -80,6 +80,16 @@ func (s *Store) Observe(a *iec.ASDU) {
 	}
 }
 
+// Get returns the current entry of one address. The second return is false when
+// nothing has been observed at that address, which is how a caller tells "no
+// value yet" from a value that happens to be empty.
+func (s *Store) Get(ioa uint32) (Entry, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	e, ok := s.byID[ioa]
+	return e, ok
+}
+
 // Snapshot returns the table ordered by CA then IOA.
 func (s *Store) Snapshot() []Entry {
 	s.mu.RLock()

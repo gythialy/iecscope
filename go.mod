@@ -5,6 +5,7 @@ go 1.27.3
 require (
 	github.com/egoist/mygo v0.10.0
 	github.com/gythialy/g60870 v0.2.0
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (

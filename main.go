@@ -1,8 +1,8 @@
 // Command iecscope is a cross-platform IEC 60870-5-101/104 test client.
 // It is a desktop app: the protocol work lives in g60870 and this repository
-// only adds the session wiring and the window. The one headless mode is the
-// patrol of F10.2, which is what an unattended run needs: connect, interrogate,
-// watch, log, and an exit code that says whether the run was clean.
+// only adds the session wiring and the window. Two modes are headless, because
+// what an unattended run needs is an exit code rather than a screen: the patrol
+// of F10.2, and `iecscope run plan.yaml`, the test plan of F8.1/F8.2.
 package main
 
 import (
@@ -22,6 +22,7 @@ import (
 
 	"github.com/gythialy/iecscope/internal/config"
 	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/plan"
 	"github.com/gythialy/iecscope/internal/session"
 	"github.com/gythialy/iecscope/internal/sim"
 )
@@ -43,6 +44,15 @@ type patrolOptions struct {
 }
 
 func run(args []string, out io.Writer) int {
+	// The one subcommand this command has. It is read before the window's flags
+	// so that a plan never has to share their namespace, and it never reaches
+	// the window path below.
+	if len(args) > 0 && args[0] == "run" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return plan.Command(ctx, args[1:], out)
+	}
+
 	fs := flag.NewFlagSet("iecscope", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:2404", "104 outstation address, host:port")
 	ca := fs.Int("ca", 1, "common address of the outstation")
