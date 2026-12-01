@@ -26,6 +26,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,8 +59,12 @@ var (
 // demand.
 type Master interface {
 	FileDirectory(ctx context.Context, ioa uint32) ([]iec.FileDirectory, error)
-	DownloadFile(ctx context.Context, ioa uint32) ([]byte, error)
-	UploadFile(ctx context.Context, ioa uint32, name string, data []byte) error
+	// DownloadFileTo hands each segment over as it arrives, so a file larger
+	// than memory is a file this client can still fetch.
+	DownloadFileTo(ctx context.Context, ioa uint32, w io.Writer) error
+	// UploadFileFrom reads from r and reports how much has gone out, which is
+	// what the progress line shows.
+	UploadFileFrom(ctx context.Context, ioa uint32, size uint32, r io.Reader, progress func(sent int)) error
 }
 
 // Entry is one directory entry as the pane lists it.
@@ -180,7 +185,9 @@ func Classify(err error) Outcome {
 		errors.Is(err, context.DeadlineExceeded),
 		errors.Is(err, context.Canceled):
 		return TimedOut
-	case errors.Is(err, station.ErrFileTransfer), errors.Is(err, station.ErrRefused):
+	case errors.Is(err, station.ErrFileRefused),
+		errors.Is(err, station.ErrFileTransfer),
+		errors.Is(err, station.ErrRefused):
 		return Refused
 	default:
 		return Failed
@@ -355,19 +362,34 @@ func (c *Client) Download(ctx context.Context, req DownloadRequest) (Saved, erro
 	err = c.do(ctx, "下载", name, func(ctx context.Context) (string, error) {
 		c.set(PhaseDownloading, 0, 0, path)
 		start := time.Now()
-		data, err := m.DownloadFile(ctx, req.IOA)
+		// A part file keeps a failed transfer from looking like a finished one:
+		// the rename only happens once every segment has landed.
+		part := path + ".part"
+		f, err := os.Create(part)
 		if err != nil {
 			return "", err
 		}
-		if limit := c.Limit(); limit > 0 && len(data) > limit {
-			return "", fmt.Errorf("%w: %d > %d 字节上限", ErrTooLarge, len(data), limit)
+		sink := &countingWriter{
+			w:     f,
+			limit: c.Limit(),
+			onWrite: func(n int) {
+				c.set(PhaseDownloading, n, 0, path)
+			},
 		}
-		if err := writeFile(path, data); err != nil {
+		err = m.DownloadFileTo(ctx, req.IOA, sink)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			_ = os.Remove(part)
 			return "", err
 		}
-		saved = Saved{Path: path, Bytes: len(data), Took: time.Since(start)}
-		c.set(PhaseDone, len(data), len(data), path)
-		return fmt.Sprintf("%d 字节 → %s", len(data), path), nil
+		if err := os.Rename(part, path); err != nil {
+			return "", err
+		}
+		saved = Saved{Path: path, Bytes: sink.n, Took: time.Since(start)}
+		c.set(PhaseDone, sink.n, sink.n, path)
+		return fmt.Sprintf("%d 字节 → %s", sink.n, path), nil
 	})
 	if err != nil {
 		return Saved{}, err
@@ -388,18 +410,29 @@ func (c *Client) Upload(ctx context.Context, req UploadRequest) error {
 	}
 	return c.do(ctx, "上传", name, func(ctx context.Context) (string, error) {
 		c.set(PhaseUploading, 0, 0, req.Path)
-		data, err := os.ReadFile(req.Path)
+		f, err := os.Open(req.Path)
 		if err != nil {
 			return "", err
 		}
-		if limit := c.Limit(); limit > 0 && len(data) > limit {
-			return "", fmt.Errorf("%w: %d > %d 字节上限", ErrTooLarge, len(data), limit)
-		}
-		if err := m.UploadFile(ctx, req.IOA, name, data); err != nil {
+		defer func() { _ = f.Close() }()
+		info, err := f.Stat()
+		if err != nil {
 			return "", err
 		}
-		c.set(PhaseDone, len(data), len(data), req.Path)
-		return fmt.Sprintf("%d 字节 → IOA %d", len(data), req.IOA), nil
+		// An upload knows its size before the first frame, so the limit is
+		// decided here rather than mid-transfer.
+		if limit := c.Limit(); limit > 0 && info.Size() > int64(limit) {
+			return "", fmt.Errorf("%w: %d > %d 字节上限", ErrTooLarge, info.Size(), limit)
+		}
+		size := uint32(info.Size())
+		err = m.UploadFileFrom(ctx, req.IOA, size, f, func(sent int) {
+			c.set(PhaseUploading, sent, int(size), req.Path)
+		})
+		if err != nil {
+			return "", err
+		}
+		c.set(PhaseDone, int(size), int(size), req.Path)
+		return fmt.Sprintf("%d 字节 → IOA %d", size, req.IOA), nil
 	})
 }
 
@@ -483,37 +516,33 @@ func (c *Client) record(r Result) {
 	c.results = append(c.results, r)
 }
 
+// countingWriter reports bytes as they land and stops a download that would
+// pass the limit, so an oversized file fails mid-transfer instead of filling
+// the disk first.
+type countingWriter struct {
+	w       io.Writer
+	limit   int
+	n       int
+	onWrite func(int)
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	if c.limit > 0 && c.n+len(p) > c.limit {
+		return 0, fmt.Errorf("%w: > %d 字节上限", ErrTooLarge, c.limit)
+	}
+	n, err := c.w.Write(p)
+	c.n += n
+	if c.onWrite != nil {
+		c.onWrite(c.n)
+	}
+	return n, err
+}
+
 // DefaultName derives a local file name for a download: the address and the
 // time it started, so a second download of the same address does not overwrite
 // the first.
 func DefaultName(ioa uint32, now time.Time) string {
 	return fmt.Sprintf("iecscope-file-%d-%s.bin", ioa, now.Format("20060102-150405"))
-}
-
-// writeFile writes data to path atomically: a temporary file in the same
-// directory, synced, then renamed over the target. A failed transfer therefore
-// leaves either the old file or nothing, never half a file.
-func writeFile(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".iecscope-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer func() { _ = os.Remove(name) }() // no-op once the rename succeeded
-
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
 }
 
 // oneLine keeps the first line of a wrapped protocol error: a result line has

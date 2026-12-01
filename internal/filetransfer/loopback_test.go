@@ -59,6 +59,8 @@ type memFiles struct {
 	readErr  error
 	uploads  int
 	uploaded []byte
+	readNOF  uint8
+	writeNOF uint8
 }
 
 func (m *memFiles) List(_ context.Context, ioa uint32) ([]station.FileEntry, error) {
@@ -68,25 +70,29 @@ func (m *memFiles) List(_ context.Context, ioa uint32) ([]station.FileEntry, err
 	if !ok {
 		return nil, station.ErrNoFiles
 	}
-	return []station.FileEntry{{Name: fmt.Sprintf("file-%d.bin", ioa), Size: uint32(len(data))}}, nil
+	// NOF 1 names the single file each address holds; the master sends it back
+	// when it selects one.
+	return []station.FileEntry{{NOF: 1, Name: fmt.Sprintf("file-%d.bin", ioa), Size: uint32(len(data))}}, nil
 }
 
-func (m *memFiles) Read(_ context.Context, ioa uint32) (string, []byte, error) {
+func (m *memFiles) Read(_ context.Context, ioa uint32, nof uint8) ([]byte, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.readNOF = nof
 	if m.readErr != nil {
-		return "", nil, m.readErr
+		return nil, m.readErr
 	}
 	data, ok := m.files[ioa]
 	if !ok {
-		return "", nil, fmt.Errorf("%w: no file at IOA %d", station.ErrNoFiles, ioa)
+		return nil, fmt.Errorf("%w: no file at IOA %d", station.ErrNoFiles, ioa)
 	}
-	return fmt.Sprintf("file-%d.bin", ioa), append([]byte(nil), data...), nil
+	return append([]byte(nil), data...), nil
 }
 
-func (m *memFiles) Write(_ context.Context, ioa uint32, _ string, data []byte) error {
+func (m *memFiles) Write(_ context.Context, ioa uint32, nof uint8, data []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.writeNOF = nof
 	m.uploads++
 	m.uploaded = append([]byte(nil), data...)
 	if m.files == nil {
@@ -258,7 +264,7 @@ func TestLoopbackUploadIsF6_3(t *testing.T) {
 // from a timeout against this peer — a g60870 gap that blocks one half of the
 // F6.2 acceptance, tracked as such rather than papered over here. When g60870
 // accepts the negative confirmation this test fails and must assert Refused.
-func TestLoopbackRefusedSelectFromG60870Outstation(t *testing.T) {
+func TestLoopbackRefusedSelectIsReported(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 
@@ -274,9 +280,8 @@ func TestLoopbackRefusedSelectFromG60870Outstation(t *testing.T) {
 		t.Fatal("a refused select reported success")
 	}
 	r := lastResult(t, client)
-	if r.Out != filetransfer.TimedOut {
-		t.Fatalf("the refused select surfaced as %s (%s); g60870 now reports the refusal, so this test must assert %s",
-			r.Out, r.Detail, filetransfer.Refused)
+	if r.Out != filetransfer.Refused {
+		t.Fatalf("the refused select surfaced as %s (%s), want %s", r.Out, r.Detail, filetransfer.Refused)
 	}
 	left, readErr := os.ReadDir(dir)
 	if readErr != nil {
@@ -399,8 +404,8 @@ func TestRefusedSelectIsItsOwnLine(t *testing.T) {
 	if r.Out != filetransfer.Refused {
 		t.Fatalf("the line is %s (%s), want %s", r.Out, r.Detail, filetransfer.Refused)
 	}
-	if !strings.Contains(r.Detail, "select refused") {
-		t.Fatalf("the line does not say the select was refused: %q", r.Detail)
+	if !strings.Contains(r.Detail, "refused") {
+		t.Fatalf("the line does not name the refusal: %q", r.Detail)
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, "denied.bin")); statErr == nil {
 		t.Fatal("a refused select wrote a file")

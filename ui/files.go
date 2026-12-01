@@ -125,7 +125,7 @@ func (a *App) fileSection(c *u.Context, p palette) {
 					TextColor(p.TextMuted).Shrink(0).SingleLine().Ellipsis("…")
 			}
 		})
-		u.Text(c, "g60870 的传主 API 整文件返回，因此这里只有阶段与字节数，没有百分比；单文件上限 "+
+		u.Text(c, "上传按已发/总长的比例显示；下载的站端不报总长，只显示已收字节。单文件上限 "+
 			byteSize(a.files.Limit())+"。").FontSize(typeLabel).TextColor(p.TextMuted).
 			SingleLine().Ellipsis("…")
 

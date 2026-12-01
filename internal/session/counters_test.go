@@ -7,7 +7,6 @@ package session_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -178,7 +177,9 @@ func TestLoopbackCounters(t *testing.T) {
 		t.Fatalf("counter interrogation: %v\n%s", err, h.report())
 	}
 
-	want := map[uint32]int32{501: 4321, 502: 77}
+	// Group 1 holds 501 only; 502 sits in group 2 and must not answer this
+	// request. The general request below picks up both.
+	want := map[uint32]int32{501: 4321}
 	counters := h.sess.Counters()
 	if len(counters) != len(want) {
 		t.Fatalf("folded %d counters, want %d: %+v", len(counters), len(want), counters)
@@ -240,21 +241,35 @@ func TestLoopbackCounters(t *testing.T) {
 		t.Fatalf("read-back counter = %+v, want 4321 with sequence 5 and the adjusted bit", last)
 	}
 
-	// A freeze request is refused by g60870 with a reason, and the fold is not
-	// touched by the refusal: the limitation is named instead of hidden.
-	before := len(h.sess.Counters())
-	err = h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 2, true, false)))
-	if err == nil {
-		t.Fatal("a freeze qualifier was accepted; g60870 v0.1.0 has no freeze storage")
+	// The general request selects every counter, which also proves the group
+	// filter above was not a coincidence.
+	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 5, false, false))); err != nil {
+		t.Fatalf("general counter interrogation: %v\n%s", err, h.report())
 	}
-	if !errors.Is(err, station.ErrBadQCC) {
-		t.Fatalf("freeze refusal = %v, want station.ErrBadQCC", err)
+	if got := len(h.sess.Counters()); got != 2 {
+		t.Fatalf("general request folded %d counters, want 2", got)
 	}
-	if got := len(h.sess.Counters()); got != before {
-		t.Fatalf("a refused freeze changed the fold: %d counters, was %d", got, before)
+
+	// A freeze is a request the station answers: one confirmation, no readings,
+	// and the snapshot is what a read of the same address returns afterwards.
+	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 1, true, false))); err != nil {
+		t.Fatalf("freeze: %v\n%s", err, h.report())
 	}
-	if got := lastResult(h.sess.Results(), "计数"); got.Out != session.Refused || got.Detail == "" {
-		t.Fatalf("freeze refusal recorded as %+v, want a refusal with a reason", got)
+	if got := lastResult(h.sess.Results(), "计数"); got.Out != session.Succeeded {
+		t.Fatalf("freeze recorded as %+v, want success", got)
+	}
+
+	// A reset zeroes the running counter and drops the snapshot, so the read
+	// that follows returns zero rather than the value the freeze captured.
+	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 1, false, true))); err != nil {
+		t.Fatalf("reset: %v\n%s", err, h.report())
+	}
+	afterReset, err := h.sess.ReadCommand(ctx, 501)
+	if err != nil {
+		t.Fatalf("read counter 501 after reset: %v\n%s", err, h.report())
+	}
+	if afterReset != "0" {
+		t.Fatalf("counter 501 after reset = %q, want 0", afterReset)
 	}
 
 	// A qualifier the standard reserves never reaches the wire at all.

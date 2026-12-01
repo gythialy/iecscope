@@ -249,17 +249,18 @@ func (s *Session) activateParameter(ctx context.Context, m *sdk.Master, ioa uint
 	})
 }
 
-// activation sends one parameter ASDU and reads both answers a station can give:
-// the activation confirmation, positive or negative, and the named refusal for an
-// address it does not hold. g60870's Master.SetParameter and ActivateParameter
-// match only the confirmation, so a station that refuses with cause 47 leaves the
-// caller waiting for T1; reporting that refusal instead is the difference between
-// a result line and a hang. The whole exchange still runs through the library's
-// own Exchange — only the answer predicate is ours.
+// activation sends one parameter ASDU and reads the answer: a positive or
+// negative confirmation, a termination, or one of the refusal causes. The
+// predicate is ours rather than Master.SetParameter's because the session wants
+// the ASDU back to name the cause in the result line; the wait itself is
+// g60870's Exchange, and since v0.2.0 it ends on a refusal instead of running to
+// T1, so this is no longer a workaround.
 func (s *Session) activation(ctx context.Context, m *sdk.Master, req *iec.ASDU) error {
 	got, err := m.Exchange(ctx, req, func(a *iec.ASDU) bool {
 		switch a.Cause.Reason {
-		case iec.COTActivationConfirm, iec.COTUnknownObjectAddress:
+		case iec.COTActivationConfirm, iec.COTActivationTerminated,
+			iec.COTUnknownType, iec.COTUnknownCause,
+			iec.COTUnknownCommonAddress, iec.COTUnknownObjectAddress:
 			return true
 		}
 		return false
@@ -270,7 +271,8 @@ func (s *Session) activation(ctx context.Context, m *sdk.Master, req *iec.ASDU) 
 	switch {
 	case got.Cause.Reason == iec.COTUnknownObjectAddress:
 		return fmt.Errorf("%w：站端没有 IOA %d 的参数（COT %d）", station.ErrRefused, req.Objects[0].Addr(), uint8(got.Cause.Reason))
-	case got.Cause.PN:
+	case got.Cause.PN, got.Cause.Reason == iec.COTUnknownType,
+		got.Cause.Reason == iec.COTUnknownCause, got.Cause.Reason == iec.COTUnknownCommonAddress:
 		return fmt.Errorf("%w：%s", station.ErrRefused, got.Cause)
 	}
 	return nil

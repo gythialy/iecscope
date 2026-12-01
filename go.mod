@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/egoist/mygo v0.10.0
-	github.com/gythialy/g60870 v0.1.0
+	github.com/gythialy/g60870 v0.2.0
 )
 
 require (

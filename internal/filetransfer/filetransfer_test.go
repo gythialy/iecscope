@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,6 @@ type fakeMaster struct {
 
 	dirs, reads, writes int
 	uploaded            []byte
-	uploadName          string
 }
 
 func (f *fakeMaster) FileDirectory(context.Context, uint32) ([]iec.FileDirectory, error) {
@@ -45,24 +45,48 @@ func (f *fakeMaster) FileDirectory(context.Context, uint32) ([]iec.FileDirectory
 	return append([]iec.FileDirectory(nil), f.entries...), nil
 }
 
-func (f *fakeMaster) DownloadFile(context.Context, uint32) ([]byte, error) {
+func (f *fakeMaster) DownloadFileTo(_ context.Context, _ uint32, w io.Writer) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.reads++
-	if f.readErr != nil {
-		return nil, f.readErr
+	data := append([]byte(nil), f.data...)
+	err := f.readErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
 	}
-	return append([]byte(nil), f.data...), nil
+	// Deliver in pieces, the way a real transfer does: a single Write would not
+	// exercise the progress path or the limit.
+	const segment = 7
+	for off := 0; off < len(data); off += segment {
+		end := min(off+segment, len(data))
+		if _, err := w.Write(data[off:end]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func (f *fakeMaster) UploadFile(_ context.Context, _ uint32, name string, data []byte) error {
+func (f *fakeMaster) UploadFileFrom(_ context.Context, _ uint32, size uint32, r io.Reader, progress func(int)) error {
+	f.mu.Lock()
+	f.writes++
+	err := f.putErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	if uint32(len(data)) != size {
+		return fmt.Errorf("size %d does not match the %d octets read", size, len(data))
+	}
+	if progress != nil {
+		progress(len(data))
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.writes++
-	if f.putErr != nil {
-		return f.putErr
-	}
-	f.uploadName, f.uploaded = name, append([]byte(nil), data...)
+	f.uploaded = data
 	return nil
 }
 
@@ -402,8 +426,8 @@ func TestUploadSendsTheFile(t *testing.T) {
 	if string(f.uploaded) != "telecontrol" {
 		t.Fatalf("the station received %q, want %q", f.uploaded, "telecontrol")
 	}
-	if f.uploadName != "upload.bin" {
-		t.Fatalf("the upload named %q, want the local file name", f.uploadName)
+	if r := lastResult(t, c); !strings.Contains(r.Target, "upload.bin") {
+		t.Fatalf("the upload line names %q, want the local file name", r.Target)
 	}
 	if r := lastResult(t, c); r.Out != filetransfer.OK || !strings.Contains(r.Detail, "IOA 9") {
 		t.Fatalf("the upload line is %+v, want success naming the address", r)

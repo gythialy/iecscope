@@ -237,26 +237,39 @@ func Test101OverTCPCarrier(t *testing.T) {
 }
 
 // Test101LinkAddressWidthComesFromTheProfile checks the profile really decides
-// the address width: one octet is accepted and carried, two — which g60870's
-// FT1.2 framing does not implement — is refused by name instead of producing
-// frames the peer would reject.
+// the address width. One and two octets are both legal on the wire since g60870
+// v0.2.0; anything else is refused by name rather than encoded as something the
+// peer would reject.
 func Test101LinkAddressWidthComesFromTheProfile(t *testing.T) {
 	ctx := t.Context()
 
-	wide := testProfile101()
-	wide.LinkAddrLen = 2
+	// A width the framing cannot produce is refused before a dial is attempted,
+	// so the address in the request never has to be reachable.
+	bad := testProfile101()
+	bad.LinkAddrLen = 3
 	h := newHarness()
-	err := h.sess.Connect(ctx, params101("127.0.0.1:1", wide, session.Carrier{Kind: session.CarrierTCP, LinkAddr: 1}))
+	err := h.sess.Connect(ctx, params101("127.0.0.1:1", bad, session.Carrier{Kind: session.CarrierTCP, LinkAddr: 1}))
 	if err == nil {
 		_ = h.sess.Disconnect(context.Background())
-		t.Fatalf("a two-octet link address was accepted")
+		t.Fatalf("a three-octet link address was accepted")
 	}
-	if !strings.Contains(err.Error(), "链路地址长度") || !strings.Contains(err.Error(), "1 字节") {
-		t.Fatalf("error %q does not name the address-width limit", err.Error())
+	if !strings.Contains(err.Error(), "链路地址长度") {
+		t.Fatalf("error %q does not name the address width", err.Error())
 	}
 	if state, reason := h.sess.State(); state != session.Closed || reason == "" {
 		t.Fatalf("state %s (%q), want closed with the reason named", state, reason)
 	}
+
+	// Two octets pass validation: the dial is attempted and fails on the port,
+	// which is a different error and proves the width was not the blocker.
+	wide := testProfile101()
+	wide.LinkAddrLen = 2
+	h2 := newHarness()
+	err = h2.sess.Connect(ctx, params101("127.0.0.1:1", wide, session.Carrier{Kind: session.CarrierTCP, LinkAddr: 1}))
+	if err != nil && strings.Contains(err.Error(), "链路地址长度") {
+		t.Fatalf("a two-octet link address was refused: %v", err)
+	}
+	_ = h2.sess.Disconnect(context.Background())
 }
 
 // Test101BalancedNeedsAnOwnAddress checks the profile's link procedure is
