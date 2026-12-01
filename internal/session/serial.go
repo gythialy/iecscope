@@ -117,12 +117,8 @@ func (c Carrier) masterOptions(ctx context.Context, p Params, rec *capture.Recor
 // budget. Only the physical line — where the octets go and how fast — comes
 // from the serial section.
 func (c Carrier) open101(ctx context.Context, p Params, rec *capture.Recorder) (link.Conn, error) {
-	if p.Profile.LinkAddrLen != 1 {
-		// g60870 frames one link-address octet: L = len(ASDU) + 3 and
-		// Frame.Addr is a byte. A two-octet address would be encoded as one,
-		// and the peer would reject every frame. Saying so beats a session
-		// that never gets past the link reset.
-		return nil, fmt.Errorf("IEC 101 链路地址长度 %d 字节：g60870 的 FT1.2 只按 1 字节编解码，请把链路地址长度改为 1", p.Profile.LinkAddrLen)
+	if p.Profile.LinkAddrLen != 1 && p.Profile.LinkAddrLen != 2 {
+		return nil, fmt.Errorf("IEC 101 链路地址长度 %d 字节：只支持 1 或 2 字节", p.Profile.LinkAddrLen)
 	}
 	if p.Profile.Mode == profile.Balanced && c.OwnAddr == 0 {
 		// Balanced mode makes this end a station with an address of its own,

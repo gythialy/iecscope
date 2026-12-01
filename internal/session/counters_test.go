@@ -7,7 +7,6 @@ package session_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -172,13 +171,27 @@ func TestLoopbackCounters(t *testing.T) {
 	dial(t, ctx, h, remote.addr)
 	remote.wait(t)
 
+	// A qualifier the standard reserves never reaches the wire at all. This runs
+	// before any other request: an answer still in flight would otherwise land
+	// between the two counts.
+	frames := txRows(h)
+	if err := h.sess.CounterInterrogateCommand(ctx, 0x25); err == nil ||
+		!strings.Contains(err.Error(), "限定词") {
+		t.Fatalf("reserved qualifier = %v, want a refusal naming the qualifier", err)
+	}
+	if got := txRows(h); got != frames {
+		t.Fatalf("a reserved qualifier sent %d frames", got-frames)
+	}
+
 	// A group 1 request: the outstation answers with its counter points, one frame
 	// each, closed by the activation termination.
 	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 1, false, false))); err != nil {
 		t.Fatalf("counter interrogation: %v\n%s", err, h.report())
 	}
 
-	want := map[uint32]int32{501: 4321, 502: 77}
+	// Group 1 holds 501 only; 502 sits in group 2 and must not answer this
+	// request. The general request below picks up both.
+	want := map[uint32]int32{501: 4321}
 	counters := h.sess.Counters()
 	if len(counters) != len(want) {
 		t.Fatalf("folded %d counters, want %d: %+v", len(counters), len(want), counters)
@@ -208,8 +221,9 @@ func TestLoopbackCounters(t *testing.T) {
 		t.Error("the single point at 100 was folded as a counter")
 	}
 	// One result line per counter plus the closing line naming the qualifier: the
-	// acceptance asks for a summary per address.
-	if got := countResults(h.sess.Results(), "计数"); got != len(want)+1 {
+	// acceptance asks for a summary per address. Only the successful lines are
+	// counted — the reserved-qualifier refusal above is also a counter line.
+	if got := countSucceeded(h.sess.Results(), "计数"); got != len(want)+1 {
 		t.Fatalf("recorded %d counter result lines, want %d:\n%v", got, len(want)+1, h.sess.Results())
 	}
 
@@ -240,31 +254,35 @@ func TestLoopbackCounters(t *testing.T) {
 		t.Fatalf("read-back counter = %+v, want 4321 with sequence 5 and the adjusted bit", last)
 	}
 
-	// A freeze request is refused by g60870 with a reason, and the fold is not
-	// touched by the refusal: the limitation is named instead of hidden.
-	before := len(h.sess.Counters())
-	err = h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 2, true, false)))
-	if err == nil {
-		t.Fatal("a freeze qualifier was accepted; g60870 v0.1.0 has no freeze storage")
+	// The general request selects every counter, which also proves the group
+	// filter above was not a coincidence.
+	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 5, false, false))); err != nil {
+		t.Fatalf("general counter interrogation: %v\n%s", err, h.report())
 	}
-	if !errors.Is(err, station.ErrBadQCC) {
-		t.Fatalf("freeze refusal = %v, want station.ErrBadQCC", err)
-	}
-	if got := len(h.sess.Counters()); got != before {
-		t.Fatalf("a refused freeze changed the fold: %d counters, was %d", got, before)
-	}
-	if got := lastResult(h.sess.Results(), "计数"); got.Out != session.Refused || got.Detail == "" {
-		t.Fatalf("freeze refusal recorded as %+v, want a refusal with a reason", got)
+	if got := len(h.sess.Counters()); got != 2 {
+		t.Fatalf("general request folded %d counters, want 2", got)
 	}
 
-	// A qualifier the standard reserves never reaches the wire at all.
-	frames := txRows(h)
-	err = h.sess.CounterInterrogateCommand(ctx, 0x25)
-	if err == nil || !strings.Contains(err.Error(), "限定词") {
-		t.Fatalf("reserved qualifier = %v, want a refusal naming the qualifier", err)
+	// A freeze is a request the station answers: one confirmation, no readings,
+	// and the snapshot is what a read of the same address returns afterwards.
+	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 1, true, false))); err != nil {
+		t.Fatalf("freeze: %v\n%s", err, h.report())
 	}
-	if got := txRows(h); got != frames {
-		t.Fatalf("a reserved qualifier sent %d frames", got-frames)
+	if got := lastResult(h.sess.Results(), "计数"); got.Out != session.Succeeded {
+		t.Fatalf("freeze recorded as %+v, want success", got)
+	}
+
+	// A reset zeroes the running counter and drops the snapshot, so the read
+	// that follows returns zero rather than the value the freeze captured.
+	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 1, false, true))); err != nil {
+		t.Fatalf("reset: %v\n%s", err, h.report())
+	}
+	afterReset, err := h.sess.ReadCommand(ctx, 501)
+	if err != nil {
+		t.Fatalf("read counter 501 after reset: %v\n%s", err, h.report())
+	}
+	if afterReset != "0" {
+		t.Fatalf("counter 501 after reset = %q, want 0", afterReset)
 	}
 }
 
@@ -279,6 +297,17 @@ func mustQCC(t *testing.T, group int, freeze, reset bool) session.CounterQCC {
 
 func isCounter(t iec.TypeID) bool {
 	return t == iec.MITNA1 || t == iec.MITTA1 || t == iec.MITTBB1
+}
+
+// countSucceeded counts the result lines of one kind that reached the station.
+func countSucceeded(rows []session.Result, kind string) int {
+	n := 0
+	for _, r := range rows {
+		if r.Kind == kind && r.Out == session.Succeeded {
+			n++
+		}
+	}
+	return n
 }
 
 // countResults counts the result lines of one command kind.

@@ -124,9 +124,9 @@ func TestObjectsPaneHasFileTransfer(t *testing.T) {
 	if !tt.HasText("还没有目录：先按 IOA 列一次。") {
 		t.Fatalf("the empty directory hint is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
-	// The pane states the limits of the API underneath instead of leaving the
-	// operator to discover them: whole-file transfers have no percentage.
-	if !hasPrefix(tt.Texts(), "g60870 的传主 API 整文件返回") {
+	// The pane states what the progress line can show: an upload knows its total,
+	// a download does not, because the station never announces one.
+	if !hasPrefix(tt.Texts(), "上传按已发/总长的比例显示") {
 		t.Fatalf("the progress note is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 

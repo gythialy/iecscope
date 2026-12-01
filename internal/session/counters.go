@@ -5,15 +5,11 @@ package session
 // instead of one line per frame.
 //
 // The request qualifier (QCC) has two halves and the pane edits both: the low
-// five bits name the counter group (1..4, or 5 for the general request) and the
-// top two bits carry the treatment of the counter values (freeze, freeze and
-// reset, reset). g60870 v0.1.0 refuses a QCC with any of the treatment bits set
-// (station.ErrBadQCC) because its outstation keeps no freeze storage, so a freeze
-// request reaches the wire only as a refusal that names the reason. The frozen
-// value itself does travel: a counter whose binary counter reading carries the
-// sequence and adjusted bits comes back byte for byte, both in the counter
-// interrogation answer and in a C_RD_NA_1 read of the same address, which is what
-// TestLoopbackCounters asserts.
+// six bits name the counter group (1..4, or 5 for the general request) and the
+// top two carry what to do with the counter values — read, freeze, freeze and
+// reset, reset. Since g60870 v0.2.0 the station keeps a frozen snapshot, so all
+// four reach the wire and a counter read after a freeze returns what the freeze
+// captured until the next freeze or reset.
 
 import (
 	"context"
