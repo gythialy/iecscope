@@ -7,12 +7,14 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -157,9 +159,7 @@ func (s *Store) Save(name string, set Set) error {
 		if err := json.Unmarshal(buf, &merged); err != nil {
 			return fmt.Errorf("config: %w", err)
 		}
-		for k, v := range extra {
-			merged[k] = v
-		}
+		maps.Copy(merged, extra)
 		if buf, err = json.MarshalIndent(merged, "", "  "); err != nil {
 			return fmt.Errorf("config: %w", err)
 		}
@@ -251,7 +251,7 @@ func (s *Store) List() []Item {
 		item.Set = Set{Addr: doc.Addr, CA: doc.CA, Profile: doc.Profile.toProfile()}
 		items = append(items, item)
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
+	slices.SortFunc(items, func(a, b Item) int { return cmp.Compare(a.Name, b.Name) })
 	return items
 }
 

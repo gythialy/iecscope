@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -371,7 +370,7 @@ func (p *patrol) missing() (missing []uint32, answered int) {
 		}
 		missing = append(missing, ioa)
 	}
-	sort.Slice(missing, func(i, j int) bool { return missing[i] < missing[j] })
+	slices.Sort(missing)
 	return missing, answered
 }
 

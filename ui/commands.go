@@ -303,8 +303,8 @@ func (a *App) parameterSection(c *u.Context, p palette) {
 		}
 		for _, kind := range session.ParameterKinds {
 			label := session.ParameterKindName(kind)
-			if i := strings.Index(label, " · "); i > 0 {
-				label = label[:i]
+			if before, _, ok := strings.Cut(label, " · "); ok && before != "" {
+				label = before
 			}
 			if a.cmd.paramKind == kind {
 				label = "· " + label

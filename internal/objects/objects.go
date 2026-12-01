@@ -4,10 +4,11 @@
 package objects
 
 import (
+	"cmp"
 	"encoding/csv"
 	"fmt"
 	"io"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,11 +99,11 @@ func (s *Store) Snapshot() []Entry {
 		out = append(out, e)
 	}
 	s.mu.RUnlock()
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CA != out[j].CA {
-			return out[i].CA < out[j].CA
+	slices.SortFunc(out, func(a, b Entry) int {
+		if a.CA != b.CA {
+			return cmp.Compare(a.CA, b.CA)
 		}
-		return out[i].IOA < out[j].IOA
+		return cmp.Compare(a.IOA, b.IOA)
 	})
 	return out
 }

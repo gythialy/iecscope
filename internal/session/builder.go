@@ -16,6 +16,7 @@ package session
 // can be the receiving end.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -117,7 +118,7 @@ func ParseHex(text string, fl iec.FieldLengths) (Frame, error) {
 	}
 
 	f := Frame{
-		Bytes:   append([]byte(nil), b...),
+		Bytes:   bytes.Clone(b),
 		Type:    a.Type,
 		Cause:   a.Cause,
 		CA:      a.CA,

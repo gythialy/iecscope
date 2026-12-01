@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -376,7 +377,7 @@ func (o *Outstation) SetPoint(p Point) error {
 		o.points = append(o.points, prepared)
 		sortPoints(o.points)
 	}
-	sessions := append([]*station.Outstation(nil), o.sessions...)
+	sessions := slices.Clone(o.sessions)
 	o.mu.Unlock()
 
 	var errs error
@@ -440,7 +441,7 @@ func (o *Outstation) Served() int {
 // master interrogated the table rather than only that the link came up.
 func (o *Outstation) Stats() station.Stats {
 	o.mu.Lock()
-	sessions := append([]*station.Outstation(nil), o.sessions...)
+	sessions := slices.Clone(o.sessions)
 	o.mu.Unlock()
 
 	var sum station.Stats
@@ -484,7 +485,7 @@ func (o *Outstation) Close() error {
 	}
 	o.closed = true
 	ln := o.ln
-	sessions := append([]*station.Outstation(nil), o.sessions...)
+	sessions := slices.Clone(o.sessions)
 	o.mu.Unlock()
 
 	if ln != nil {

@@ -4,6 +4,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -333,7 +334,7 @@ func row(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 		At:     e.Time,
 		Dir:    ledger.Rx,
 		Length: len(e.PDU),
-		Raw:    append([]byte(nil), e.PDU...),
+		Raw:    bytes.Clone(e.PDU),
 	}
 	if e.Dir == capture.DirOut {
 		r.Dir = ledger.Tx
