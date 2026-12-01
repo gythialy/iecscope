@@ -35,6 +35,8 @@ const (
 	panelCommands
 	panelBuilder
 	panelDetail
+	panelRedundancy
+	panelSimulation
 )
 
 var panelLabels = []struct {
@@ -48,6 +50,8 @@ var panelLabels = []struct {
 	{panelBuilder, "构造", iconBuilder},
 	{panelDetail, "详情", iconDetail},
 	{panelObjects, "对象", iconObjects},
+	{panelRedundancy, "冗余", iconRedundancy},
+	{panelSimulation, "模拟", iconSimulation},
 }
 
 // The transmission switches. Index 0 is the plain carrier of its protocol;
@@ -654,8 +658,22 @@ func (a *App) checkTLS(bad func(string, string)) {
 }
 
 // objectsPanel is the information object table from F5.1, with the CSV export
-// from F5.3. Times are UTC; the switch to local is a later slice.
+// from F5.3 and the file transfer of F6.1-F6.3 beside it. Times are UTC; the
+// switch to local is a later slice.
+//
+// The two belong together: a file transfer starts from the object that names the
+// station's storage, so the address the table shows is the address the transfer
+// selects.
 func (a *App) objectsPanel(c *u.Context, p palette) {
+	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
+		a.objectsTable(c, p)
+		a.fileSection(c, p)
+	})
+}
+
+// objectsTable is the table itself: one row per information object the session
+// has seen, newest values.
+func (a *App) objectsTable(c *u.Context, p palette) {
 	rows := a.Sess.Objects().Snapshot()
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).Children(func() {
 		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Sunken).

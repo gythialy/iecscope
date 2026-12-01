@@ -10,9 +10,12 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/filetransfer"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/record"
+	"github.com/gythialy/iecscope/internal/redundancy"
 	"github.com/gythialy/iecscope/internal/session"
+	"github.com/gythialy/iecscope/internal/sim"
 )
 
 // visibleRows bounds what one frame draws. The buffer keeps far more; drawing
@@ -40,6 +43,23 @@ type App struct {
 	rec    *record.Recorder
 	replay replayState
 
+	// F6: the file transfer client and the section's fields. The client holds no
+	// master: it is pointed at the session's on every operation, so a pane that
+	// is not connected says so instead of transferring into a void.
+	files *filetransfer.Client
+	file  fileForm
+
+	// F7.1: the redundant session, nil unless the operator opened one, and the
+	// fields that describe it.
+	dual *redundancy.Dual
+	red  redundancyForm
+
+	// F10: the simulated outstation and the patrol.
+	sim       *sim.Outstation
+	simCancel context.CancelFunc
+	simF      simForm
+	patrol    patrolForm
+
 	// Sets is the parameter set store; nil when the config directory could not
 	// be opened, in which case the section says so instead of pretending.
 	Sets     *configStore
@@ -60,6 +80,8 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
 	a := &App{
 		Rows: rows, Sess: s, Sets: sets,
 		form: newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+		files: filetransfer.New(nil), file: newFileForm(),
+		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 	}
 	a.refreshSets()
 	return a
@@ -77,6 +99,16 @@ func (a *App) redraw() {
 
 // Redraw asks for a frame; safe from any goroutine.
 func (a *App) Redraw() { a.redraw() }
+
+// once runs fn on the UI thread when the window has one, and inline when it does
+// not — which is how a panel stays testable without a window.
+func (a *App) once(fn func()) {
+	if a.update != nil {
+		a.update(fn)
+		return
+	}
+	fn()
+}
 
 // Connect dials with the current parameters. It blocks, so callers run it on a
 // goroutine of their own.
@@ -103,6 +135,10 @@ func (a *App) View(c *u.Context) {
 					a.BuilderPane(c, p)
 				case panelDetail:
 					a.detailPanel(c, p)
+				case panelRedundancy:
+					a.redundancyPanel(c, p)
+				case panelSimulation:
+					a.simulationPanel(c, p)
 				default:
 					a.filterbar(c, p)
 					a.telegrams(c, p)
@@ -199,6 +235,7 @@ func (a *App) header(c *u.Context, p palette) {
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 8).Children(func() {
 		a.cell(c, p, "时间", colTime, true)
 		a.cell(c, p, "向", colDir, true)
+		a.cell(c, p, "链路", colPath, true)
 		a.cell(c, p, "类型", colType, true)
 		a.cell(c, p, "COT", colCause, true)
 		a.cell(c, p, "CA", colCA, true)
@@ -240,6 +277,7 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row) {
 	btn.Children(func() {
 		a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
 		u.Text(c, r.Dir.String()).Width(colDir).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
+		a.dataCell(c, p, pathLabel(r.Path), colPath)
 		a.dataCell(c, p, r.Type, colType)
 		a.dataCell(c, p, r.Cause, colCause)
 		a.dataCell(c, p, r.CA, colCA)
@@ -275,6 +313,16 @@ func (a *App) status(c *u.Context, p palette) {
 		}
 		u.Text(c, "时标 UTC").FontSize(typeLabel).TextColor(p.TextMuted)
 	})
+}
+
+// pathLabel renders the connection a frame came through. A single-plane session
+// has no planes to tell apart, so the column says so once rather than pretending
+// every frame came through an unnamed one.
+func pathLabel(path string) string {
+	if path == "" {
+		return "—"
+	}
+	return path
 }
 
 func stateInk(s session.State, p palette) u.Color {

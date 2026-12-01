@@ -344,6 +344,13 @@ func (s *Session) recorded(e capture.Entry) (ledger.Row, *iec.ASDU) {
 	s.mu.Lock()
 	fl, proto := s.fl, s.params.Carrier.Protocol()
 	s.mu.Unlock()
+	if fl == (iec.FieldLengths{}) {
+		// A session that has never been configured still records: a tap can be
+		// wired to a ledger before anything is dialled, and a redundant session
+		// taps frames a master it does not own dialled. Without the default the
+		// field widths are all zero and every frame decodes as unreadable.
+		fl = profile.IEC104.Fields()
+	}
 	return rowFor(e, fl, proto)
 }
 

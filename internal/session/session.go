@@ -81,6 +81,9 @@ type Session struct {
 	params  Params
 	master  *sdk.Master
 	cancel  context.CancelFunc
+	// stopper is how Disconnect tears down a master this session did not dial.
+	// It is set by Attach and nil for a master Connect built.
+	stopper func(context.Context) error
 
 	// notify is called from the recorder goroutine whenever a frame lands.
 	// The window turns it into a repaint.
@@ -209,18 +212,44 @@ func (s *Session) Connect(ctx context.Context, p Params) error {
 	return nil
 }
 
+// Attach installs a master this session did not dial, so a link built by another
+// layer — the redundant pair, for instance — serves the same state bar, command
+// panel and ledger as a single-plane one. stop is what Disconnect calls; nil
+// means the master's own Stop.
+//
+// The frame taps stay the caller's business: a redundant session taps each plane
+// through TapOn, which is what lets the ledger name the connection.
+func (s *Session) Attach(m *sdk.Master, stop func(context.Context) error) error {
+	if m == nil {
+		return errors.New("session: attach needs a master")
+	}
+	if s.Master() != nil {
+		return errors.New("session: already connected")
+	}
+	s.mu.Lock()
+	s.master, s.stopper = m, stop
+	s.mu.Unlock()
+	s.set(Ready, "")
+	return nil
+}
+
 // Disconnect stops the session. The ledger keeps every frame it already has.
 func (s *Session) Disconnect(ctx context.Context) error {
 	s.mu.Lock()
-	m, cancel := s.master, s.cancel
-	s.master, s.cancel = nil, nil
+	m, cancel, stop := s.master, s.cancel, s.stopper
+	s.master, s.cancel, s.stopper = nil, nil, nil
 	s.mu.Unlock()
 
 	if m == nil {
 		s.set(Idle, "")
 		return nil
 	}
-	err := m.Stop(ctx)
+	var err error
+	if stop != nil {
+		err = stop(ctx)
+	} else {
+		err = m.Stop(ctx)
+	}
 	if cancel != nil {
 		cancel()
 	}
@@ -271,8 +300,14 @@ func describe(err error) string {
 
 // tap turns one recorded frame into a ledger row and folds its objects into the
 // table. The frame is decoded once here, not twice.
-func (s *Session) tap(e capture.Entry) {
+func (s *Session) tap(e capture.Entry) { s.TapOn("", e) }
+
+// TapOn is tap with the connection the frame came through named. A redundant
+// session taps each plane through its own recorder, so the ledger says which
+// link carried a frame instead of presenting two links as one.
+func (s *Session) TapOn(plane string, e capture.Entry) {
 	r, asdu := s.recorded(e)
+	r.Path = plane
 	s.rows.Append(r)
 	if asdu != nil {
 		s.points.Observe(asdu)
