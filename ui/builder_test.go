@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	u "github.com/egoist/mygo/ui"
@@ -17,6 +19,17 @@ func builderApp() *App {
 	return New(ledger.New(64), session.New(ledger.New(64)), nil)
 }
 
+// descriptorRun counts the runs of the descriptor test. The registry a custom type
+// is installed in is the process's, so a fixed type id would make the second run
+// of the test fail on "already registered" instead of testing the pane.
+var descriptorRun atomic.Uint32
+
+// nextDescriptorID hands one run a custom type id of its own, inside the 200–249
+// window the standard leaves for user types.
+func nextDescriptorID() uint8 {
+	return uint8(200 + (descriptorRun.Add(1)-1)%50)
+}
+
 // TestBuilderPaneDraws is the smoke test of the pane F4.9–F4.11 share: it settles,
 // it previews the bytes of a frame before anything is sent, and it keeps the
 // refusal of an invalid frame in place.
@@ -24,7 +37,7 @@ func TestBuilderPaneDraws(t *testing.T) {
 	a := builderApp()
 	p := paletteFor(false)
 
-	tt := u.NewTester(func(c *u.Context) { a.BuilderPane(c, p) }, 1440, 760)
+	tt := u.NewTester(paneFrame(a, func(c *u.Context) { a.BuilderPane(c, p) }), 1440, 760)
 	tt.Frame()
 	if tt.FramePending() {
 		t.Fatal("the pane did not settle")
@@ -75,26 +88,27 @@ func TestBuilderPaneDescriptors(t *testing.T) {
 	a := builderApp()
 	p := paletteFor(false)
 	f := a.builder()
+	typ := nextDescriptorID()
 
-	f.desc = `{"type": 201, "elements": [{"name": "kind", "kind": "u8"}]}`
-	a.registerDescriptor(f)
+	f.desc = fmt.Sprintf(`{"type": %d, "elements": [{"name": "kind", "kind": "u8"}]}`, typ)
+	a.drawFrame(func() { a.registerDescriptor(f) })
 	if f.err != "" {
 		t.Fatalf("registering a valid definition failed: %s", f.err)
 	}
-	if got := f.note; !strings.Contains(got, "201") {
-		t.Fatalf("the pane reported %q, want the registered type", got)
+	if got := f.note; !strings.Contains(got, fmt.Sprint(typ)) {
+		t.Fatalf("the pane reported %q, want the registered type %d", got, typ)
 	}
 
 	// A standard type cannot be redefined, and the pane says why.
 	f.desc = `{"type": 1, "elements": [{"name": "x", "kind": "u8"}]}`
-	a.registerDescriptor(f)
+	a.drawFrame(func() { a.registerDescriptor(f) })
 	if f.err == "" {
 		t.Fatal("redefining M_SP_NA_1 was accepted")
 	}
 
-	tt := u.NewTester(func(c *u.Context) { a.BuilderPane(c, p) }, 1440, 760)
+	tt := u.NewTester(paneFrame(a, func(c *u.Context) { a.BuilderPane(c, p) }), 1440, 760)
 	tt.Frame()
-	if !tt.HasText("类型 201") {
+	if !tt.HasText(fmt.Sprintf("类型 %d", typ)) {
 		t.Fatalf("the registered type is not listed:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 }

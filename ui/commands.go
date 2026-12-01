@@ -226,22 +226,42 @@ func (a *App) counterQCC() session.CounterQCC {
 	return q
 }
 
+// endCommand clears the in-flight flag and asks for the frame that shows what the
+// command answered. Every send in this pane ends here.
+func (a *App) endCommand() {
+	a.mu.Lock()
+	a.busy = false
+	a.mu.Unlock()
+	a.redraw()
+}
+
+// commandError puts one refusal on the command form, under the lock.
+func (a *App) commandError(msg string) {
+	a.mu.Lock()
+	a.cmd.err = msg
+	a.mu.Unlock()
+}
+
 // sendCounter runs the counter interrogation off the UI thread.
 func (a *App) sendCounter() {
-	defer func() {
-		a.busy = false
-		a.redraw()
-	}()
+	defer a.endCommand()
+
+	a.mu.Lock()
 	qcc := a.counterQCC()
+	a.mu.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 
 	if err := a.Sess.CounterInterrogateCommand(ctx, uint8(qcc)); err != nil {
-		a.cmd.err = err.Error()
+		a.commandError(err.Error())
 		return
 	}
-	a.cmd.err = ""
-	a.notice = fmt.Sprintf("计数 %s：%d 个", qcc.String(), len(a.Sess.Counters()))
+	notice := fmt.Sprintf("计数 %s：%d 个", qcc.String(), len(a.Sess.Counters()))
+
+	a.mu.Lock()
+	a.cmd.err, a.notice = "", notice
+	a.mu.Unlock()
 }
 
 // parameterSection is F4.8: read, write and activate the parameter set of the
@@ -321,29 +341,36 @@ func paramHint(kind iec.ValueKind) string {
 
 // sendParameter runs one parameter operation off the UI thread.
 func (a *App) sendParameter() {
-	defer func() {
-		a.busy = false
-		a.redraw()
-	}()
+	defer a.endCommand()
+
+	a.mu.Lock()
 	ioa, err := strconv.ParseUint(a.cmd.paramIOA, 10, 32)
 	if err != nil {
 		a.cmd.err = "参数 IOA 需要整数"
+		a.mu.Unlock()
 		return
 	}
+	spec := session.ParameterSpec{
+		Op: a.cmd.paramOp, IOA: uint32(ioa), Kind: a.cmd.paramKind, Text: a.cmd.paramText,
+	}
+	target := a.cmd.paramIOA
+	a.mu.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 
-	value, err := a.Sess.ParameterCommand(ctx, session.ParameterSpec{
-		Op: a.cmd.paramOp, IOA: uint32(ioa), Kind: a.cmd.paramKind, Text: a.cmd.paramText,
-	})
+	value, err := a.Sess.ParameterCommand(ctx, spec)
+
+	a.mu.Lock()
 	if err != nil {
 		a.cmd.err = err.Error()
-		return
+	} else {
+		a.cmd.err = ""
+		if value != "" {
+			a.notice = fmt.Sprintf("参数 %s = %s", target, value)
+		}
 	}
-	a.cmd.err = ""
-	if value != "" {
-		a.notice = fmt.Sprintf("参数 %s = %s", a.cmd.paramIOA, value)
-	}
+	a.mu.Unlock()
 }
 
 func sbeLabel(sbe bool) string {
@@ -412,47 +439,62 @@ func (a *App) resultRow(c *u.Context, p palette, r session.Result) {
 	})
 }
 
-// send builds the object the form describes and runs it off the UI thread.
+// send builds the object the form describes and runs it off the UI thread. The
+// intent is read under the lock, the command is sent without it, and the answer
+// is stored under it: a station that never answers must not freeze the window.
 func (a *App) send() {
-	defer func() {
-		a.busy = false
-		a.redraw()
-	}()
+	defer a.endCommand()
 
+	a.mu.Lock()
 	ioa, err := strconv.ParseUint(a.cmd.ioa, 10, 32)
 	if err != nil {
 		a.cmd.err = "IOA 需要整数"
+		a.mu.Unlock()
 		return
 	}
+	kind, label, target, sbe := a.cmd.kind, a.cmd.kind.label(), a.cmd.ioa, a.cmd.sbe
+	var obj iec.Object
+	if kind != cmdInterrogate && kind != cmdRead {
+		obj, err = a.controlObject(uint32(ioa))
+		if err != nil {
+			a.cmd.err = err.Error()
+			a.mu.Unlock()
+			return
+		}
+	}
+	a.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 
-	switch a.cmd.kind {
+	switch kind {
 	case cmdInterrogate:
 		_ = a.Sess.InterrogateCommand(ctx, 20)
 	case cmdRead:
-		if v, err := a.Sess.ReadCommand(ctx, uint32(ioa)); err != nil {
-			a.cmd.err = err.Error()
-		} else {
-			a.cmd.err = ""
-			a.notice = "读 " + a.cmd.ioa + " = " + v
-		}
-	default:
-		obj, err := a.controlObject(uint32(ioa))
+		v, err := a.Sess.ReadCommand(ctx, uint32(ioa))
+
+		a.mu.Lock()
 		if err != nil {
 			a.cmd.err = err.Error()
-			return
+		} else {
+			a.cmd.err, a.notice = "", "读 "+target+" = "+v
 		}
-		if err := a.Sess.Command(ctx, a.cmd.kind.label(), a.cmd.ioa, obj, a.cmd.sbe); err != nil {
+		a.mu.Unlock()
+	default:
+		err := a.Sess.Command(ctx, label, target, obj, sbe)
+
+		a.mu.Lock()
+		if err != nil {
 			a.cmd.err = err.Error()
 		} else {
 			a.cmd.err = ""
 		}
+		a.mu.Unlock()
 	}
 }
 
-// controlObject turns the typed value into the object the chosen type wants.
+// controlObject turns the typed value into the object the chosen type wants. Its
+// caller holds the lock: it reads the fields the frame draws.
 func (a *App) controlObject(ioa uint32) (iec.Object, error) {
 	on := a.cmd.on
 	switch a.cmd.value {

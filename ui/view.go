@@ -1,11 +1,19 @@
 // Package ui draws the window from state. It never blocks: every network call
 // is handed to the session on a goroutine and the frame is rebuilt when the
 // session reports back.
+//
+// Two goroutines therefore share one state: the frame, and the operation a
+// button started. App.mu is the lock between them — a frame holds it for its
+// whole pass, an operation holds it around the fields it touches and never
+// across a call that waits — so a pane helper must not take it again, and an
+// operation asks for a frame only after it has let go.
 package ui
 
 import (
 	"context"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	u "github.com/egoist/mygo/ui"
@@ -24,7 +32,15 @@ const visibleRows = 400
 
 // App is the window's state. The view reads it and handlers change it; no
 // widget keeps its own copy of anything here.
+//
+// Two goroutines touch this state: the frame, and the operation a button starts,
+// because every one of those waits on the wire and cannot run on the frame that
+// drew the button. mu is the one lock between them: a frame holds it for its whole
+// pass, an operation holds it around the fields it reads or writes, and neither
+// holds it across a call that waits.
 type App struct {
+	mu sync.Mutex
+
 	Rows *ledger.Buffer
 	Sess *session.Session
 	Dark bool
@@ -70,9 +86,14 @@ type App struct {
 	// connectedWith is the set name the live session was opened with, so that
 	// deleting it while connected can be refused.
 	connectedWith string
-	update        func(func())
-	busy          bool
-	notice        string
+
+	// update is the way back to the UI thread, stored atomically because asking
+	// for a frame must not take mu: an operation that just wrote a field while
+	// holding it would otherwise recurse into the lock the frame is waiting for.
+	update atomic.Pointer[func(func())]
+
+	busy   bool
+	notice string
 }
 
 // New returns the window state.
@@ -88,34 +109,38 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
 }
 
 // SetUpdater hands the app the way back to the UI thread.
-func (a *App) SetUpdater(fn func(func())) { a.update = fn }
+func (a *App) SetUpdater(fn func(func())) { a.update.Store(&fn) }
 
-// redraw asks for a frame from any goroutine.
+// redraw asks for a frame from any goroutine. It reads the way back to the UI
+// thread atomically and calls it outside the lock: posting never waits on the
+// window, so a pane may ask for a frame while it is drawing one, and a finished
+// operation may ask for one the moment it releases mu.
 func (a *App) redraw() {
-	if a.update != nil {
-		a.update(func() {})
+	if fn := a.update.Load(); fn != nil {
+		(*fn)(func() {})
 	}
 }
 
 // Redraw asks for a frame; safe from any goroutine.
 func (a *App) Redraw() { a.redraw() }
 
-// once runs fn on the UI thread when the window has one, and inline when it does
-// not — which is how a panel stays testable without a window.
-func (a *App) once(fn func()) {
-	if a.update != nil {
-		a.update(fn)
-		return
-	}
-	fn()
-}
-
 // Connect dials with the current parameters. It blocks, so callers run it on a
 // goroutine of their own.
 func (a *App) Connect() { a.connect() }
 
 // View is the whole window.
-func (a *App) View(c *u.Context) {
+func (a *App) View(c *u.Context) { a.drawFrame(func() { a.view(c) }) }
+
+// drawFrame runs one drawing pass under the window's lock. Every read of the
+// mutable state above happens inside one of these, which is why a pane helper
+// never takes the lock itself: it is called from a frame, the only reader.
+func (a *App) drawFrame(draw func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	draw()
+}
+
+func (a *App) view(c *u.Context) {
 	p := paletteFor(a.Dark)
 	c.SetTheme(theme(a.Dark))
 	u.Column(c).Fill().FillHeight().Background(p.Surface).Children(func() {
@@ -352,11 +377,16 @@ func duration(d time.Duration) string {
 	return fmt.Sprintf("%gs", d.Seconds())
 }
 
-// connect, disconnect, interrogate and clockSync run off the UI thread.
+// connect, disconnect, interrogate and clockSync run off the UI thread. Each one
+// takes the lock for the fields it reads or writes and never across the call that
+// waits, so the frame keeps drawing while the wire is busy.
 func (a *App) connect() {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := a.Sess.Connect(ctx, a.Sess.Params()); err != nil {
+	err := a.Sess.Connect(ctx, a.Sess.Params())
+
+	a.mu.Lock()
+	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = ""
@@ -366,17 +396,26 @@ func (a *App) connect() {
 		a.applyFilter()
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }
 
 func (a *App) disconnect() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+
+	a.mu.Lock()
 	a.connectedWith = ""
-	if err := a.Sess.Disconnect(ctx); err != nil {
+	a.mu.Unlock()
+
+	err := a.Sess.Disconnect(ctx)
+
+	a.mu.Lock()
+	if err != nil {
 		a.notice = err.Error()
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }
 
@@ -384,23 +423,30 @@ func (a *App) interrogate() {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	took, err := a.Sess.Interrogate(ctx)
+
+	a.mu.Lock()
 	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = fmt.Sprintf("总召完成 · %d ms", took.Milliseconds())
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }
 
 func (a *App) clockSync() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := a.Sess.ClockSync(ctx); err != nil {
+	err := a.Sess.ClockSync(ctx)
+
+	a.mu.Lock()
+	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = "时钟同步完成"
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }

@@ -202,43 +202,45 @@ func durationOf(t time.Time) string {
 	return t.Format("15:04:05.000")
 }
 
-// openDual dials both planes and hands the master to the session, so the
-// command panel and the strip keep working across the switch.
-func (a *App) openDual() {
-	defer func() {
-		a.red.busy = false
-		a.redraw()
-	}()
+// endRed clears the pane's busy flag and asks for the frame that shows what the
+// operation found. Every redundant operation ends here.
+func (a *App) endRed() {
+	a.mu.Lock()
+	a.red.busy = false
+	a.mu.Unlock()
+	a.redraw()
+}
+
+// redNotice puts one line of wording on the pane, under the lock.
+func (a *App) redNotice(msg string) {
+	a.mu.Lock()
+	a.red.msg = msg
+	a.mu.Unlock()
+}
+
+// dualOptions turns the pane's fields into the group's options, or leaves the
+// reason it cannot in the pane. Its caller holds the lock.
+func (a *App) dualOptions() (redundancy.Options, bool) {
 	ca, err := strconv.Atoi(a.red.ca)
 	if err != nil || ca < 1 || ca > 65535 {
 		a.red.msg = "公共地址需要 1–65535"
-		return
+		return redundancy.Options{}, false
 	}
 	window, err := strconv.Atoi(a.red.window)
 	if err != nil || window <= 0 {
 		a.red.msg = "切换窗口需要正整数秒"
-		return
+		return redundancy.Options{}, false
 	}
 	antiFlap, err := strconv.Atoi(a.red.antiFlap)
 	if err != nil || antiFlap < 0 {
 		a.red.msg = "防抖间隔需要零或正整数秒"
-		return
+		return redundancy.Options{}, false
 	}
-
 	mode := gored.StandbyCold
 	if a.red.mode == 1 {
 		mode = gored.StandbyWarm
 	}
-
-	// The session decodes and displays what the dual master carries, so its
-	// parameters have to describe the new link before Attach makes it live.
-	params := a.Sess.Params()
-	params.Addr, params.CA = a.red.primary, uint16(ca)
-	a.Sess.SetParams(params)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
-	dual, err := redundancy.Open(ctx, redundancy.Options{
+	return redundancy.Options{
 		Primary:   a.red.primary,
 		Secondary: a.red.secondary,
 		CA:        uint16(ca),
@@ -246,18 +248,45 @@ func (a *App) openDual() {
 		Window:    time.Duration(window) * time.Second,
 		AntiFlap:  time.Duration(antiFlap) * time.Second,
 		Tap:       a.Sess.TapOn,
-	})
+	}, true
+}
+
+// openDual dials both planes and hands the master to the session, so the
+// command panel and the strip keep working across the switch. The dial itself
+// runs without the lock; only the fields it reads and the session it publishes
+// take it.
+func (a *App) openDual() {
+	defer a.endRed()
+
+	a.mu.Lock()
+	opts, ok := a.dualOptions()
+	a.mu.Unlock()
+	if !ok {
+		return
+	}
+
+	// The session decodes and displays what the dual master carries, so its
+	// parameters have to describe the new link before Attach makes it live.
+	params := a.Sess.Params()
+	params.Addr, params.CA = opts.Primary, opts.CA
+	a.Sess.SetParams(params)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	dual, err := redundancy.Open(ctx, opts)
 	if err != nil {
-		a.red.msg = err.Error()
+		a.redNotice(err.Error())
 		return
 	}
 	if err := a.Sess.Attach(dual.Master(), dual.Close); err != nil {
 		_ = dual.Close(context.Background())
-		a.red.msg = err.Error()
+		a.redNotice(err.Error())
 		return
 	}
-	a.dual = dual
-	a.red.msg = "双链路已打开"
+
+	a.mu.Lock()
+	a.dual, a.red.msg = dual, "双链路已打开"
+	a.mu.Unlock()
 	a.pollDual()
 }
 
@@ -265,36 +294,41 @@ func (a *App) openDual() {
 // and the refusal is what the pane reports: that is F7.1's flapping rule, not a
 // failure of the button.
 func (a *App) forceDual() {
-	defer func() {
-		a.red.busy = false
-		a.redraw()
-	}()
-	if a.dual == nil {
+	defer a.endRed()
+
+	a.mu.Lock()
+	dual := a.dual
+	a.mu.Unlock()
+	if dual == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := a.dual.Force(ctx); err != nil {
-		a.red.msg = err.Error()
+
+	if err := dual.Force(ctx); err != nil {
+		a.redNotice(err.Error())
 		return
 	}
-	a.red.msg = "已强制切换"
+	a.redNotice("已强制切换")
 }
 
 // closeDual tears the redundant session down. The session is disconnected first,
 // because Disconnect calls the dual's own Close through the attached stopper.
 func (a *App) closeDual() {
-	defer func() {
-		a.red.busy = false
-		a.redraw()
-	}()
+	defer a.endRed()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := a.Sess.Disconnect(ctx); err != nil {
-		a.red.msg = err.Error()
-	}
+
+	err := a.Sess.Disconnect(ctx)
+
+	a.mu.Lock()
 	a.dual = nil
-	a.red.msg = "双链路已断开"
+	if err != nil {
+		a.red.msg = err.Error()
+	} else {
+		a.red.msg = "双链路已断开"
+	}
+	a.mu.Unlock()
 }
 
 // pollDual asks for a frame on a grain while a redundant session is open: the
@@ -305,7 +339,10 @@ func (a *App) pollDual() {
 		t := time.NewTicker(redrawGrain)
 		defer t.Stop()
 		for range t.C {
-			if a.dual == nil {
+			a.mu.Lock()
+			open := a.dual != nil
+			a.mu.Unlock()
+			if !open {
 				return
 			}
 			a.redraw()

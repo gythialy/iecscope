@@ -277,64 +277,93 @@ func simIOAList(ioas []uint32) string {
 	return strings.Join(parts, ",")
 }
 
+// endSim clears the pane's busy flag and asks for the frame that shows what the
+// operation found. Every station operation ends here.
+func (a *App) endSim() {
+	a.mu.Lock()
+	a.simF.busy = false
+	a.mu.Unlock()
+	a.redraw()
+}
+
+// simNotice puts one line of wording on the pane, under the lock.
+func (a *App) simNotice(msg string) {
+	a.mu.Lock()
+	a.simF.msg = msg
+	a.mu.Unlock()
+}
+
 // startSim starts the simulated outstation from the pane's fields.
 func (a *App) startSim() {
-	defer func() {
-		a.simF.busy = false
-		a.redraw()
-	}()
+	defer a.endSim()
+
+	a.mu.Lock()
 	ca, err := strconv.Atoi(a.simF.ca)
 	if err != nil || ca < 1 || ca > 65535 {
 		a.simF.msg = "公共地址需要 1–65535"
+		a.mu.Unlock()
 		return
 	}
 	// The flow always starts with the row the editor describes: a station with
 	// no points is refused by sim.Listen rather than served empty, which is
 	// F10.1's "an explicit empty answer, not silence".
-	point, err := a.pointFromForm()
-	if err != nil {
-		a.simF.msg = err.Error()
+	point, perr := a.pointFromForm()
+	addr := strings.TrimSpace(a.simF.addr)
+	a.mu.Unlock()
+	if perr != nil {
+		a.simNotice(perr.Error())
 		return
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	o, err := sim.Listen(ctx, sim.Options{
-		Addr:   strings.TrimSpace(a.simF.addr),
+		Addr:   addr,
 		CA:     uint16(ca),
 		Points: []sim.Point{point},
 	})
 	if err != nil {
 		cancel()
-		a.simF.msg = err.Error()
+		a.simNotice(err.Error())
 		return
 	}
+
+	a.mu.Lock()
 	a.sim, a.simCancel = o, cancel
 	a.simF.msg = ""
 	// A patrol started from this pane defaults to the station this pane just
 	// started, which is the self-loop F10.1 describes.
 	a.patrol.addr = o.Addr()
+	a.mu.Unlock()
 }
 
-// stopSim stops the simulated outstation.
+// stopSim stops the simulated outstation. Closing it is the call that waits, so
+// it runs with the station taken out of the state first and the lock released.
 func (a *App) stopSim() {
-	defer func() {
-		a.simF.busy = false
-		a.redraw()
-	}()
-	if a.sim == nil {
+	defer a.endSim()
+
+	a.mu.Lock()
+	o, cancel := a.sim, a.simCancel
+	a.mu.Unlock()
+	if o == nil {
 		return
 	}
-	if err := a.sim.Close(); err != nil {
-		a.simF.msg = err.Error()
+	err := o.Close()
+	if cancel != nil {
+		cancel()
 	}
-	if a.simCancel != nil {
-		a.simCancel()
-	}
+
+	a.mu.Lock()
 	a.sim, a.simCancel = nil, nil
-	a.simF.msg = "模拟已停止"
+	if err != nil {
+		a.simF.msg = err.Error()
+	} else {
+		a.simF.msg = "模拟已停止"
+	}
+	a.mu.Unlock()
 }
 
-// pointFromForm parses the editor into one row of the point table.
+// pointFromForm parses the editor into one row of the point table. Its callers
+// hold the lock: it reads the text the frame draws.
 func (a *App) pointFromForm() (sim.Point, error) {
 	ioa, err := strconv.ParseUint(strings.TrimSpace(a.simF.ioa), 10, 32)
 	if err != nil {
@@ -352,26 +381,29 @@ func (a *App) pointFromForm() (sim.Point, error) {
 	return sim.Point{IOA: uint32(ioa), Kind: kind, Value: value, Group: group}, nil
 }
 
-// applyPoint adds or updates the row the editor describes.
+// applyPoint adds or updates the row the editor describes. The edit reaches the
+// station without the lock — SetPoint pushes it into every live session — and the
+// pane's line is written under it.
 func (a *App) applyPoint() {
-	defer func() {
-		a.simF.busy = false
-		a.redraw()
-	}()
+	defer a.endSim()
+
+	a.mu.Lock()
 	point, err := a.pointFromForm()
-	if err != nil {
-		a.simF.msg = err.Error()
+	out := a.sim
+	a.mu.Unlock()
+	switch {
+	case err != nil:
+		a.simNotice(err.Error())
+		return
+	case out == nil:
+		a.simNotice("先启动模拟，再编辑点表")
 		return
 	}
-	if a.sim == nil {
-		a.simF.msg = "先启动模拟，再编辑点表"
+	if err := out.SetPoint(point); err != nil {
+		a.simNotice(err.Error())
 		return
 	}
-	if err := a.sim.SetPoint(point); err != nil {
-		a.simF.msg = err.Error()
-		return
-	}
-	a.simF.msg = ""
+	a.simNotice("")
 }
 
 // startPatrol starts a patrol run on its own goroutine and its own log file.
@@ -427,14 +459,18 @@ func (a *App) startPatrol() {
 	go func() {
 		report, perr := sim.Patrol(ctx, opts)
 		_ = f.Close()
-		a.once(func() {
-			a.patrol.running = false
-			a.patrol.done = true
-			a.patrol.report = report
-			if perr != nil {
-				a.patrol.msg = perr.Error()
-			}
-		})
+		// The run wrote a log and reached its exit code; the pane's fields are
+		// the only thing left, and they are written under the lock the frame
+		// reads them with.
+		a.mu.Lock()
+		a.patrol.running = false
+		a.patrol.done = true
+		a.patrol.report = report
+		if perr != nil {
+			a.patrol.msg = perr.Error()
+		}
+		a.mu.Unlock()
+		a.redraw()
 	}()
 }
 

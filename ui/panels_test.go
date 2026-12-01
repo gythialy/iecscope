@@ -14,7 +14,9 @@ import (
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/redundancy"
 	"github.com/gythialy/iecscope/internal/session"
+	"github.com/gythialy/iecscope/internal/sim"
 )
 
 // panelApp is a window state with no configuration store and nothing connected:
@@ -32,6 +34,60 @@ func settle(t *testing.T, app *App, view func(*u.Context)) *u.Tester {
 		t.Fatal("the pane did not settle")
 	}
 	return tt
+}
+
+// paneFrame is the view of a test that draws one pane. The pane helpers are
+// lock-free because a frame already holds the window's lock, so a test's frame
+// takes it exactly as View does.
+func paneFrame(a *App, draw func(*u.Context)) func(*u.Context) {
+	return func(c *u.Context) { a.drawFrame(func() { draw(c) }) }
+}
+
+// state reads the window's fields under its lock. The operation a click starts
+// writes them from its own goroutine, so an unlocked read here would be a data
+// race rather than a stale value.
+func state[T any](a *App, read func() T) T {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return read()
+}
+
+// edit changes the window's fields under its lock, for the same reason.
+func edit(a *App, change func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	change()
+}
+
+// stationOf is a.sim together with the pane's wording, read under one lock.
+func stationOf(a *App) (*sim.Outstation, string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.sim, a.simF.msg
+}
+
+// simTable is the size of the point table and the pane's wording, read under one
+// lock: the two are what an edit reports, and reading them apart could pair a
+// count with the line of the next edit.
+func simTable(a *App) (points int, msg string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.sim != nil {
+		points = len(a.sim.Points())
+	}
+	return points, a.simF.msg
+}
+
+// patrolResult is a finished patrol's exit code and the pane's wording.
+func patrolResult(a *App) (code int, msg string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.patrol.report.Code, a.patrol.msg
+}
+
+// dualOf is a.dual, read under the window's lock.
+func dualOf(a *App) *redundancy.Dual {
+	return state(a, func() *redundancy.Dual { return a.dual })
 }
 
 // waitIdle waits until the pane reports no operation in flight, so an assertion
@@ -58,7 +114,7 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 func TestObjectsPaneHasFileTransfer(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	tt := settle(t, a, func(c *u.Context) { a.objectsPanel(c, p) })
+	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.objectsPanel(c, p) }))
 
 	for _, want := range []string{"信息对象", "文件传输", "列目录", "下载", "上传", "重试"} {
 		if !tt.HasText(want) {
@@ -79,7 +135,7 @@ func TestObjectsPaneHasFileTransfer(t *testing.T) {
 	if err := tt.Click("列目录"); err != nil {
 		t.Fatalf("click 列目录: %v", err)
 	}
-	waitIdle(t, func() bool { return a.file.busy })
+	waitIdle(t, func() bool { return state(a, func() bool { return a.file.busy }) })
 	if got := len(a.files.Results()); got <= before {
 		t.Fatalf("the pane recorded %d result lines, want more than %d", got, before)
 	}
@@ -119,7 +175,7 @@ func TestLedgerMarksTheConnection(t *testing.T) {
 func TestRedundancyPaneDraws(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	tt := settle(t, a, func(c *u.Context) { a.redundancyPanel(c, p) })
+	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.redundancyPanel(c, p) }))
 
 	for _, want := range []string{"双链路冗余", "主用地址", "备用地址", "切换窗口 (s)", "防抖间隔 (s)", "打开双链路"} {
 		if !tt.HasText(want) {
@@ -130,13 +186,13 @@ func TestRedundancyPaneDraws(t *testing.T) {
 		t.Fatalf("the empty state is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 	// A CA outside the protocol range is refused in place.
-	a.red.ca = "0"
+	edit(a, func() { a.red.ca = "0" })
 	if err := tt.Click("打开双链路"); err != nil {
 		t.Fatalf("click 打开双链路: %v", err)
 	}
-	waitIdle(t, func() bool { return a.red.busy })
-	if a.dual != nil {
-		_ = a.dual.Close(t.Context())
+	waitIdle(t, func() bool { return state(a, func() bool { return a.red.busy }) })
+	if dual := dualOf(a); dual != nil {
+		_ = dual.Close(t.Context())
 		t.Fatal("an invalid CA opened a redundant session")
 	}
 	tt.Frame()
@@ -150,8 +206,8 @@ func TestRedundancyPaneDraws(t *testing.T) {
 func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	a.simF.addr = "127.0.0.1:0"
-	tt := settle(t, a, func(c *u.Context) { a.simulationPanel(c, p) })
+	edit(a, func() { a.simF.addr = "127.0.0.1:0" })
+	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.simulationPanel(c, p) }))
 
 	for _, want := range []string{"站端模拟", "启动模拟", "点表编辑", "无人巡检", "开始巡检", "周期 (s)"} {
 		if !tt.HasText(want) {
@@ -164,16 +220,17 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	if err := tt.Click("启动模拟"); err != nil {
 		t.Fatalf("click 启动模拟: %v", err)
 	}
-	waitIdle(t, func() bool { return a.simF.busy })
-	if a.sim == nil {
-		t.Fatalf("the pane did not start a station: %s", a.simF.msg)
+	waitIdle(t, func() bool { return state(a, func() bool { return a.simF.busy }) })
+	station, msg := stationOf(a)
+	if station == nil {
+		t.Fatalf("the pane did not start a station: %s", msg)
 	}
 	t.Cleanup(func() {
-		if a.sim != nil {
-			_ = a.sim.Close()
+		if o, _ := stationOf(a); o != nil {
+			_ = o.Close()
 		}
 	})
-	addr := a.sim.Addr()
+	addr := station.Addr()
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("the pane reports the requested port %q, not the bound one", addr)
 	}
@@ -186,31 +243,33 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	}
 	// The patrol defaults to the station this pane just started, which is the
 	// self-loop F10.1 describes.
-	if a.patrol.addr != addr {
-		t.Fatalf("the patrol targets %q, want the station's address %q", a.patrol.addr, addr)
+	if target := state(a, func() string { return a.patrol.addr }); target != addr {
+		t.Fatalf("the patrol targets %q, want the station's address %q", target, addr)
 	}
 
 	// The editor adds a row, and a point whose value does not fit the kind is
 	// refused instead of stored.
-	a.simF.ioa, a.simF.value, a.simF.group = "200", "2", "1"
-	a.simF.kind = 1 // double point
+	edit(a, func() {
+		a.simF.ioa, a.simF.value, a.simF.group = "200", "2", "1"
+		a.simF.kind = 1 // double point
+	})
 	if err := tt.Click("添加/更新"); err != nil {
 		t.Fatalf("click 添加/更新: %v", err)
 	}
-	waitIdle(t, func() bool { return a.simF.busy })
-	if got := len(a.sim.Points()); got != 2 {
-		t.Fatalf("the table holds %d points after the edit, want 2 (%s)", got, a.simF.msg)
+	waitIdle(t, func() bool { return state(a, func() bool { return a.simF.busy }) })
+	if got, msg := simTable(a); got != 2 {
+		t.Fatalf("the table holds %d points after the edit, want 2 (%s)", got, msg)
 	}
-	a.simF.ioa, a.simF.value = "300", "9" // 9 is not a double point
+	edit(a, func() { a.simF.ioa, a.simF.value = "300", "9" }) // 9 is not a double point
 	if err := tt.Click("添加/更新"); err != nil {
 		t.Fatalf("click 添加/更新: %v", err)
 	}
-	waitIdle(t, func() bool { return a.simF.busy })
-	if got := len(a.sim.Points()); got != 2 {
+	waitIdle(t, func() bool { return state(a, func() bool { return a.simF.busy }) })
+	if got, _ := simTable(a); got != 2 {
 		t.Fatalf("a refused value added a point: %d points", got)
 	}
 	tt.Frame()
-	if !hasPrefix(tt.Texts(), "值") && a.simF.msg == "" {
+	if !hasPrefix(tt.Texts(), "值") && state(a, func() string { return a.simF.msg }) == "" {
 		t.Fatalf("the refused value was not reported:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 
@@ -218,8 +277,8 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	if err := tt.Click("停止模拟"); err != nil {
 		t.Fatalf("click 停止模拟: %v", err)
 	}
-	waitIdle(t, func() bool { return a.simF.busy })
-	if a.sim != nil {
+	waitIdle(t, func() bool { return state(a, func() bool { return a.simF.busy }) })
+	if station, _ := stationOf(a); station != nil {
 		t.Fatal("the pane still holds a station after 停止模拟")
 	}
 }
@@ -230,32 +289,38 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 func TestSimulationPatrolPaneRunsAHiddenPatrol(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	a.simF.addr = "127.0.0.1:0"
-	tt := settle(t, a, func(c *u.Context) { a.simulationPanel(c, p) })
+	edit(a, func() { a.simF.addr = "127.0.0.1:0" })
+	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.simulationPanel(c, p) }))
 
 	if err := tt.Click("启动模拟"); err != nil {
 		t.Fatalf("click 启动模拟: %v", err)
 	}
-	waitIdle(t, func() bool { return a.simF.busy })
-	if a.sim == nil {
-		t.Fatalf("no station: %s", a.simF.msg)
+	waitIdle(t, func() bool { return state(a, func() bool { return a.simF.busy }) })
+	if station, msg := stationOf(a); station == nil {
+		t.Fatalf("no station: %s", msg)
 	}
 	t.Cleanup(func() {
-		if a.sim != nil {
-			_ = a.sim.Close()
+		if o, _ := stationOf(a); o != nil {
+			_ = o.Close()
 		}
 	})
 
-	a.patrol.period, a.patrol.rounds, a.patrol.expect = "1", "1", "100"
-	a.patrol.log = t.TempDir() + "/patrol.log"
+	log := t.TempDir() + "/patrol.log"
+	edit(a, func() {
+		a.patrol.period, a.patrol.rounds, a.patrol.expect = "1", "1", "100"
+		a.patrol.log = log
+	})
 	if err := tt.Click("开始巡检"); err != nil {
 		t.Fatalf("click 开始巡检: %v", err)
 	}
-	waitUntil(t, "the patrol to finish", func() bool { return a.patrol.done })
+	waitUntil(t, "the patrol to finish", func() bool {
+		return state(a, func() bool { return a.patrol.done })
+	})
 
 	tt.Frame()
-	if got := a.patrol.report.Code; got != 0 {
-		t.Fatalf("the patrol exited %d, want 0 (%s)", got, a.patrol.msg)
+	code, msg := patrolResult(a)
+	if code != 0 {
+		t.Fatalf("the patrol exited %d, want 0 (%s)", code, msg)
 	}
 	if !hasPrefix(tt.Texts(), "1 轮 · 0 处偏离") {
 		t.Fatalf("the report line is missing:\n%s", strings.Join(tt.Texts(), "\n"))

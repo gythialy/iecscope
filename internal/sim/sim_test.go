@@ -172,18 +172,20 @@ func TestExternalMasterInterrogatesTheBuiltInOutstation(t *testing.T) {
 		}
 		return false
 	})
+	// The change frame is the station's own announcement, and it travels after
+	// the table it describes: the wait drains whatever has arrived so far and
+	// keeps draining until the spontaneous frame shows up, so the assertion is
+	// about the station rather than about how fast this machine is.
 	changes := 0
-	for _, a := range em.take() {
-		if a.Cause.Reason == iec.COTSpontaneous {
-			changes++
+	waitFor(t, "the station to announce the change", func() bool {
+		for _, a := range em.take() {
+			if a.Cause.Reason == iec.COTSpontaneous {
+				changes++
+			}
 		}
-	}
-	if changes == 0 {
-		t.Fatal("the station applied the command but announced no change")
-	}
-	if got := o.Stats().Changes; got == 0 {
-		t.Fatalf("the station counts %d change events", got)
-	}
+		return changes > 0
+	})
+	waitFor(t, "the station to count the change", func() bool { return o.Stats().Changes > 0 })
 }
 
 // TestOperatorEditReachesTheLiveSession is the "point table the operator edits"

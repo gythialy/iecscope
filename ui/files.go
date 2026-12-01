@@ -208,7 +208,8 @@ func byteSize(n int) string {
 	}
 }
 
-// fileIOA parses the address field.
+// fileIOA parses the address field. Its callers hold the lock: it reads the text
+// the frame draws and writes the refusal the frame shows.
 func (a *App) fileIOA() (uint32, bool) {
 	n, err := strconv.ParseUint(a.file.ioa, 10, 32)
 	if err != nil {
@@ -218,13 +219,32 @@ func (a *App) fileIOA() (uint32, bool) {
 	return uint32(n), true
 }
 
-// listFiles reads the station's directory. It runs off the UI thread.
+// endFile clears the pane's busy flag and asks for the frame that shows what the
+// operation found. Every transfer goroutine ends here, so the one write that says
+// "not busy any more" happens in one place, under the lock.
+func (a *App) endFile() {
+	a.mu.Lock()
+	a.file.busy = false
+	a.mu.Unlock()
+	a.redraw()
+}
+
+// fileNotice puts one line of wording on the pane, under the lock.
+func (a *App) fileNotice(msg string) {
+	a.mu.Lock()
+	a.file.msg = msg
+	a.mu.Unlock()
+}
+
+// listFiles reads the station's directory. It runs off the UI thread: the address
+// is read under the lock, the transfer happens without it, and the answer is
+// stored under it again.
 func (a *App) listFiles() {
-	defer func() {
-		a.file.busy = false
-		a.redraw()
-	}()
+	defer a.endFile()
+
+	a.mu.Lock()
 	ioa, ok := a.fileIOA()
+	a.mu.Unlock()
 	if !ok {
 		return
 	}
@@ -232,78 +252,80 @@ func (a *App) listFiles() {
 	defer cancel()
 
 	entries, err := a.fileClient().Directory(ctx, ioa)
+
+	a.mu.Lock()
 	if err != nil {
+		// A failed read leaves the listing that is on screen alone: it is still
+		// what the station answered last time.
 		a.file.msg = err.Error()
-		return
+	} else {
+		a.file.entries = entries
+		a.file.msg = fmt.Sprintf("%d 个文件", len(entries))
+		if len(entries) == 0 {
+			a.file.msg = "目录是空的：站端答了 NO_DATA"
+		}
 	}
-	a.file.entries = entries
-	if len(entries) == 0 {
-		a.file.msg = "目录是空的：站端答了 NO_DATA"
-		return
-	}
-	a.file.msg = fmt.Sprintf("%d 个文件", len(entries))
+	a.mu.Unlock()
 }
 
 // download fetches the file at the typed address into the typed directory.
 func (a *App) download() {
-	defer func() {
-		a.file.busy = false
-		a.redraw()
-	}()
+	defer a.endFile()
+
+	a.mu.Lock()
 	ioa, ok := a.fileIOA()
+	req := filetransfer.DownloadRequest{IOA: ioa, Dir: a.file.dir, Name: a.file.local}
+	a.mu.Unlock()
 	if !ok {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), fileTimeout)
 	defer cancel()
 
-	saved, err := a.fileClient().Download(ctx, filetransfer.DownloadRequest{
-		IOA: ioa, Dir: a.file.dir, Name: a.file.local,
-	})
+	saved, err := a.fileClient().Download(ctx, req)
 	if err != nil {
-		a.file.msg = err.Error()
+		a.fileNotice(err.Error())
 		return
 	}
-	a.file.msg = fmt.Sprintf("已下载 %d 字节 → %s", saved.Bytes, saved.Path)
+	a.fileNotice(fmt.Sprintf("已下载 %d 字节 → %s", saved.Bytes, saved.Path))
 }
 
 // upload sends the typed local file to the typed address.
 func (a *App) upload() {
-	defer func() {
-		a.file.busy = false
-		a.redraw()
-	}()
+	defer a.endFile()
+
+	a.mu.Lock()
 	ioa, ok := a.fileIOA()
+	path := a.file.local
+	a.mu.Unlock()
 	if !ok {
 		return
 	}
-	if a.file.local == "" {
-		a.file.msg = "上传需要一个本地文件路径"
+	if path == "" {
+		a.fileNotice("上传需要一个本地文件路径")
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), fileTimeout)
 	defer cancel()
 
-	if err := a.fileClient().Upload(ctx, filetransfer.UploadRequest{IOA: ioa, Path: a.file.local}); err != nil {
-		a.file.msg = err.Error()
+	if err := a.fileClient().Upload(ctx, filetransfer.UploadRequest{IOA: ioa, Path: path}); err != nil {
+		a.fileNotice(err.Error())
 		return
 	}
-	a.file.msg = "已上传 " + filepath.Base(a.file.local)
+	a.fileNotice("已上传 " + filepath.Base(path))
 }
 
 // retryFile re-issues the last transfer: a checksum failure is retried from
-// here rather than by rebuilding the request.
+// here rather than by rebuilding the request. The request the client keeps is its
+// own field, read under the client's lock, so there is nothing to snapshot here.
 func (a *App) retryFile() {
-	defer func() {
-		a.file.busy = false
-		a.redraw()
-	}()
+	defer a.endFile()
 	ctx, cancel := context.WithTimeout(context.Background(), fileTimeout)
 	defer cancel()
 
 	if err := a.fileClient().Retry(ctx); err != nil {
-		a.file.msg = err.Error()
+		a.fileNotice(err.Error())
 		return
 	}
-	a.file.msg = "重试完成"
+	a.fileNotice("重试完成")
 }

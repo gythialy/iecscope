@@ -126,6 +126,10 @@ func (a *App) startReplay() {
 	go func() {
 		defer cancel()
 		finished, err := player.Run(ctx, sessionTap{sess: a.Sess})
+
+		// The play is paced by the recording, so it finishes on this goroutine;
+		// what it leaves behind is the pane's own state, written under the lock.
+		a.mu.Lock()
 		a.replay.running, a.replay.cancel = false, nil
 		switch {
 		case errors.Is(err, context.Canceled):
@@ -139,6 +143,7 @@ func (a *App) startReplay() {
 		default:
 			a.replay.msg = fmt.Sprintf("回放完成 · %d 帧", finished.Frames)
 		}
+		a.mu.Unlock()
 		a.redraw()
 	}()
 }
@@ -171,7 +176,9 @@ func (a *App) toggleRecord() {
 		// the UI thread like every other blocking call in this window.
 		go func() {
 			stats, err := rec.Stop()
+			a.mu.Lock()
 			a.notice = recordMessage(stats, err)
+			a.mu.Unlock()
 			a.redraw()
 		}()
 		return
