@@ -1,0 +1,254 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	u "github.com/egoist/mygo/ui"
+
+	"github.com/gythialy/g60870/capture"
+
+	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/record"
+	"github.com/gythialy/iecscope/internal/session"
+)
+
+// filterbar is the ledger's own row: the five filter fields, the hit count and
+// the replay controls. The fields are 28px high inside the 42px bar, which is
+// what the canvas draws.
+func (a *App) filterbar(c *u.Context, p palette) {
+	u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Panel).
+		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
+		u.Text(c, "报文账本").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		a.filterField(c, p, "CA", &a.filter.CA, "1–65535，逗号分隔多个")
+		a.filterField(c, p, "IOA", &a.filter.IOA, "1–16777215，逗号分隔多个")
+		a.filterField(c, p, "COT", &a.filter.COT, "1–63，逗号分隔多个")
+		a.filterField(c, p, "类型", &a.filter.TypeID, "类型 ID：十进制或 0x 十六进制，逗号分隔多个")
+		a.filterField(c, p, "类别", &a.filter.Category, "监视 / 控制 / 系统 / 参数 / 文件 / 其他")
+		u.Text(c, fmt.Sprintf("命中 %d / %d", a.Rows.Visible(), a.Rows.Len())).
+			FontSize(typeLabel).TextColor(p.TextMuted)
+		// The clear button is shown only while something is filtered, so the bar
+		// says at a glance whether the list is narrowed.
+		if !a.filter.Empty() {
+			if b := u.Button(c, "清除过滤").Shrink(0); b.Clicked() {
+				a.clearFilter()
+			}
+		}
+		u.Row(c).Grow(1).Basis(0)
+		a.replayControls(c, p)
+		if b := u.Button(c, "清空").Shrink(0); b.Clicked() {
+			a.Rows.Clear()
+		}
+	})
+}
+
+// filterField is one labelled filter input. A change re-applies the whole bar:
+// the list narrows as the operator types, and a filter is judged when it changes
+// rather than on every frame that arrives.
+func (a *App) filterField(c *u.Context, p palette, label string, value *string, hint string) {
+	u.Row(c).Shrink(0).Children(func() {
+		u.Text(c, label).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		u.TextInput(c, value).Width(58).Height(28).FontSize(typeData).
+			Placeholder("全部").Tooltip(hint).
+			OnChange(a.applyFilter).OnSubmit(a.applyFilter)
+	})
+}
+
+// applyFilter compiles the typed text and hands the result to the ledger.
+//
+// A field that does not parse keeps the filter that was in force and says why:
+// showing rows the operator did not ask for, because half the bar was ignored, is
+// worse than showing the reason the bar did not apply.
+func (a *App) applyFilter() {
+	f, err := a.filter.Compile()
+	if err != nil {
+		a.filterMsg = err.Error()
+		return
+	}
+	a.filterMsg = ""
+	f.Fields = a.Sess.Fields()
+	a.Rows.SetFilter(f)
+}
+
+// clearFilter empties the five fields and the constraint with them: every row the
+// list holds is on screen again, and the totals were never affected by the filter
+// in the first place.
+func (a *App) clearFilter() {
+	a.filter = ledger.Query{}
+	a.filterMsg = ""
+	a.applyFilter()
+}
+
+// replayControls are the ledger's own file controls: a recording path, the speed
+// factor and the button that plays it. Replay needs no connection — the frames
+// come from the file and reach the ledger through the session's tap.
+func (a *App) replayControls(c *u.Context, p palette) {
+	u.Text(c, "回放").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+	u.TextInput(c, &a.replay.path).Width(140).Height(28).FontSize(typeData).
+		Placeholder("录制目录或 .cap")
+	u.TextInput(c, &a.replay.speed).Width(40).Height(28).FontSize(typeData).
+		Placeholder("1×")
+	if a.replay.running {
+		if b := u.Button(c, "停止"); b.Clicked() {
+			a.stopReplay()
+		}
+		return
+	}
+	if b := u.Button(c, "开始"); b.Clicked() {
+		a.startReplay()
+	}
+}
+
+// startReplay opens the recording and plays it on a goroutine: a replay is paced
+// by the recorded timestamps, so it cannot run on the frame that drew the button.
+func (a *App) startReplay() {
+	speed, err := record.ParseSpeed(a.replay.speed)
+	if err != nil {
+		a.replay.msg = err.Error()
+		a.redraw()
+		return
+	}
+	player, err := record.Open(record.PlayOptions{Path: a.replay.path, Speed: speed})
+	if err != nil {
+		a.replay.msg = err.Error()
+		a.redraw()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.replay.running, a.replay.cancel = true, cancel
+	a.replay.msg = "回放中 · " + strings.Join(player.Files(), " ")
+	a.redraw()
+
+	go func() {
+		defer cancel()
+		finished, err := player.Run(ctx, sessionTap{sess: a.Sess})
+		a.replay.running, a.replay.cancel = false, nil
+		switch {
+		case errors.Is(err, context.Canceled):
+			a.replay.msg = fmt.Sprintf("回放已停止 · %d 帧", finished.Frames)
+		case err != nil:
+			a.replay.msg = err.Error()
+		case finished.Warning != "":
+			// A truncated tail is a warning, not a failure: the frames before it
+			// are already on screen and that is why the file was opened.
+			a.replay.msg = fmt.Sprintf("回放到第 %d 帧后停止：%s", finished.Frames, finished.Warning)
+		default:
+			a.replay.msg = fmt.Sprintf("回放完成 · %d 帧", finished.Frames)
+		}
+		a.redraw()
+	}()
+}
+
+// stopReplay cancels a replay in progress. The frames already replayed stay.
+func (a *App) stopReplay() {
+	if a.replay.cancel != nil {
+		a.replay.cancel()
+	}
+}
+
+// sessionTap is the sink a replay writes into. It is the shape a live session
+// fills — capture.Sink — and it hands each frame to the session's own tap, so a
+// replayed frame is a row on the same path a live one takes.
+type sessionTap struct{ sess *session.Session }
+
+func (s sessionTap) Write(e capture.Entry) error { s.sess.Ingest(e); return nil }
+func (s sessionTap) Close() error                { return nil }
+
+// toggleRecord starts or stops a recording.
+//
+// Frames reach the recorder through the ledger's append hook, so what is written
+// is exactly what the list holds: the filter hides rows, it does not stop them,
+// and the file keeps every frame — including the ones the decoder refused.
+func (a *App) toggleRecord() {
+	if rec := a.rec; rec != nil {
+		a.rec = nil
+		a.Rows.OnAppend(nil)
+		// Stop waits for the sink goroutine to finish the file, so it runs off
+		// the UI thread like every other blocking call in this window.
+		go func() {
+			stats, err := rec.Stop()
+			a.notice = recordMessage(stats, err)
+			a.redraw()
+		}()
+		return
+	}
+
+	dir, err := recordingsDir()
+	if err != nil {
+		a.notice = err.Error()
+		a.redraw()
+		return
+	}
+	params := a.Sess.Params()
+	rec, err := record.New(record.Options{
+		Dir: dir,
+		Metadata: capture.Metadata{
+			Proto:    "iec104",
+			Profile:  params.Profile.Name,
+			LinkName: params.Addr,
+			Fields:   params.Profile.Fields(),
+		},
+	})
+	if err != nil {
+		a.notice = err.Error()
+		a.redraw()
+		return
+	}
+	a.rec = rec
+	a.Rows.OnAppend(rec.RecordRow)
+	a.notice = "录制中 · " + rec.Dir()
+}
+
+// recordMessage renders what a finished recording reports: where it went and how
+// much of it made it to the disk.
+func recordMessage(stats record.Stats, err error) string {
+	if err != nil {
+		return err.Error()
+	}
+	msg := fmt.Sprintf("已录制 %d 帧 · %s", stats.Frames, stats.Dir)
+	if stats.Dropped > 0 || stats.Failed > 0 {
+		// A recording that lost frames says so instead of looking complete.
+		msg += fmt.Sprintf("（丢弃 %d，写失败 %d）", stats.Dropped, stats.Failed)
+	}
+	return msg
+}
+
+// recordingsDir is where recordings go, next to the CSV export: one place under
+// the home directory rather than a hidden corner of the configuration directory.
+func recordingsDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, "iecscope-recordings"), nil
+}
+
+// filterSummary is the one line the status bar shows about the bar: a filter that
+// does not parse, or what a replay is doing. Empty when there is nothing to say.
+func (a *App) filterSummary() (string, bool) {
+	switch {
+	case a.filterMsg != "":
+		return a.filterMsg, true
+	case a.replay.msg != "":
+		return a.replay.msg, false
+	case a.notice != "":
+		return a.notice, false
+	}
+	return "", false
+}
+
+// replayState is the replay controls' state: what was typed, whether a replay is
+// running and what the last attempt said.
+type replayState struct {
+	path    string
+	speed   string
+	running bool
+	cancel  context.CancelFunc
+	msg     string
+}
+
+func newReplayState() replayState { return replayState{speed: "1"} }

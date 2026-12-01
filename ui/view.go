@@ -11,6 +11,7 @@ import (
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/record"
 	"github.com/gythialy/iecscope/internal/session"
 )
 
@@ -30,6 +31,15 @@ type App struct {
 	cmd    commandForm
 	selSeq uint64
 
+	// filter is the text of the five filter fields, as typed; the compiled form
+	// lives in the buffer, where it is judged once per appended frame.
+	filter    ledger.Query
+	filterMsg string
+
+	// rec is the recording in progress, if any; replay is the controls' state.
+	rec    *record.Recorder
+	replay replayState
+
 	// Sets is the parameter set store; nil when the config directory could not
 	// be opened, in which case the section says so instead of pretending.
 	Sets     *configStore
@@ -47,7 +57,10 @@ type App struct {
 
 // New returns the window state.
 func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
-	a := &App{Rows: rows, Sess: s, Sets: sets, form: newConnectForm(), cmd: newCommandForm()}
+	a := &App{
+		Rows: rows, Sess: s, Sets: sets,
+		form: newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+	}
 	a.refreshSets()
 	return a
 }
@@ -86,6 +99,8 @@ func (a *App) View(c *u.Context) {
 					a.objectsPanel(c, p)
 				case panelCommands:
 					a.commandsPanel(c, p)
+				case panelBuilder:
+					a.BuilderPane(c, p)
 				case panelDetail:
 					a.detailPanel(c, p)
 				default:
@@ -108,6 +123,16 @@ func (a *App) topbar(c *u.Context, p palette) {
 		u.Text(c, state.String()).FontSize(typeLabel).Bold().TextColor(stateInk(state, p))
 		if reason != "" {
 			u.Text(c, reason).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
+		}
+		// The record toggle lives here because a recording belongs to the whole
+		// window, not to one panel: it keeps running while the operator is in the
+		// object table or the command centre.
+		recordLabel := "录制"
+		if a.rec != nil {
+			recordLabel = fmt.Sprintf("停止 · %d", a.rec.Frames())
+		}
+		if b := u.Button(c, recordLabel).Shrink(0); b.Clicked() {
+			a.toggleRecord()
 		}
 		if b := u.Button(c, themeLabel(a.Dark)).Shrink(0); b.Clicked() {
 			a.Dark = !a.Dark
@@ -150,21 +175,6 @@ func (a *App) action(c *u.Context, p palette, label string, fn func()) {
 		a.busy = true
 		go fn()
 	}
-}
-
-func (a *App) filterbar(c *u.Context, p palette) {
-	u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, "报文账本").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-		u.Text(c, fmt.Sprintf("%d 条", a.Rows.Len())).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Row(c).Grow(1).Basis(0)
-		if a.notice != "" {
-			u.Text(c, a.notice).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
-		}
-		if b := u.Button(c, "清空").Shrink(0); b.Clicked() {
-			a.Rows.Clear()
-		}
-	})
 }
 
 func (a *App) telegrams(c *u.Context, p palette) {
@@ -248,10 +258,21 @@ func (a *App) status(c *u.Context, p palette) {
 	u.Row(c).Height(statusHeight).Shrink(0).FillWidth().Background(p.Panel).
 		BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
 		u.Text(c, state.String()).FontSize(typeLabel).TextColor(stateInk(state, p))
+		// The total is the list's own count, filtered or not, so a filter can
+		// never make the window claim it holds fewer frames than it does.
 		u.Text(c, fmt.Sprintf("账本 %d / %d", a.Rows.Len(), ledger.DefaultCapacity)).
 			FontSize(typeLabel).TextColor(p.TextMuted)
 		u.Text(c, fmt.Sprintf("丢弃 %d", a.Rows.Dropped())).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.Row(c).Grow(1).Basis(0)
+		// One line for whatever the operator needs told: a field that does not
+		// parse, how a replay ended, the last connection error.
+		if msg, bad := a.filterSummary(); msg != "" {
+			ink := p.Warning
+			if bad {
+				ink = p.Danger
+			}
+			u.Text(c, msg).FontSize(typeLabel).TextColor(ink).SingleLine().Ellipsis("…")
+		}
 		u.Text(c, "时标 UTC").FontSize(typeLabel).TextColor(p.TextMuted)
 	})
 }
@@ -292,6 +313,9 @@ func (a *App) connect() {
 	} else {
 		a.notice = ""
 		a.connectedWith = a.setName
+		// The session now decodes with this profile's field widths, so the filter
+		// has to read frames the same way or its columns would drift.
+		a.applyFilter()
 	}
 	a.busy = false
 	a.redraw()
