@@ -28,6 +28,7 @@ const (
 const (
 	colTime  = 104
 	colDir   = 38
+	colPath  = 44
 	colType  = 124
 	colCause = 92
 	colCA    = 44

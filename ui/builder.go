@@ -41,7 +41,9 @@ import (
 const builderTimeout = 40 * time.Second
 
 // builderForm is the pane's state: what the three text areas hold, and the
-// wording of the last refusal of each section.
+// wording of the last refusal of each section. Its fields are written by the
+// frame that draws them and by the send a button starts, so both go through
+// App.mu.
 type builderForm struct {
 	hex  string
 	desc string
@@ -64,6 +66,7 @@ type builderForm struct {
 var builderForms sync.Map // map[*App]*builderForm
 
 // BuilderPane draws the frame builder and is the only entry point of this file.
+// It draws under the lock of the frame that calls it, like every other pane.
 func (a *App) BuilderPane(c *u.Context, p palette) {
 	f := a.builder()
 
@@ -354,42 +357,52 @@ func (f *builderForm) monitoringSpec() (session.MonitoringSpec, error) {
 	return session.MonitoringSpec{Type: typ, CA: uint16(ca), IOA: uint32(ioa), Value: f.monValue}, nil
 }
 
-// sendHex, sendMonitoring and startListening run off the UI thread: every one of
-// them waits on the wire.
+// sendHex and sendMonitoring run off the UI thread: both wait on the wire. The
+// fields they report into are written under the window's lock, because the frame
+// draws them.
 func (a *App) sendHex(text string) {
 	f := a.builder()
-	defer func() {
-		a.busy = false
-		a.redraw()
-	}()
+	defer a.endBuilder()
 	ctx, cancel := context.WithTimeout(context.Background(), builderTimeout)
 	defer cancel()
 
 	frame, err := a.Sess.SendHex(ctx, text)
+
+	a.mu.Lock()
 	if err != nil {
 		f.err = err.Error()
-		return
+	} else {
+		f.err = ""
+		f.note = fmt.Sprintf("已发送 %s · %d 字节", frame.Type, len(frame.Bytes))
 	}
-	f.err = ""
-	f.note = fmt.Sprintf("已发送 %s · %d 字节", frame.Type, len(frame.Bytes))
+	a.mu.Unlock()
 }
 
 func (a *App) sendMonitoring(spec session.MonitoringSpec) {
 	f := a.builder()
-	defer func() {
-		a.busy = false
-		a.redraw()
-	}()
+	defer a.endBuilder()
 	ctx, cancel := context.WithTimeout(context.Background(), builderTimeout)
 	defer cancel()
 
 	frame, err := a.Sess.SendMonitoring(ctx, spec)
+
+	a.mu.Lock()
 	if err != nil {
 		f.err = err.Error()
-		return
+	} else {
+		f.err = ""
+		f.note = fmt.Sprintf("已发送 %s · IOA %d", frame.Type, spec.IOA)
 	}
-	f.err = ""
-	f.note = fmt.Sprintf("已发送 %s · IOA %d", frame.Type, spec.IOA)
+	a.mu.Unlock()
+}
+
+// endBuilder clears the in-flight flag and asks for the frame that shows what the
+// send reported.
+func (a *App) endBuilder() {
+	a.mu.Lock()
+	a.busy = false
+	a.mu.Unlock()
+	a.redraw()
 }
 
 // startListening binds the address and hands the listener to the pane. A failure

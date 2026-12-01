@@ -374,9 +374,13 @@ func TestLoopbackReverseListener(t *testing.T) {
 	if got := l.Sessions(); got != 1 {
 		t.Fatalf("the listener serves %d sessions, want 1", got)
 	}
-	if stats := l.Stats(); stats.Recv == 0 || stats.Unhandled == 0 {
-		t.Fatalf("listener stats = %+v, want received frames and an unhandled telegram", stats)
-	}
+	// The object is folded when its frame is parsed, one step before the listener
+	// counts it: waiting for the count keeps the assertion about the receiving end
+	// rather than about how far the two counters have drifted apart on this run.
+	recv.waitFor(t, "the listener to count the telegram", func() bool {
+		stats := l.Stats()
+		return stats.Recv > 0 && stats.Unhandled > 0
+	})
 
 	// Every row the listener recorded is a readable frame, including the handshake.
 	walk := recv.snapshot(t)

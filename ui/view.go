@@ -1,18 +1,29 @@
 // Package ui draws the window from state. It never blocks: every network call
 // is handed to the session on a goroutine and the frame is rebuilt when the
 // session reports back.
+//
+// Two goroutines therefore share one state: the frame, and the operation a
+// button started. App.mu is the lock between them — a frame holds it for its
+// whole pass, an operation holds it around the fields it touches and never
+// across a call that waits — so a pane helper must not take it again, and an
+// operation asks for a frame only after it has let go.
 package ui
 
 import (
 	"context"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/filetransfer"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/record"
+	"github.com/gythialy/iecscope/internal/redundancy"
 	"github.com/gythialy/iecscope/internal/session"
+	"github.com/gythialy/iecscope/internal/sim"
 )
 
 // visibleRows bounds what one frame draws. The buffer keeps far more; drawing
@@ -21,7 +32,15 @@ const visibleRows = 400
 
 // App is the window's state. The view reads it and handlers change it; no
 // widget keeps its own copy of anything here.
+//
+// Two goroutines touch this state: the frame, and the operation a button starts,
+// because every one of those waits on the wire and cannot run on the frame that
+// drew the button. mu is the one lock between them: a frame holds it for its whole
+// pass, an operation holds it around the fields it reads or writes, and neither
+// holds it across a call that waits.
 type App struct {
+	mu sync.Mutex
+
 	Rows *ledger.Buffer
 	Sess *session.Session
 	Dark bool
@@ -40,6 +59,23 @@ type App struct {
 	rec    *record.Recorder
 	replay replayState
 
+	// F6: the file transfer client and the section's fields. The client holds no
+	// master: it is pointed at the session's on every operation, so a pane that
+	// is not connected says so instead of transferring into a void.
+	files *filetransfer.Client
+	file  fileForm
+
+	// F7.1: the redundant session, nil unless the operator opened one, and the
+	// fields that describe it.
+	dual *redundancy.Dual
+	red  redundancyForm
+
+	// F10: the simulated outstation and the patrol.
+	sim       *sim.Outstation
+	simCancel context.CancelFunc
+	simF      simForm
+	patrol    patrolForm
+
 	// Sets is the parameter set store; nil when the config directory could not
 	// be opened, in which case the section says so instead of pretending.
 	Sets     *configStore
@@ -50,9 +86,14 @@ type App struct {
 	// connectedWith is the set name the live session was opened with, so that
 	// deleting it while connected can be refused.
 	connectedWith string
-	update        func(func())
-	busy          bool
-	notice        string
+
+	// update is the way back to the UI thread, stored atomically because asking
+	// for a frame must not take mu: an operation that just wrote a field while
+	// holding it would otherwise recurse into the lock the frame is waiting for.
+	update atomic.Pointer[func(func())]
+
+	busy   bool
+	notice string
 }
 
 // New returns the window state.
@@ -60,18 +101,23 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
 	a := &App{
 		Rows: rows, Sess: s, Sets: sets,
 		form: newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+		files: filetransfer.New(nil), file: newFileForm(),
+		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 	}
 	a.refreshSets()
 	return a
 }
 
 // SetUpdater hands the app the way back to the UI thread.
-func (a *App) SetUpdater(fn func(func())) { a.update = fn }
+func (a *App) SetUpdater(fn func(func())) { a.update.Store(&fn) }
 
-// redraw asks for a frame from any goroutine.
+// redraw asks for a frame from any goroutine. It reads the way back to the UI
+// thread atomically and calls it outside the lock: posting never waits on the
+// window, so a pane may ask for a frame while it is drawing one, and a finished
+// operation may ask for one the moment it releases mu.
 func (a *App) redraw() {
-	if a.update != nil {
-		a.update(func() {})
+	if fn := a.update.Load(); fn != nil {
+		(*fn)(func() {})
 	}
 }
 
@@ -83,7 +129,18 @@ func (a *App) Redraw() { a.redraw() }
 func (a *App) Connect() { a.connect() }
 
 // View is the whole window.
-func (a *App) View(c *u.Context) {
+func (a *App) View(c *u.Context) { a.drawFrame(func() { a.view(c) }) }
+
+// drawFrame runs one drawing pass under the window's lock. Every read of the
+// mutable state above happens inside one of these, which is why a pane helper
+// never takes the lock itself: it is called from a frame, the only reader.
+func (a *App) drawFrame(draw func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	draw()
+}
+
+func (a *App) view(c *u.Context) {
 	p := paletteFor(a.Dark)
 	c.SetTheme(theme(a.Dark))
 	u.Column(c).Fill().FillHeight().Background(p.Surface).Children(func() {
@@ -103,6 +160,10 @@ func (a *App) View(c *u.Context) {
 					a.BuilderPane(c, p)
 				case panelDetail:
 					a.detailPanel(c, p)
+				case panelRedundancy:
+					a.redundancyPanel(c, p)
+				case panelSimulation:
+					a.simulationPanel(c, p)
 				default:
 					a.filterbar(c, p)
 					a.telegrams(c, p)
@@ -199,6 +260,7 @@ func (a *App) header(c *u.Context, p palette) {
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 8).Children(func() {
 		a.cell(c, p, "时间", colTime, true)
 		a.cell(c, p, "向", colDir, true)
+		a.cell(c, p, "链路", colPath, true)
 		a.cell(c, p, "类型", colType, true)
 		a.cell(c, p, "COT", colCause, true)
 		a.cell(c, p, "CA", colCA, true)
@@ -240,6 +302,7 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row) {
 	btn.Children(func() {
 		a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
 		u.Text(c, r.Dir.String()).Width(colDir).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
+		a.dataCell(c, p, pathLabel(r.Path), colPath)
 		a.dataCell(c, p, r.Type, colType)
 		a.dataCell(c, p, r.Cause, colCause)
 		a.dataCell(c, p, r.CA, colCA)
@@ -277,6 +340,16 @@ func (a *App) status(c *u.Context, p palette) {
 	})
 }
 
+// pathLabel renders the connection a frame came through. A single-plane session
+// has no planes to tell apart, so the column says so once rather than pretending
+// every frame came through an unnamed one.
+func pathLabel(path string) string {
+	if path == "" {
+		return "—"
+	}
+	return path
+}
+
 func stateInk(s session.State, p palette) u.Color {
 	switch s {
 	case session.Ready:
@@ -304,11 +377,16 @@ func duration(d time.Duration) string {
 	return fmt.Sprintf("%gs", d.Seconds())
 }
 
-// connect, disconnect, interrogate and clockSync run off the UI thread.
+// connect, disconnect, interrogate and clockSync run off the UI thread. Each one
+// takes the lock for the fields it reads or writes and never across the call that
+// waits, so the frame keeps drawing while the wire is busy.
 func (a *App) connect() {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := a.Sess.Connect(ctx, a.Sess.Params()); err != nil {
+	err := a.Sess.Connect(ctx, a.Sess.Params())
+
+	a.mu.Lock()
+	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = ""
@@ -318,17 +396,26 @@ func (a *App) connect() {
 		a.applyFilter()
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }
 
 func (a *App) disconnect() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+
+	a.mu.Lock()
 	a.connectedWith = ""
-	if err := a.Sess.Disconnect(ctx); err != nil {
+	a.mu.Unlock()
+
+	err := a.Sess.Disconnect(ctx)
+
+	a.mu.Lock()
+	if err != nil {
 		a.notice = err.Error()
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }
 
@@ -336,23 +423,30 @@ func (a *App) interrogate() {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	took, err := a.Sess.Interrogate(ctx)
+
+	a.mu.Lock()
 	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = fmt.Sprintf("总召完成 · %d ms", took.Milliseconds())
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }
 
 func (a *App) clockSync() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := a.Sess.ClockSync(ctx); err != nil {
+	err := a.Sess.ClockSync(ctx)
+
+	a.mu.Lock()
+	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = "时钟同步完成"
 	}
 	a.busy = false
+	a.mu.Unlock()
 	a.redraw()
 }

@@ -15,7 +15,7 @@ func TestCommandsPaneCountersAndParameters(t *testing.T) {
 	a := builderApp()
 	p := paletteFor(false)
 
-	tt := u.NewTester(func(c *u.Context) { a.commandsPanel(c, p) }, 1440, 900)
+	tt := u.NewTester(paneFrame(a, func(c *u.Context) { a.commandsPanel(c, p) }), 1440, 900)
 	tt.Frame()
 	if tt.FramePending() {
 		t.Fatal("the command pane did not settle")
