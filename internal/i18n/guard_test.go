@@ -11,7 +11,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,8 +137,8 @@ func TestBothLanguagesHoldTheSameKeys(t *testing.T) {
 			onlyEN = append(onlyEN, string(k))
 		}
 	}
-	sort.Strings(onlyZH)
-	sort.Strings(onlyEN)
+	slices.Sort(onlyZH)
+	slices.Sort(onlyEN)
 	if len(onlyZH) > 0 {
 		t.Errorf("only %s holds: %v", ZH, onlyZH)
 	}
