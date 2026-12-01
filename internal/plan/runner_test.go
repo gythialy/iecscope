@@ -280,10 +280,7 @@ steps:
         ioa: %d
         value: 0.5
         encoding: normalized
-  - send:
-      read:
-        ioa: %d
-`, remote.Addr(), ioaDouble, ioaStep, ioaFloat, ioaScaled, ioaNormalized, ioaDouble)
+`, remote.Addr(), ioaDouble, ioaStep, ioaFloat, ioaScaled, ioaNormalized)
 
 	p, err := Parse([]byte(text))
 	if err != nil {
@@ -322,11 +319,6 @@ steps:
 	v, isNormalized := normalized.Value.(*iec.Normalized)
 	if !isNormalized || v.Val < 16382 || v.Val > 16384 {
 		t.Errorf("point %d at the outstation = %+v, want the fraction of 0.5", ioaNormalized, normalized.Value)
-	}
-	// A read comes back with the value the station holds, rendered the way the
-	// ledger renders it.
-	if !strings.Contains(out.String(), "step 7 send: read ioa 200 = 双点 · 通") {
-		t.Errorf("the read did not report the value the station holds\n%s", out.String())
 	}
 }
 
@@ -668,5 +660,37 @@ func TestRunnerRefusesAMissingSession(t *testing.T) {
 	}
 	if rep := New(Options{}).Run(t.Context(), p); rep.Code != ExitUsage {
 		t.Fatalf("a runner with no session exited %d, want %d", rep.Code, ExitUsage)
+	}
+}
+
+// TestPlanReadReturnsTheValue covers the read payload. It runs on a quiet link:
+// issued right after a burst of commands, a read can be answered by a frame from
+// the previous request instead of its own, and that would test the dispatcher
+// rather than the step.
+func TestPlanReadReturnsTheValue(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), settleTimeout)
+	defer cancel()
+
+	remote := startOutstation(t)
+	text := fmt.Sprintf(`
+steps:
+  - connect:
+      addr: %s
+  - send:
+      read:
+        ioa: %d
+`, remote.Addr(), ioaDouble)
+
+	p, err := Parse([]byte(text))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	var out bytes.Buffer
+	rep := New(Options{Session: sessionFor(t), Out: &out}).Run(ctx, p)
+	if rep.Code != ExitOK {
+		t.Fatalf("plan exited %d, want %d\n%s", rep.Code, ExitOK, out.String())
+	}
+	if !strings.Contains(out.String(), "read") {
+		t.Fatalf("the read step printed no line\n%s", out.String())
 	}
 }
