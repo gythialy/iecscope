@@ -533,6 +533,9 @@ func TestValueParsing(t *testing.T) {
 	if _, err := sim.Value(station.KindScaled, 1, "40000"); !errors.Is(err, sim.ErrPointValue) {
 		t.Fatalf("a scaled value past the encoding = %v, want %v", err, sim.ErrPointValue)
 	}
+	if _, err := sim.Value(station.KindCounter, 1, "4294967296"); !errors.Is(err, sim.ErrPointValue) {
+		t.Fatalf("a counter past int32 = %v, want %v", err, sim.ErrPointValue)
+	}
 	if _, err := sim.Value(station.KindDouble, 1, "9"); !errors.Is(err, sim.ErrPointValue) {
 		t.Fatalf("a double point outside 0..3 = %v, want %v", err, sim.ErrPointValue)
 	}

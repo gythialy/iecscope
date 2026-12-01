@@ -160,8 +160,10 @@ func Value(kind station.ValueKind, ioa uint32, text string) (any, error) {
 		return &iec.Float{IOA: ioa, Val: float32(f)}, nil
 	case station.KindCounter:
 		n, err := strconv.Atoi(text)
-		if err != nil {
-			return nil, fmt.Errorf("%w: 计数需要整数", ErrPointValue)
+		// A counter is a 32-bit field: an unbounded Atoi would wrap silently and
+		// hand the station a value the operator never typed.
+		if err != nil || n < -2147483648 || n > 2147483647 {
+			return nil, fmt.Errorf("%w: 计数需要 -2147483648..2147483647", ErrPointValue)
 		}
 		return &iec.Counter{IOA: ioa, Count: int32(n)}, nil
 	}
