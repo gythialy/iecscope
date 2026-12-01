@@ -1,0 +1,22 @@
+# Binaries and build output
+/iecscope
+/bin/
+/dist/
+build/
+*.app
+
+# Go
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Local g60870 checkout used through a replace directive during development
+# (the module itself is never committed here)
+/vendor/
+
+# OS and editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

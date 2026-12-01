@@ -1,0 +1,25 @@
+name: 问题咨询
+description: 使用疑问或配置问题
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 问题分类
+      options:
+        - 安装与启动
+        - 连接与参数
+        - 报文与解析
+        - 命令与文件传输
+        - 模拟与冗余
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: 问题描述
+      description: 说明已经试过的做法与看到的结果
+    validations:
+      required: true

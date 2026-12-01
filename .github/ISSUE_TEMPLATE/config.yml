@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 功能规格
+    url: https://github.com/gythialy/iecscope/blob/main/docs/product/feature-breakdown.md
+    about: F-ID、验收标准与优先级；提 issue 前先确认是否已在规格里
+  - name: MVP 设计稿
+    url: https://github.com/gythialy/iecscope/tree/main/artifacts
+    about: 七屏界面与明暗两套、设计方向与对比度证据
