@@ -57,6 +57,9 @@ type Params struct {
 	CA      uint16
 	Profile profile.Profile
 	Timeout time.Duration
+	// Carrier says how the octets travel: a plain socket, a TLS session or a
+	// serial port. The zero value is plain 104 over TCP.
+	Carrier Carrier
 }
 
 // DefaultParams returns the 104 defaults the boards show.
@@ -177,13 +180,14 @@ func (s *Session) Connect(ctx context.Context, p Params) error {
 	}
 
 	runCtx, cancel := context.WithCancel(ctx)
-	m, err := sdk.NewMaster(runCtx, p.Addr, sdk.MasterOptions{
-		CA:       p.CA,
-		Profile:  p.Profile,
-		Fields:   p.Profile.Fields(),
-		Timeout:  p.Timeout,
-		Recorder: rec,
-	})
+	opts, err := p.Carrier.masterOptions(runCtx, p, rec)
+	if err != nil {
+		cancel()
+		_ = rec.Close()
+		s.set(Closed, describe(err))
+		return err
+	}
+	m, err := sdk.NewMaster(runCtx, p.Addr, opts)
 	if err != nil {
 		cancel()
 		_ = rec.Close()
@@ -268,10 +272,7 @@ func describe(err error) string {
 // tap turns one recorded frame into a ledger row and folds its objects into the
 // table. The frame is decoded once here, not twice.
 func (s *Session) tap(e capture.Entry) {
-	s.mu.Lock()
-	fl := s.fl
-	s.mu.Unlock()
-	r, asdu := row(e, fl)
+	r, asdu := s.recorded(e)
 	s.rows.Append(r)
 	if asdu != nil {
 		s.points.Observe(asdu)

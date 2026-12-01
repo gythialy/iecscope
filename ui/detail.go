@@ -25,7 +25,10 @@ func (a *App) detailPanel(c *u.Context, p palette) {
 		return
 	}
 
-	fields, err := trace.Frame(row.Raw, trace.Proto104, a.Sess.Fields())
+	// The frame is traced with the layer it arrived under, so a 101 session's
+	// FT1.2 rows are walked as FT1.2 instead of being reported as a broken 104
+	// frame.
+	fields, err := trace.Frame(row.Raw, a.Sess.Proto(), a.Sess.Fields())
 
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).Children(func() {
 		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Sunken).
