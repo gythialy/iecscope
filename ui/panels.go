@@ -179,47 +179,53 @@ func (a *App) rail(c *u.Context, p palette) {
 // connectPanel edits the parameters a session is opened with. Validation runs
 // on submit and names the field, so nothing half-typed reaches the wire.
 func (a *App) connectPanel(c *u.Context, p palette) {
-	u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).FillWidth().Padding(20, 24).
-		Gap(8).Justify(u.Start).AlignItems(u.Start).Children(func() {
-		u.Text(c, "连接").FontSize(typeTitle).Bold().TextColor(p.Text)
-		u.Text(c, "参数改动即时校验；保存成参数集后随时切回。").FontSize(typeLabel).TextColor(p.TextMuted)
+	// The pane outgrew the window when the 101 and TLS sections landed, so the
+	// form scrolls inside it rather than pushing the connect button off the bottom.
+	u.Scroll(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
+		u.Column(c).FillWidth().Padding(20, 24).Gap(8).AlignItems(u.Start).Children(func() {
+			u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).FillWidth().Padding(20, 24).
+				Gap(8).Justify(u.Start).AlignItems(u.Start).Children(func() {
+				u.Text(c, "连接").FontSize(typeTitle).Bold().TextColor(p.Text)
+				u.Text(c, "参数改动即时校验；保存成参数集后随时切回。").FontSize(typeLabel).TextColor(p.TextMuted)
 
-		u.Row(c).Height(8).Shrink(0)
-		a.carrierSection(c, p)
+				u.Row(c).Height(8).Shrink(0)
+				a.carrierSection(c, p)
 
-		if a.form.proto == proto104 {
-			a.field(c, p, "主机", &a.form.host, "host")
-			a.field(c, p, "端口", &a.form.port, "port")
-		} else if a.form.carrier == carrierSpecial {
-			a.deviceRow(c, p)
-		} else {
-			a.field(c, p, "主机", &a.form.host, "host")
-			a.field(c, p, "端口", &a.form.port, "port")
-		}
-		a.field(c, p, "公共地址 CA", &a.form.ca, "ca")
+				if a.form.proto == proto104 {
+					a.field(c, p, "主机", &a.form.host, "host")
+					a.field(c, p, "端口", &a.form.port, "port")
+				} else if a.form.carrier == carrierSpecial {
+					a.deviceRow(c, p)
+				} else {
+					a.field(c, p, "主机", &a.form.host, "host")
+					a.field(c, p, "端口", &a.form.port, "port")
+				}
+				a.field(c, p, "公共地址 CA", &a.form.ca, "ca")
 
-		if a.form.proto == proto104 {
-			a.field(c, p, "源地址 OA", &a.form.oa, "oa")
-			a.field(c, p, "K 发送窗口", &a.form.k, "k")
-			a.field(c, p, "W 接收窗口", &a.form.w, "w")
-			a.field(c, p, "T0 建链 (s)", &a.form.t0, "t0")
-			a.field(c, p, "T1 应答 (s)", &a.form.t1, "t1")
-			a.field(c, p, "T2 确认 (s)", &a.form.t2, "t2")
-			a.field(c, p, "T3 空闲 (s)", &a.form.t3, "t3")
-		} else {
-			a.section101(c, p)
-		}
+				if a.form.proto == proto104 {
+					a.field(c, p, "源地址 OA", &a.form.oa, "oa")
+					a.field(c, p, "K 发送窗口", &a.form.k, "k")
+					a.field(c, p, "W 接收窗口", &a.form.w, "w")
+					a.field(c, p, "T0 建链 (s)", &a.form.t0, "t0")
+					a.field(c, p, "T1 应答 (s)", &a.form.t1, "t1")
+					a.field(c, p, "T2 确认 (s)", &a.form.t2, "t2")
+					a.field(c, p, "T3 空闲 (s)", &a.form.t3, "t3")
+				} else {
+					a.section101(c, p)
+				}
 
-		if msg := a.form.errs["form"]; msg != "" {
-			u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
-		}
+				if msg := a.form.errs["form"]; msg != "" {
+					u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
+				}
 
-		a.setsSection(c, p)
+				a.setsSection(c, p)
 
-		u.Row(c).Height(12).Shrink(0)
-		if b := u.Button(c, "应用并连接").Shrink(0); b.Clicked() && !a.busy {
-			a.applyAndConnect()
-		}
+				u.Row(c).Height(12).Shrink(0)
+				if b := u.Button(c, "应用并连接").Shrink(0); b.Clicked() && !a.busy {
+					a.applyAndConnect()
+				}
+			})
+		})
 	})
 }
 
