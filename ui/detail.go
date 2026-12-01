@@ -8,6 +8,7 @@ import (
 
 	"github.com/gythialy/g60870/trace"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
 )
 
@@ -15,12 +16,13 @@ import (
 // g60870's trace package, so the offsets the viewer shows are the decoder's own,
 // not a second implementation of the lengths.
 func (a *App) detailPanel(c *u.Context, p palette) {
+	l := a.language()
 	rows := a.Rows.Snapshot()
 	row, at, ok := a.pickRow(rows)
 	if !ok {
 		u.Column(c).Grow(1).Basis(0).Padding(24, 24).Children(func() {
-			u.Text(c, "还没有报文").FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, "连接并总召一次，再回来看这一帧的逐字节解释。").FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.EmptyLedger)).FontSize(typeTitle).Bold().TextColor(p.Text)
+			u.Text(c, i18n.T(l, i18n.EmptyLedgerHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 		})
 		return
 	}
@@ -33,28 +35,28 @@ func (a *App) detailPanel(c *u.Context, p palette) {
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).Children(func() {
 		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Sunken).
 			BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-			u.Text(c, "报文详情").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.DetailTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 			u.Text(c, fmt.Sprintf("#%d", row.Seq)).FontSize(typeData).TextColor(p.Text)
-			u.Text(c, fmt.Sprintf("%s · %d 字节", row.Dir.String(), row.Length)).FontSize(typeData).TextColor(p.TextMuted)
+			u.Text(c, i18n.Tf(l, i18n.DetailSize, row.Dir.String(), row.Length)).FontSize(typeData).TextColor(p.TextMuted)
 			if err != nil {
-				u.Text(c, "部分解析："+err.Error()).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
+				u.Text(c, i18n.Tf(l, i18n.DetailPartial, err.Error())).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
 			}
 			u.Row(c).Grow(1).Basis(0)
-			if b := u.Button(c, "上一条").Shrink(0); b.Clicked() {
+			if b := u.Button(c, i18n.T(l, i18n.ActionPrev)).Shrink(0); b.Clicked() {
 				a.stepRow(rows, at, -1)
 			}
-			if b := u.Button(c, "下一条").Shrink(0); b.Clicked() {
+			if b := u.Button(c, i18n.T(l, i18n.ActionNext)).Shrink(0); b.Clicked() {
 				a.stepRow(rows, at, 1)
 			}
 		})
 
 		u.Row(c).Height(headerHeight).Shrink(0).FillWidth().Background(p.Sunken).Padding(0, 8).Children(func() {
-			a.cell(c, p, "层", 76, true)
-			a.cell(c, p, "元素", 190, true)
-			u.Text(c, "值").FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
-			a.cell(c, p, "偏移", 56, true)
-			a.cell(c, p, "长度", 48, true)
-			a.cell(c, p, "字节", 190, true)
+			a.cell(c, p, i18n.T(l, i18n.ColLayer), 76, true)
+			a.cell(c, p, i18n.T(l, i18n.ColElement), 190, true)
+			u.Text(c, i18n.T(l, i18n.ColValue)).FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
+			a.cell(c, p, i18n.T(l, i18n.ColOffset), 56, true)
+			a.cell(c, p, i18n.T(l, i18n.ColLength), 48, true)
+			a.cell(c, p, i18n.T(l, i18n.ColBytes), 190, true)
 		})
 
 		u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
@@ -73,13 +75,13 @@ func (a *App) detailPanel(c *u.Context, p palette) {
 		}
 		u.Row(c).Height(statusHeight).Shrink(0).FillWidth().Background(p.Sunken).
 			BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-			u.Text(c, fmt.Sprintf("偏移之和 %d / 帧长 %d", covered, row.Length)).
+			u.Text(c, i18n.Tf(l, i18n.DetailOffsets, covered, row.Length)).
 				FontSize(typeLabel).TextColor(p.TextMuted)
 			if covered != row.Length {
-				u.Text(c, "有空洞或重叠").FontSize(typeLabel).Bold().TextColor(p.Danger)
+				u.Text(c, i18n.T(l, i18n.DetailOffsetHole)).FontSize(typeLabel).Bold().TextColor(p.Danger)
 			}
 			u.Row(c).Grow(1).Basis(0)
-			u.Text(c, "时标 UTC · 转换只改显示").FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.DetailStampNote)).FontSize(typeLabel).TextColor(p.TextMuted)
 		})
 	})
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/gythialy/g60870/trace"
 
 	"github.com/gythialy/iecscope/internal/config"
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/session"
 )
 
@@ -41,17 +42,17 @@ const (
 
 var panelLabels = []struct {
 	id   panel
-	name string
+	name i18n.Key
 	icon *u.SVG
 }{
-	{panelLedger, "账本", iconLedger},
-	{panelConnect, "连接", iconConnect},
-	{panelCommands, "命令", iconCommands},
-	{panelBuilder, "构造", iconBuilder},
-	{panelDetail, "详情", iconDetail},
-	{panelObjects, "对象", iconObjects},
-	{panelRedundancy, "冗余", iconRedundancy},
-	{panelSimulation, "模拟", iconSimulation},
+	{panelLedger, i18n.PaneLedger, iconLedger},
+	{panelConnect, i18n.PaneConnect, iconConnect},
+	{panelCommands, i18n.PaneCommands, iconCommands},
+	{panelBuilder, i18n.PaneBuilder, iconBuilder},
+	{panelDetail, i18n.PaneDetail, iconDetail},
+	{panelObjects, i18n.PaneObjects, iconObjects},
+	{panelRedundancy, i18n.PaneRedundancy, iconRedundancy},
+	{panelSimulation, i18n.PaneSimulation, iconSimulation},
 }
 
 // The transmission switches. Index 0 is the plain carrier of its protocol;
@@ -150,6 +151,7 @@ func seconds(d time.Duration) string { return strconv.Itoa(int(d.Seconds())) }
 
 // rail is the 72px strip from the boards.
 func (a *App) rail(c *u.Context, p palette) {
+	l := a.language()
 	u.Column(c).Width(railWidth).Shrink(0).FillHeight().Background(p.Panel).
 		BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Padding(10, 0).Children(func() {
 		for _, it := range panelLabels {
@@ -164,7 +166,7 @@ func (a *App) rail(c *u.Context, p palette) {
 			if active {
 				ink = p.Accent
 			}
-			b := u.Button(c, "").Shrink(0).Background(bg).Tooltip(it.name)
+			b := u.Button(c, "").Shrink(0).Background(bg).Tooltip(i18n.T(l, it.name))
 			b.Children(func() {
 				// FontSize sets an icon's height; it keeps the SVG's ratio.
 				u.Icon(c, it.icon).FontSize(18).TextColor(ink)
@@ -179,37 +181,38 @@ func (a *App) rail(c *u.Context, p palette) {
 // connectPanel edits the parameters a session is opened with. Validation runs
 // on submit and names the field, so nothing half-typed reaches the wire.
 func (a *App) connectPanel(c *u.Context, p palette) {
+	l := a.language()
 	// The pane outgrew the window when the 101 and TLS sections landed, so the
 	// form scrolls inside it rather than pushing the connect button off the bottom.
 	u.Scroll(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
 		u.Column(c).FillWidth().Padding(20, 24).Gap(8).AlignItems(u.Start).Children(func() {
 			u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).FillWidth().Padding(20, 24).
 				Gap(8).Justify(u.Start).AlignItems(u.Start).Children(func() {
-				u.Text(c, "连接").FontSize(typeTitle).Bold().TextColor(p.Text)
-				u.Text(c, "参数改动即时校验；保存成参数集后随时切回。").FontSize(typeLabel).TextColor(p.TextMuted)
+				u.Text(c, i18n.T(l, i18n.PaneConnect)).FontSize(typeTitle).Bold().TextColor(p.Text)
+				u.Text(c, i18n.T(l, i18n.ConnectHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 
 				u.Row(c).Height(8).Shrink(0)
 				a.carrierSection(c, p)
 
 				if a.form.proto == proto104 {
-					a.field(c, p, "主机", &a.form.host, "host")
-					a.field(c, p, "端口", &a.form.port, "port")
+					a.field(c, p, i18n.T(l, i18n.FieldHost), &a.form.host, "host")
+					a.field(c, p, i18n.T(l, i18n.FieldPort), &a.form.port, "port")
 				} else if a.form.carrier == carrierSpecial {
 					a.deviceRow(c, p)
 				} else {
-					a.field(c, p, "主机", &a.form.host, "host")
-					a.field(c, p, "端口", &a.form.port, "port")
+					a.field(c, p, i18n.T(l, i18n.FieldHost), &a.form.host, "host")
+					a.field(c, p, i18n.T(l, i18n.FieldPort), &a.form.port, "port")
 				}
-				a.field(c, p, "公共地址 CA", &a.form.ca, "ca")
+				a.field(c, p, i18n.T(l, i18n.FieldCA), &a.form.ca, "ca")
 
 				if a.form.proto == proto104 {
-					a.field(c, p, "源地址 OA", &a.form.oa, "oa")
-					a.field(c, p, "K 发送窗口", &a.form.k, "k")
-					a.field(c, p, "W 接收窗口", &a.form.w, "w")
-					a.field(c, p, "T0 建链 (s)", &a.form.t0, "t0")
-					a.field(c, p, "T1 应答 (s)", &a.form.t1, "t1")
-					a.field(c, p, "T2 确认 (s)", &a.form.t2, "t2")
-					a.field(c, p, "T3 空闲 (s)", &a.form.t3, "t3")
+					a.field(c, p, i18n.T(l, i18n.FieldOA), &a.form.oa, "oa")
+					a.field(c, p, i18n.T(l, i18n.FieldK), &a.form.k, "k")
+					a.field(c, p, i18n.T(l, i18n.FieldW), &a.form.w, "w")
+					a.field(c, p, i18n.T(l, i18n.FieldT0), &a.form.t0, "t0")
+					a.field(c, p, i18n.T(l, i18n.FieldT1), &a.form.t1, "t1")
+					a.field(c, p, i18n.T(l, i18n.FieldT2), &a.form.t2, "t2")
+					a.field(c, p, i18n.T(l, i18n.FieldT3), &a.form.t3, "t3")
 				} else {
 					a.section101(c, p)
 				}
@@ -219,13 +222,39 @@ func (a *App) connectPanel(c *u.Context, p palette) {
 				}
 
 				a.setsSection(c, p)
+				a.languageSection(c, p)
 
 				u.Row(c).Height(12).Shrink(0)
-				if b := u.Button(c, "应用并连接").Shrink(0); b.Clicked() && !a.busy {
+				if b := u.Button(c, i18n.T(l, i18n.ActionApplyConnect)).Shrink(0); b.Clicked() && !a.busy {
 					a.applyAndConnect()
 				}
 			})
 		})
+	})
+}
+
+// languageSection is the two-state language switch, the last row of the settings
+// pane. Choosing a segment writes the new language and asks for a frame, so every
+// string on screen — this row's two labels included — is redrawn in the language
+// that was just picked. Nothing restarts and no pane is rebuilt.
+func (a *App) languageSection(c *u.Context, p palette) {
+	l := a.language()
+	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+		u.Text(c, i18n.T(l, i18n.FieldLanguage)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		// The index is a local: the control echoes what this frame drew, and
+		// setLanguage is what the next frame reads.
+		chosen := 0
+		if l == i18n.EN {
+			chosen = 1
+		}
+		seg := u.Segmented(c, &chosen, i18n.T(l, i18n.LangZH), i18n.T(l, i18n.LangEN)).Shrink(0)
+		if seg.Changed() {
+			next := i18n.ZH
+			if chosen == 1 {
+				next = i18n.EN
+			}
+			a.setLanguage(next)
+		}
 	})
 }
 
@@ -234,13 +263,14 @@ func (a *App) connectPanel(c *u.Context, p palette) {
 // because the answer decides which of them exist — a serial line has no port
 // number, and a TLS session has no K/W window of its own.
 func (a *App) carrierSection(c *u.Context, p palette) {
+	l := a.language()
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "协议").Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.FieldProtocol)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.Segmented(c, &a.form.proto, "IEC 104", "IEC 101").Shrink(0)
 	})
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "载体").Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Segmented(c, &a.form.carrier, carrierLabels(a.form.proto)...).Shrink(0)
+		u.Text(c, i18n.T(l, i18n.FieldCarrier)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Segmented(c, &a.form.carrier, carrierLabels(l, a.form.proto)...).Shrink(0)
 	})
 	if a.form.proto == proto104 && a.form.carrier == carrierSpecial {
 		a.tlsSection(c, p)
@@ -249,9 +279,9 @@ func (a *App) carrierSection(c *u.Context, p palette) {
 
 // carrierLabels names the two carriers of one protocol. The second one is the
 // feature the issue adds: TLS for 104, a serial port for 101.
-func carrierLabels(proto int) []string {
+func carrierLabels(l i18n.Lang, proto int) []string {
 	if proto == proto101 {
-		return []string{"TCP", "串口"}
+		return []string{"TCP", i18n.T(l, i18n.CarrierSerial)}
 	}
 	return []string{"TCP", "TLS"}
 }
@@ -261,18 +291,20 @@ func carrierLabels(proto int) []string {
 // verify switch. Skipping verification prints a line here for as long as the
 // switch is set — it is never a silent decision.
 func (a *App) tlsSection(c *u.Context, p palette) {
-	a.field(c, p, "服务器名", &a.form.tlsName, "tlsName")
-	a.field(c, p, "CA 文件", &a.form.tlsCA, "tlsCA")
-	a.field(c, p, "客户端证书", &a.form.tlsCert, "tlsCert")
-	a.field(c, p, "客户端私钥", &a.form.tlsKey, "tlsKey")
+	l := a.language()
+	a.field(c, p, i18n.T(l, i18n.FieldTLSName), &a.form.tlsName, "tlsName")
+	a.field(c, p, i18n.T(l, i18n.FieldTLSCA), &a.form.tlsCA, "tlsCA")
+	a.field(c, p, i18n.T(l, i18n.FieldTLSCert), &a.form.tlsCert, "tlsCert")
+	a.field(c, p, i18n.T(l, i18n.FieldTLSKey), &a.form.tlsKey, "tlsKey")
 
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "证书校验").Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.FieldVerify)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		verify := 0
 		if a.form.skipVerify {
 			verify = 1
 		}
-		seg := u.Segmented(c, &verify, "严格", "跳过").Shrink(0)
+		seg := u.Segmented(c, &verify,
+			i18n.T(l, i18n.VerifyStrict), i18n.T(l, i18n.VerifySkip)).Shrink(0)
 		if seg.Changed() {
 			a.form.skipVerify = verify == 1
 		}
@@ -287,22 +319,25 @@ func (a *App) tlsSection(c *u.Context, p palette) {
 // which is why they are validated with the rest of the form and become the
 // profile Connect is given.
 func (a *App) section101(c *u.Context, p palette) {
+	l := a.language()
 	if a.form.carrier == carrierSpecial {
-		a.field(c, p, "波特率", &a.form.baud, "baud")
-		segmentedText(c, p, "数据位", &a.form.dataBits, []string{"5", "6", "7", "8"})
-		segmentedIndex(c, p, "校验位", &a.form.parity, []string{"无", "偶", "奇"})
-		segmentedText(c, p, "停止位", &a.form.stopBits, []string{"1", "2"})
+		a.field(c, p, i18n.T(l, i18n.FieldBaud), &a.form.baud, "baud")
+		segmentedText(c, p, i18n.T(l, i18n.FieldDataBits), &a.form.dataBits, []string{"5", "6", "7", "8"})
+		segmentedIndex(c, p, i18n.T(l, i18n.FieldParity), &a.form.parity,
+			[]string{i18n.T(l, i18n.ParityNone), i18n.T(l, i18n.ParityEven), i18n.T(l, i18n.ParityOdd)})
+		segmentedText(c, p, i18n.T(l, i18n.FieldStopBits), &a.form.stopBits, []string{"1", "2"})
 	}
-	a.field(c, p, "链路地址", &a.form.linkAddr, "linkAddr")
-	segmentedIndex(c, p, "链路模式", &a.form.mode, []string{"不平衡", "平衡"})
+	a.field(c, p, i18n.T(l, i18n.FieldLinkAddr), &a.form.linkAddr, "linkAddr")
+	segmentedIndex(c, p, i18n.T(l, i18n.FieldMode), &a.form.mode,
+		[]string{i18n.T(l, i18n.ModeUnbalanced), i18n.T(l, i18n.ModeBalanced)})
 	if a.form.mode == int(profile.Balanced) {
-		a.field(c, p, "本端地址", &a.form.ownAddr, "ownAddr")
+		a.field(c, p, i18n.T(l, i18n.FieldOwnAddr), &a.form.ownAddr, "ownAddr")
 	}
-	segmentedText(c, p, "地址长度", &a.form.linkAddrLen, []string{"1", "2"})
-	a.field(c, p, "重试次数", &a.form.retries, "retries")
+	segmentedText(c, p, i18n.T(l, i18n.FieldAddrLen), &a.form.linkAddrLen, []string{"1", "2"})
+	a.field(c, p, i18n.T(l, i18n.FieldRetries), &a.form.retries, "retries")
 	// One timer is meaningful on a 101 line: t1 bounds one request/response
 	// exchange, which is how long a polled station may take to answer.
-	a.field(c, p, "T1 应答 (s)", &a.form.t1, "t1")
+	a.field(c, p, i18n.T(l, i18n.FieldT1), &a.form.t1, "t1")
 }
 
 // segmentedText is one labelled segmented control whose chosen label is written
@@ -343,10 +378,11 @@ func (a *App) deviceRow(c *u.Context, p palette) {
 	a.startHotplug()
 	a.pollDevices(false)
 
+	l := a.language()
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "串口设备").Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.FieldDevice)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &a.form.device).Grow(1).Basis(0).Height(28)
-		if b := u.Button(c, "刷新").Shrink(0); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionRefresh)).Shrink(0); b.Clicked() {
 			a.pollDevices(true)
 		}
 		if msg, bad := a.form.errs["device"]; bad {
@@ -359,13 +395,13 @@ func (a *App) deviceRow(c *u.Context, p palette) {
 		if a.form.watch != nil {
 			dir = a.form.watch.Dir()
 		}
-		u.Text(c, "没有发现串口设备（"+dir+"）").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.Tf(l, i18n.DeviceNone, dir)).FontSize(typeLabel).TextColor(p.TextMuted)
 		return
 	}
 	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
 		for i, d := range a.form.devices {
 			if i == maxDeviceButtons {
-				u.Text(c, fmt.Sprintf("还有 %d 个", len(a.form.devices)-maxDeviceButtons)).
+				u.Text(c, i18n.Tf(l, i18n.DeviceMore, len(a.form.devices)-maxDeviceButtons)).
 					FontSize(typeLabel).TextColor(p.TextMuted)
 				break
 			}
@@ -401,7 +437,8 @@ func (a *App) pollDevices(force bool) {
 		for i, d := range added {
 			names[i] = d.Name
 		}
-		a.form.devMsg = "检测到新设备：" + strings.Join(names, "、")
+		l := a.language()
+		a.form.devMsg = i18n.Tf(l, i18n.DeviceAdded, strings.Join(names, i18n.T(l, i18n.ListSep)))
 	}
 	if a.form.device == "" && len(all) == 1 {
 		a.form.device = all[0].Path
@@ -471,6 +508,7 @@ func (a *App) field(c *u.Context, p palette, label string, value *string, key st
 // fields that exist depend on the carrier, so the protocol decides which half
 // of the form is parsed.
 func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
+	l := a.language()
 	a.form.errs = map[string]string{}
 	bad := func(key, msg string) { a.form.errs[key] = msg }
 	// Parse at the destination width: converting a wide int and trusting a range
@@ -486,7 +524,7 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 	num := func(key, text string) int {
 		v, err := strconv.Atoi(text)
 		if err != nil {
-			bad(key, "需要整数")
+			bad(key, i18n.T(l, i18n.ErrInteger))
 			return 0
 		}
 		return v
@@ -515,15 +553,15 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 	t0, t1 := num("t0", a.form.t0), num("t1", a.form.t1)
 	t2, t3 := num("t2", a.form.t2), num("t3", a.form.t3)
 	if t2 >= t1 {
-		bad("t2", "必须小于 T1")
+		bad("t2", i18n.T(l, i18n.ErrLessThanT1))
 	}
 	for key, v := range map[string]int{"t0": t0, "t1": t1, "t2": t2, "t3": t3} {
 		if v <= 0 {
-			bad(key, "必须大于 0")
+			bad(key, i18n.T(l, i18n.ErrGreaterZero))
 		}
 	}
 	if a.form.host == "" {
-		bad("host", "不能为空")
+		bad("host", i18n.T(l, i18n.ErrRequired))
 	}
 	if len(a.form.errs) > 0 {
 		return "", 0, session.Params{}, false
@@ -550,6 +588,7 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 // profile's — address width, procedure, retries — while the carrier decides
 // whether there is a host:port to dial or a device node to open.
 func (a *App) validate101(bad func(string, string), num func(string, string) int) (host string, port int, sp session.Params, ok bool) {
+	l := a.language()
 	ca := num("ca", a.form.ca)
 	if ca < 1 || ca > 65535 {
 		bad("ca", "1–65535")
@@ -560,13 +599,13 @@ func (a *App) validate101(bad func(string, string), num func(string, string) int
 	}
 	ownAddr := num("ownAddr", a.form.ownAddr)
 	if a.form.mode == int(profile.Balanced) && (ownAddr < 1 || ownAddr > 254) {
-		bad("ownAddr", "平衡模式需要 1–254")
+		bad("ownAddr", i18n.T(l, i18n.ErrBalancedAddr))
 	}
 	addrLen := num("linkAddrLen", a.form.linkAddrLen)
 	if addrLen != 1 {
 		// g60870 frames one link-address octet; a two-octet address would be
 		// encoded as one and every frame would be rejected by the peer.
-		bad("linkAddrLen", "g60870 只支持 1 字节")
+		bad("linkAddrLen", i18n.T(l, i18n.ErrAddrLen))
 	}
 	retries := num("retries", a.form.retries)
 	if retries < 0 || retries > 100 {
@@ -574,7 +613,7 @@ func (a *App) validate101(bad func(string, string), num func(string, string) int
 	}
 	t1 := num("t1", a.form.t1)
 	if t1 <= 0 {
-		bad("t1", "必须大于 0")
+		bad("t1", i18n.T(l, i18n.ErrGreaterZero))
 	}
 
 	carrier := session.Carrier{
@@ -588,9 +627,9 @@ func (a *App) validate101(bad func(string, string), num func(string, string) int
 		carrier.Serial = a.serial()
 		host = carrier.Serial.Device
 		if host == "" {
-			bad("device", "不能为空")
+			bad("device", i18n.T(l, i18n.ErrRequired))
 		} else if _, err := os.Stat(host); err != nil {
-			bad("device", "设备不可用")
+			bad("device", i18n.T(l, i18n.ErrDevice))
 		}
 		baud := num("baud", a.form.baud)
 		if baud <= 0 || baud > 115200 {
@@ -603,7 +642,7 @@ func (a *App) validate101(bad func(string, string), num func(string, string) int
 		}
 		host = a.form.host
 		if host == "" {
-			bad("host", "不能为空")
+			bad("host", i18n.T(l, i18n.ErrRequired))
 		}
 	}
 
@@ -643,22 +682,23 @@ func narrowCA(v int) uint16 {
 // checkTLS looks at the two files that are easy to get wrong before the dial,
 // so a typo is a field error instead of a handshake failure.
 func (a *App) checkTLS(bad func(string, string)) {
+	l := a.language()
 	t := a.tls()
 	if t.CAFile != "" {
 		if _, err := os.Stat(t.CAFile); err != nil {
-			bad("tlsCA", "文件不存在")
+			bad("tlsCA", i18n.T(l, i18n.ErrFileMissing))
 		}
 	}
 	if (t.CertFile == "") != (t.KeyFile == "") {
-		bad("tlsCert", "证书与私钥要成对")
+		bad("tlsCert", i18n.T(l, i18n.ErrTLSPair))
 		return
 	}
 	if t.CertFile != "" {
 		if _, err := os.Stat(t.CertFile); err != nil {
-			bad("tlsCert", "文件不存在")
+			bad("tlsCert", i18n.T(l, i18n.ErrFileMissing))
 		}
 		if _, err := os.Stat(t.KeyFile); err != nil {
-			bad("tlsKey", "文件不存在")
+			bad("tlsKey", i18n.T(l, i18n.ErrFileMissing))
 		}
 	}
 }
@@ -680,34 +720,35 @@ func (a *App) objectsPanel(c *u.Context, p palette) {
 // objectsTable is the table itself: one row per information object the session
 // has seen, newest values.
 func (a *App) objectsTable(c *u.Context, p palette) {
+	l := a.language()
 	rows := a.Sess.Objects().Snapshot()
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).Children(func() {
 		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Sunken).
 			BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-			u.Text(c, "信息对象").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-			u.Text(c, fmt.Sprintf("%d 个", len(rows))).FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.ObjectsTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+			u.Text(c, i18n.Tf(l, i18n.ObjectsCount, len(rows))).FontSize(typeLabel).TextColor(p.TextMuted)
 			u.Row(c).Grow(1).Basis(0)
-			u.Text(c, "时标 UTC").FontSize(typeLabel).TextColor(p.TextMuted)
-			if b := u.Button(c, "导出 CSV").Shrink(0); b.Clicked() {
+			u.Text(c, i18n.T(l, i18n.StatusUTC)).FontSize(typeLabel).TextColor(p.TextMuted)
+			if b := u.Button(c, i18n.T(l, i18n.ActionExport)).Shrink(0); b.Clicked() {
 				a.exportCSV()
 			}
 		})
 
 		u.Row(c).Height(headerHeight).Shrink(0).FillWidth().Background(p.Sunken).Padding(0, 8).Children(func() {
-			a.cell(c, p, "IOA", colIOA, true)
-			a.cell(c, p, "类型", colType, true)
-			a.cell(c, p, "值", 150, true)
-			a.cell(c, p, "品质", 90, true)
-			a.cell(c, p, "时标", 210, true)
-			a.cell(c, p, "COT", colCause, true)
-			u.Text(c, "更新").FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
+			a.cell(c, p, i18n.T(l, i18n.ColIOA), colIOA, true)
+			a.cell(c, p, i18n.T(l, i18n.ColType), colType, true)
+			a.cell(c, p, i18n.T(l, i18n.ColValue), 150, true)
+			a.cell(c, p, i18n.T(l, i18n.ColQuality), 90, true)
+			a.cell(c, p, i18n.T(l, i18n.ColStamp), 210, true)
+			a.cell(c, p, i18n.T(l, i18n.ColCause), colCause, true)
+			u.Text(c, i18n.T(l, i18n.ColUpdates)).FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
 		})
 
 		if len(rows) == 0 {
 			u.Row(c).Grow(1).Basis(0).Children(func() {
 				u.Column(c).Grow(1).Basis(0).Children(func() {
-					u.Text(c, "还没有信息对象").FontSize(typeBody).Bold().TextColor(p.Text)
-					u.Text(c, "总召一次会带回站端全部当前值。").FontSize(typeLabel).TextColor(p.TextMuted)
+					u.Text(c, i18n.T(l, i18n.EmptyObjects)).FontSize(typeBody).Bold().TextColor(p.Text)
+					u.Text(c, i18n.T(l, i18n.EmptyObjectsHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 				})
 			})
 			return
@@ -762,7 +803,7 @@ func (a *App) exportCSV() {
 		a.notice = err.Error()
 		return
 	}
-	a.notice = "已导出 " + path
+	a.notice = i18n.Tf(a.language(), i18n.NoticeExport, path)
 	a.redraw()
 }
 
@@ -771,7 +812,7 @@ func (a *App) exportCSV() {
 func (a *App) applyAndConnect() {
 	host, port, sp, ok := a.validate()
 	if !ok {
-		a.notice = "参数有误，先修正再看"
+		a.notice = i18n.T(a.language(), i18n.ErrParams)
 		a.redraw()
 		return
 	}

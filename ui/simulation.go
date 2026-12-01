@@ -10,6 +10,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/gythialy/g60870/station"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/sim"
 )
 
@@ -38,24 +40,24 @@ var simKinds = []station.ValueKind{
 }
 
 // simKindName names one kind as the editor button shows it.
-func simKindName(k station.ValueKind) string {
+func simKindName(l i18n.Lang, k station.ValueKind) string {
 	switch k {
 	case station.KindSingle:
-		return "单点 M_SP"
+		return i18n.T(l, i18n.SimSingle)
 	case station.KindDouble:
-		return "双点 M_DP"
+		return i18n.T(l, i18n.SimDouble)
 	case station.KindStep:
-		return "步位置 M_ST"
+		return i18n.T(l, i18n.SimStep)
 	case station.KindFloat:
-		return "短浮点 M_ME_NC"
+		return i18n.T(l, i18n.SimFloat)
 	case station.KindScaled:
-		return "标度化 M_ME_NB"
+		return i18n.T(l, i18n.SimScaled)
 	case station.KindCounter:
-		return "计数 M_IT"
+		return i18n.T(l, i18n.SimCounter)
 	case station.KindNormalized:
-		return "归一化 M_ME_NA"
+		return i18n.T(l, i18n.SimNormalized)
 	case station.KindBits:
-		return "位串 M_BO"
+		return i18n.T(l, i18n.SimBits)
 	default:
 		return k.String()
 	}
@@ -75,10 +77,13 @@ type simForm struct {
 	busy bool
 }
 
+// newSimForm starts the editor on the value an operator sets most, named in the
+// language the window opens in. The text is form state from then on: a language
+// switch does not rewrite what the operator typed.
 func newSimForm() simForm {
 	return simForm{
 		addr: "127.0.0.1:2404", ca: "1",
-		ioa: "100", value: "合", group: "1",
+		ioa: "100", value: i18n.T(i18n.Default, i18n.ValueOn), group: "1",
 	}
 }
 
@@ -107,28 +112,29 @@ func newPatrolForm() patrolForm {
 
 // simulationPanel is the pane: the simulated station above, the patrol below.
 func (a *App) simulationPanel(c *u.Context, p palette) {
+	l := a.language()
 	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Padding(16, 18).Children(func() {
 		u.Column(c).Width(520).Shrink(0).FillHeight().MinHeight(0).Background(p.Panel).
 			BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Padding(14, 14).Gap(6).Children(func() {
-			u.Text(c, "站端模拟").FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, "F10.1 · 本进程内的受控站，主站可直接总召").
+			u.Text(c, i18n.T(l, i18n.SimTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
+			u.Text(c, i18n.T(l, i18n.SimHint)).
 				FontSize(typeLabel).TextColor(p.TextMuted)
 
-			redField(c, p, "监听地址", &a.simF.addr)
-			redField(c, p, "公共地址 CA", &a.simF.ca)
+			redField(c, p, i18n.T(l, i18n.FieldListenAddr), &a.simF.addr)
+			redField(c, p, i18n.T(l, i18n.FieldCA), &a.simF.ca)
 			u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 				if a.sim == nil {
-					if b := u.Button(c, "启动模拟").Shrink(0); b.Clicked() && !a.simF.busy {
+					if b := u.Button(c, i18n.T(l, i18n.ActionStartSim)).Shrink(0); b.Clicked() && !a.simF.busy {
 						a.simF.busy = true
 						go a.startSim()
 					}
 					return
 				}
-				if b := u.Button(c, "停止模拟").Shrink(0); b.Clicked() && !a.simF.busy {
+				if b := u.Button(c, i18n.T(l, i18n.ActionStopSim)).Shrink(0); b.Clicked() && !a.simF.busy {
 					a.simF.busy = true
 					go a.stopSim()
 				}
-				u.Text(c, "监听 "+a.sim.Addr()).Font("monospace").FontSize(typeData).
+				u.Text(c, i18n.Tf(l, i18n.NoticeListening, a.sim.Addr())).Font("monospace").FontSize(typeData).
 					TextColor(p.Success).SingleLine().Ellipsis("…")
 			})
 			if msg := a.simF.msg; msg != "" {
@@ -136,7 +142,7 @@ func (a *App) simulationPanel(c *u.Context, p palette) {
 			}
 			if a.sim != nil {
 				st := a.sim.Stats()
-				u.Text(c, fmt.Sprintf("会话 %d · 共接入 %d · 收 %d 帧 / 发 %d 帧 · 变化 %d",
+				u.Text(c, i18n.Tf(l, i18n.SimStats,
 					a.sim.Sessions(), a.sim.Served(), st.Recv, st.Sent, st.Changes)).
 					FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 			}
@@ -153,24 +159,25 @@ func (a *App) simulationPanel(c *u.Context, p palette) {
 // simEditor is the row editor: an address, a kind, a value and a group. Editing
 // a row that exists updates it, so the same four fields add and change.
 func (a *App) simEditor(c *u.Context, p palette) {
+	l := a.language()
 	u.Row(c).Height(24).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "点表编辑").FontSize(typeLabel).Bold().TextColor(p.Text)
-		u.Text(c, "  地址 / 类型 / 值 / 组").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.SimEditor)).FontSize(typeLabel).Bold().TextColor(p.Text)
+		u.Text(c, "  "+i18n.T(l, i18n.SimEditorHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 	})
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 		u.Text(c, "IOA").Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &a.simF.ioa).Width(96).Height(28)
-		u.Text(c, "值").Width(24).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.ColValue)).Width(24).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &a.simF.value).Width(96).Height(28)
-		u.Text(c, "组").Width(24).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.FieldGroup)).Width(24).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &a.simF.group).Width(48).Height(28)
 	})
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 		kind := simKinds[a.simF.kind%len(simKinds)]
-		if b := u.Button(c, simKindName(kind)).Shrink(0); b.Clicked() {
+		if b := u.Button(c, simKindName(l, kind)).Shrink(0); b.Clicked() {
 			a.simF.kind = (a.simF.kind + 1) % len(simKinds)
 		}
-		if b := u.Button(c, "添加/更新").Shrink(0); b.Clicked() && !a.simF.busy {
+		if b := u.Button(c, i18n.T(l, i18n.ActionAddPoint)).Shrink(0); b.Clicked() && !a.simF.busy {
 			a.simF.busy = true
 			go a.applyPoint()
 		}
@@ -183,9 +190,10 @@ func (a *App) simTable(c *u.Context, p palette) {
 	if a.sim != nil {
 		points = a.sim.Points()
 	}
-	u.Text(c, fmt.Sprintf("点表 %d 个", len(points))).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+	l := a.language()
+	u.Text(c, i18n.Tf(l, i18n.SimCount, len(points))).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 	if len(points) == 0 {
-		u.Text(c, "还没有点：填一行再添加，主站总召会按地址顺序拿到它们。").
+		u.Text(c, i18n.T(l, i18n.SimEmpty)).
 			FontSize(typeLabel).TextColor(p.TextMuted)
 		return
 	}
@@ -196,11 +204,11 @@ func (a *App) simTable(c *u.Context, p palette) {
 				btn := u.ButtonBase(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 6).
 					BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Children(func() {
 					a.dataCell(c, p, fmt.Sprint(row.IOA), colIOA)
-					u.Text(c, simKindName(row.Kind)).FontSize(typeLabel).TextColor(p.TextMuted).
+					u.Text(c, simKindName(l, row.Kind)).FontSize(typeLabel).TextColor(p.TextMuted).
 						Width(140).Shrink(0).SingleLine().Ellipsis("…")
 					u.Text(c, sim.ValueString(row.Value)).Font("monospace").FontSize(typeData).
 						TextColor(p.Text).Grow(1).SingleLine().Ellipsis("…")
-					a.dataCell(c, p, fmt.Sprintf("组 %d", row.Group), 56)
+					a.dataCell(c, p, i18n.Tf(l, i18n.CounterGroup, row.Group), 56)
 				})
 				if btn.Clicked() {
 					a.simF.ioa = strconv.FormatUint(uint64(row.IOA), 10)
@@ -219,33 +227,34 @@ func (a *App) simTable(c *u.Context, p palette) {
 
 // patrolPanel is F10.2's half: the target, the plan, and what the last run did.
 func (a *App) patrolPanel(c *u.Context, p palette) {
+	l := a.language()
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
 		BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Padding(14, 14).Gap(6).Children(func() {
-		u.Text(c, "无人巡检").FontSize(typeTitle).Bold().TextColor(p.Text)
-		u.Text(c, "F10.2 · 连接、总召、观察，写日志").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.PatrolTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
+		u.Text(c, i18n.T(l, i18n.PatrolHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 
-		redField(c, p, "主站目标", &a.patrol.addr)
-		redField(c, p, "公共地址 CA", &a.patrol.ca)
-		redField(c, p, "周期 (s)", &a.patrol.period)
-		redField(c, p, "轮次 (0=持续)", &a.patrol.rounds)
-		redField(c, p, "期望 IOA", &a.patrol.expect)
-		redField(c, p, "日志路径", &a.patrol.log)
+		redField(c, p, i18n.T(l, i18n.FieldPatrolAddr), &a.patrol.addr)
+		redField(c, p, i18n.T(l, i18n.FieldCA), &a.patrol.ca)
+		redField(c, p, i18n.T(l, i18n.FieldPeriod), &a.patrol.period)
+		redField(c, p, i18n.T(l, i18n.FieldRounds), &a.patrol.rounds)
+		redField(c, p, i18n.T(l, i18n.FieldExpect), &a.patrol.expect)
+		redField(c, p, i18n.T(l, i18n.FieldLogPath), &a.patrol.log)
 
 		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 			if !a.patrol.running {
-				if b := u.Button(c, "开始巡检").Shrink(0); b.Clicked() {
+				if b := u.Button(c, i18n.T(l, i18n.ActionStartPatrol)).Shrink(0); b.Clicked() {
 					a.startPatrol()
 				}
 				return
 			}
-			if b := u.Button(c, "停止巡检").Shrink(0); b.Clicked() {
+			if b := u.Button(c, i18n.T(l, i18n.ActionStopPatrol)).Shrink(0); b.Clicked() {
 				if a.patrol.cancel != nil {
 					a.patrol.cancel()
 				}
 			}
-			u.Text(c, "正在巡检…").FontSize(typeLabel).TextColor(p.Warning)
+			u.Text(c, i18n.T(l, i18n.PatrolRunning)).FontSize(typeLabel).TextColor(p.Warning)
 		})
-		u.Text(c, "期望 IOA 留空只检查总召完成；填了就逐个核对总召答了什么。").
+		u.Text(c, i18n.T(l, i18n.PatrolExpect)).
 			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 
 		if msg := a.patrol.msg; msg != "" {
@@ -257,11 +266,10 @@ func (a *App) patrolPanel(c *u.Context, p palette) {
 				ink = p.Danger
 			}
 			u.Text(c, a.patrol.report.String()).FontSize(typeData).Bold().TextColor(ink)
-			u.Text(c, fmt.Sprintf("退出码 %d：0 干净 · 1 链路未建立 · 2 总召缺点",
-				a.patrol.report.Code)).FontSize(typeLabel).TextColor(p.TextMuted).
-				SingleLine().Ellipsis("…")
+			u.Text(c, i18n.Tf(l, i18n.PatrolExitCode, a.patrol.report.Code)).
+				FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 			if missing := a.patrol.report.Missing; len(missing) > 0 {
-				u.Text(c, "缺 "+simIOAList(missing)).Font("monospace").FontSize(typeData).
+				u.Text(c, i18n.Tf(l, i18n.PatrolMissing, simIOAList(missing))).Font("monospace").FontSize(typeData).
 					TextColor(p.Warning).SingleLine().Ellipsis("…")
 			}
 		}
@@ -293,6 +301,14 @@ func (a *App) simNotice(msg string) {
 	a.mu.Unlock()
 }
 
+// simNoticef is simNotice for a catalogue message: the language is read under
+// the same lock that stores the line, so a switch mid-run cannot race it.
+func (a *App) simNoticef(k i18n.Key, args ...any) {
+	a.mu.Lock()
+	a.simF.msg = i18n.Tf(a.language(), k, args...)
+	a.mu.Unlock()
+}
+
 // startSim starts the simulated outstation from the pane's fields.
 func (a *App) startSim() {
 	defer a.endSim()
@@ -300,7 +316,7 @@ func (a *App) startSim() {
 	a.mu.Lock()
 	ca, err := strconv.Atoi(a.simF.ca)
 	if err != nil || ca < 1 || ca > 65535 {
-		a.simF.msg = "公共地址需要 1–65535"
+		a.simF.msg = i18n.T(a.language(), i18n.ErrCA16)
 		a.mu.Unlock()
 		return
 	}
@@ -357,7 +373,7 @@ func (a *App) stopSim() {
 	if err != nil {
 		a.simF.msg = err.Error()
 	} else {
-		a.simF.msg = "模拟已停止"
+		a.simF.msg = i18n.T(a.language(), i18n.NoticeSimStopped)
 	}
 	a.mu.Unlock()
 }
@@ -365,13 +381,14 @@ func (a *App) stopSim() {
 // pointFromForm parses the editor into one row of the point table. Its callers
 // hold the lock: it reads the text the frame draws.
 func (a *App) pointFromForm() (sim.Point, error) {
+	l := a.language()
 	ioa, err := strconv.ParseUint(strings.TrimSpace(a.simF.ioa), 10, 32)
 	if err != nil {
-		return sim.Point{}, fmt.Errorf("IOA 需要整数")
+		return sim.Point{}, errors.New(i18n.T(l, i18n.ErrIOA))
 	}
 	group, err := strconv.Atoi(strings.TrimSpace(a.simF.group))
 	if err != nil || group < 1 || group > station.GroupCount {
-		return sim.Point{}, fmt.Errorf("组需要 1–%d", station.GroupCount)
+		return sim.Point{}, errors.New(i18n.Tf(l, i18n.ErrGroup, station.GroupCount))
 	}
 	kind := simKinds[a.simF.kind%len(simKinds)]
 	value, err := sim.Value(kind, uint32(ioa), a.simF.value)
@@ -396,7 +413,7 @@ func (a *App) applyPoint() {
 		a.simNotice(err.Error())
 		return
 	case out == nil:
-		a.simNotice("先启动模拟，再编辑点表")
+		a.simNoticef(i18n.ErrStartSimFirst)
 		return
 	}
 	if err := out.SetPoint(point); err != nil {
@@ -411,22 +428,23 @@ func (a *App) startPatrol() {
 	if a.patrol.running {
 		return
 	}
+	l := a.language()
 	ca, err := strconv.Atoi(a.patrol.ca)
 	if err != nil || ca < 1 || ca > 65535 {
-		a.patrol.msg = "公共地址需要 1–65535"
+		a.patrol.msg = i18n.T(l, i18n.ErrCA16)
 		return
 	}
 	period, err := strconv.Atoi(a.patrol.period)
 	if err != nil || period < 0 {
-		a.patrol.msg = "周期需要零或正整数秒"
+		a.patrol.msg = i18n.T(l, i18n.ErrPeriod)
 		return
 	}
 	rounds, err := strconv.Atoi(a.patrol.rounds)
 	if err != nil || rounds < 0 {
-		a.patrol.msg = "轮次需要零或正整数"
+		a.patrol.msg = i18n.T(l, i18n.ErrRounds)
 		return
 	}
-	expect, err := parseIOAList(a.patrol.expect)
+	expect, err := parseIOAList(l, a.patrol.expect)
 	if err != nil {
 		a.patrol.msg = err.Error()
 		return
@@ -486,7 +504,7 @@ func createLogFile(path string) (*os.File, error) {
 }
 
 // parseIOAList reads the comma-separated address list of the patrol form.
-func parseIOAList(text string) ([]uint32, error) {
+func parseIOAList(l i18n.Lang, text string) ([]uint32, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, nil
@@ -500,7 +518,7 @@ func parseIOAList(text string) ([]uint32, error) {
 		}
 		n, err := strconv.ParseUint(part, 10, 32)
 		if err != nil {
-			return nil, fmt.Errorf("%q 不是地址", part)
+			return nil, errors.New(i18n.Tf(l, i18n.ErrNotAddr, part))
 		}
 		out = append(out, uint32(n))
 	}

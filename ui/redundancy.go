@@ -11,7 +11,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 
 	gored "github.com/gythialy/g60870/redundancy"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/redundancy"
 )
 
@@ -55,19 +55,21 @@ func newRedundancyForm() redundancyForm {
 // redundancyPanel is the pane: the two connections and their policy above, the
 // live status and the switchover log below.
 func (a *App) redundancyPanel(c *u.Context, p palette) {
+	l := a.language()
 	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Padding(16, 18).Children(func() {
 		u.Column(c).Width(420).Shrink(0).FillHeight().Background(p.Panel).
 			BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Padding(14, 14).Gap(6).Children(func() {
-			u.Text(c, "双链路冗余").FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, "F7.1 · 两条 104 链路，一条在运，一条备用").FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.RedTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
+			u.Text(c, i18n.T(l, i18n.RedHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 
-			redField(c, p, "主用地址", &a.red.primary)
-			redField(c, p, "备用地址", &a.red.secondary)
-			redField(c, p, "公共地址 CA", &a.red.ca)
+			redField(c, p, i18n.T(l, i18n.FieldPrimary), &a.red.primary)
+			redField(c, p, i18n.T(l, i18n.FieldSecondary), &a.red.secondary)
+			redField(c, p, i18n.T(l, i18n.FieldCA), &a.red.ca)
 
-			segmentedIndex(c, p, "备用方式", &a.red.mode, []string{"冷备", "热备"})
-			redField(c, p, "切换窗口 (s)", &a.red.window)
-			redField(c, p, "防抖间隔 (s)", &a.red.antiFlap)
+			segmentedIndex(c, p, i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
+				[]string{i18n.T(l, i18n.StandbyCold), i18n.T(l, i18n.StandbyWarm)})
+			redField(c, p, i18n.T(l, i18n.FieldWindow), &a.red.window)
+			redField(c, p, i18n.T(l, i18n.FieldAntiFlap), &a.red.antiFlap)
 
 			if msg := a.red.msg; msg != "" {
 				u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
@@ -75,26 +77,26 @@ func (a *App) redundancyPanel(c *u.Context, p palette) {
 
 			u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 				if a.dual == nil {
-					if b := u.Button(c, "打开双链路").Shrink(0); b.Clicked() && !a.red.busy {
+					if b := u.Button(c, i18n.T(l, i18n.ActionOpenDual)).Shrink(0); b.Clicked() && !a.red.busy {
 						a.red.busy = true
 						go a.openDual()
 					}
 					return
 				}
-				if b := u.Button(c, "强制切换").Shrink(0); b.Clicked() && !a.red.busy {
+				if b := u.Button(c, i18n.T(l, i18n.ActionForceSwitch)).Shrink(0); b.Clicked() && !a.red.busy {
 					a.red.busy = true
 					go a.forceDual()
 				}
-				if b := u.Button(c, "总召").Shrink(0); b.Clicked() && !a.busy {
+				if b := u.Button(c, i18n.T(l, i18n.ActionInterrogate)).Shrink(0); b.Clicked() && !a.busy {
 					a.busy = true
 					go a.interrogate()
 				}
-				if b := u.Button(c, "断开").Shrink(0); b.Clicked() && !a.red.busy {
+				if b := u.Button(c, i18n.T(l, i18n.ActionDisconnect)).Shrink(0); b.Clicked() && !a.red.busy {
 					a.red.busy = true
 					go a.closeDual()
 				}
 			})
-			u.Text(c, "热备需要两端都保持链路建立；冷备只在切换时才启动备用链路。").
+			u.Text(c, i18n.T(l, i18n.RedWarmNote)).
 				FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 		})
 
@@ -105,28 +107,29 @@ func (a *App) redundancyPanel(c *u.Context, p palette) {
 
 // redundancyStatus draws the active plane, the counts and the switchover log.
 func (a *App) redundancyStatus(c *u.Context, p palette) {
+	l := a.language()
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
 		BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Children(func() {
 		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Sunken).
 			BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-			u.Text(c, "链路状态").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.RedStatus)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 			if a.dual == nil {
-				u.Text(c, "未打开").FontSize(typeLabel).TextColor(p.TextMuted)
+				u.Text(c, i18n.T(l, i18n.RedNotOpen)).FontSize(typeLabel).TextColor(p.TextMuted)
 				return
 			}
 			st := a.dual.Status()
-			u.Text(c, planeLabel(st.Active)).FontSize(typeLabel).Bold().TextColor(planeInk(st, p))
+			u.Text(c, planeLabel(l, st.Active)).FontSize(typeLabel).Bold().TextColor(planeInk(st, p))
 			u.Text(c, st.Phase.String()).FontSize(typeLabel).TextColor(p.TextMuted)
 			u.Row(c).Grow(1).Basis(0)
-			u.Text(c, fmt.Sprintf("切换 %d · 抑制 %d · 超窗 %d", st.Switches, st.Suppressed, st.Violations)).
+			u.Text(c, i18n.Tf(l, i18n.RedCounters, st.Switches, st.Suppressed, st.Violations)).
 				FontSize(typeLabel).TextColor(p.TextMuted)
-			u.Text(c, fmt.Sprintf("窗口 %s", st.Window)).FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.Tf(l, i18n.RedWindow, st.Window)).FontSize(typeLabel).TextColor(p.TextMuted)
 		})
 
 		if a.dual == nil {
 			u.Column(c).Grow(1).Basis(0).Padding(20, 16).Children(func() {
-				u.Text(c, "还没有双链路会话").FontSize(typeBody).Bold().TextColor(p.Text)
-				u.Text(c, "填两个地址并打开，切换与抑制会逐条记在这里；账本同时标出每帧走的是哪条链路。").
+				u.Text(c, i18n.T(l, i18n.RedEmpty)).FontSize(typeBody).Bold().TextColor(p.Text)
+				u.Text(c, i18n.T(l, i18n.RedEmptyHint)).
 					FontSize(typeLabel).TextColor(p.TextMuted)
 			})
 			return
@@ -134,8 +137,7 @@ func (a *App) redundancyStatus(c *u.Context, p palette) {
 
 		st := a.dual.Status()
 		u.Row(c).Height(26).Shrink(0).FillWidth().Padding(0, 14).Children(func() {
-			u.Text(c, fmt.Sprintf("最后切换 %s · %d 次初始化",
-				durationOf(st.LastSwitch), st.Initialisations)).
+			u.Text(c, i18n.Tf(l, i18n.RedLastSwitch, durationOf(st.LastSwitch), st.Initialisations)).
 				FontSize(typeLabel).TextColor(p.TextMuted)
 			if st.Err != nil {
 				u.Text(c, st.Err.Error()).FontSize(typeLabel).TextColor(p.Danger).
@@ -145,7 +147,7 @@ func (a *App) redundancyStatus(c *u.Context, p palette) {
 
 		log := a.dual.Switches()
 		if len(log) == 0 {
-			u.Text(c, "还没有切换：切换、抑制与失败会逐条记在这里。").
+			u.Text(c, i18n.T(l, i18n.RedNoSwitches)).
 				FontSize(typeLabel).TextColor(p.TextMuted)
 			return
 		}
@@ -174,11 +176,11 @@ func (a *App) redundancyStatus(c *u.Context, p palette) {
 }
 
 // planeLabel names the plane a status reports, including the empty case.
-func planeLabel(plane string) string {
+func planeLabel(l i18n.Lang, plane string) string {
 	if plane == "" {
-		return "无在运链路"
+		return i18n.T(l, i18n.RedNoPlane)
 	}
-	return "链路 " + plane
+	return i18n.Tf(l, i18n.RedPlane, plane)
 }
 
 // planeInk colours the active-plane badge.
@@ -218,22 +220,31 @@ func (a *App) redNotice(msg string) {
 	a.mu.Unlock()
 }
 
+// redNoticef is redNotice for a catalogue message: the language is read under
+// the same lock that stores the line, so a switch mid-dial cannot race it.
+func (a *App) redNoticef(k i18n.Key, args ...any) {
+	a.mu.Lock()
+	a.red.msg = i18n.Tf(a.language(), k, args...)
+	a.mu.Unlock()
+}
+
 // dualOptions turns the pane's fields into the group's options, or leaves the
 // reason it cannot in the pane. Its caller holds the lock.
 func (a *App) dualOptions() (redundancy.Options, bool) {
+	l := a.language()
 	ca, err := strconv.Atoi(a.red.ca)
 	if err != nil || ca < 1 || ca > 65535 {
-		a.red.msg = "公共地址需要 1–65535"
+		a.red.msg = i18n.T(l, i18n.ErrCA16)
 		return redundancy.Options{}, false
 	}
 	window, err := strconv.Atoi(a.red.window)
 	if err != nil || window <= 0 {
-		a.red.msg = "切换窗口需要正整数秒"
+		a.red.msg = i18n.T(l, i18n.ErrWindow)
 		return redundancy.Options{}, false
 	}
 	antiFlap, err := strconv.Atoi(a.red.antiFlap)
 	if err != nil || antiFlap < 0 {
-		a.red.msg = "防抖间隔需要零或正整数秒"
+		a.red.msg = i18n.T(l, i18n.ErrAntiFlap)
 		return redundancy.Options{}, false
 	}
 	mode := gored.StandbyCold
@@ -285,7 +296,7 @@ func (a *App) openDual() {
 	}
 
 	a.mu.Lock()
-	a.dual, a.red.msg = dual, "双链路已打开"
+	a.dual, a.red.msg = dual, i18n.T(a.language(), i18n.NoticeDualOpen)
 	a.mu.Unlock()
 	a.pollDual()
 }
@@ -309,7 +320,7 @@ func (a *App) forceDual() {
 		a.redNotice(err.Error())
 		return
 	}
-	a.redNotice("已强制切换")
+	a.redNoticef(i18n.NoticeForced)
 }
 
 // closeDual tears the redundant session down. The session is disconnected first,
@@ -326,7 +337,7 @@ func (a *App) closeDual() {
 	if err != nil {
 		a.red.msg = err.Error()
 	} else {
-		a.red.msg = "双链路已断开"
+		a.red.msg = i18n.T(a.language(), i18n.NoticeDualClosed)
 	}
 	a.mu.Unlock()
 }

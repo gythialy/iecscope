@@ -9,25 +9,27 @@ import (
 	"github.com/gythialy/g60870/profile"
 
 	"github.com/gythialy/iecscope/internal/config"
+	"github.com/gythialy/iecscope/internal/i18n"
 )
 
 // setsSection is F1.5: named parameter sets plus the two built-in templates.
 // An overwrite takes two presses — the second one names what it replaces — so a
 // stray click cannot destroy a set the operator tuned on site.
 func (a *App) setsSection(c *u.Context, p palette) {
+	l := a.language()
 	items := a.items()
 
 	u.Row(c).Height(10).Shrink(0)
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "参数集").Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.SetsTitle)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &a.setName).Width(200).Height(28)
-		if b := u.Button(c, a.saveLabel()).Shrink(0); b.Clicked() {
+		if b := u.Button(c, a.saveLabel(l)).Shrink(0); b.Clicked() {
 			a.saveSet()
 		}
-		if b := u.Button(c, "载入").Shrink(0); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionLoad)).Shrink(0); b.Clicked() {
 			a.loadSet()
 		}
-		if b := u.Button(c, "删除").Shrink(0); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionDelete)).Shrink(0); b.Clicked() {
 			a.deleteSet()
 		}
 	})
@@ -40,14 +42,14 @@ func (a *App) setsSection(c *u.Context, p palette) {
 			// it would look like the set vanished.
 			u.Row(c).Height(26).Shrink(0).FillWidth().Children(func() {
 				u.Text(c, label).Width(300).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
-				u.Text(c, "不可用："+item.Err.Error()).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
+				u.Text(c, i18n.Tf(l, i18n.SetUnavailable, item.Err.Error())).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
 			})
 			continue
 		}
 		if b := u.Button(c, label).Shrink(0); b.Clicked() {
 			a.applySet(item.Set)
 			a.setName = item.Name
-			a.setMsg = "已载入 " + item.Name
+			a.setMsg = i18n.Tf(l, i18n.SetLoaded, item.Name)
 			a.armed = ""
 		}
 	}
@@ -75,34 +77,35 @@ func (a *App) refreshSets() {
 	a.setItems = a.Sets.List()
 }
 
-func (a *App) saveLabel() string {
+func (a *App) saveLabel(l i18n.Lang) string {
 	if a.armed != "" && a.armed == a.setName {
-		return "确认覆盖"
+		return i18n.T(l, i18n.ActionOverwrite)
 	}
-	return "保存"
+	return i18n.T(l, i18n.ActionSave)
 }
 
 // saveSet validates first: a set is a promise that these parameters work, so it
 // must not be possible to store a form the connect button would reject.
 func (a *App) saveSet() {
+	l := a.language()
 	if a.Sets == nil {
-		a.setMsg = "没有配置目录，无法保存"
+		a.setMsg = i18n.T(l, i18n.ErrNoConfigDir)
 		return
 	}
 	name := a.setName
 	if name == "" {
-		a.setMsg = "先给参数集起个名字"
+		a.setMsg = i18n.T(l, i18n.ErrNameFirst)
 		return
 	}
 	host, port, sp, ok := a.validate()
 	if !ok {
-		a.setMsg = "参数有误，先修正再保存"
+		a.setMsg = i18n.T(l, i18n.ErrParamsSave)
 		a.armed = ""
 		return
 	}
 	if a.Sets.Exists(name) && a.armed != name {
 		a.armed = name
-		a.setMsg = fmt.Sprintf("再点一次「确认覆盖」替换「%s」", name)
+		a.setMsg = i18n.Tf(l, i18n.SetOverwrite, name)
 		return
 	}
 
@@ -113,7 +116,7 @@ func (a *App) saveSet() {
 	}
 	a.armed = ""
 	a.refreshSets()
-	a.setMsg = "已保存 " + name
+	a.setMsg = i18n.Tf(l, i18n.SetSaved, name)
 }
 
 func (a *App) loadSet() {
@@ -125,11 +128,11 @@ func (a *App) loadSet() {
 			continue
 		}
 		a.applySet(it.Set)
-		a.setMsg = "已载入 " + it.Name
+		a.setMsg = i18n.Tf(a.language(), i18n.SetLoaded, it.Name)
 		a.armed = ""
 		return
 	}
-	a.setMsg = "没有叫「" + a.setName + "」的参数集"
+	a.setMsg = i18n.Tf(a.language(), i18n.SetMissing, a.setName)
 }
 
 // deleteSet refuses the set the live session was opened with: deleting it would
@@ -139,7 +142,7 @@ func (a *App) deleteSet() {
 		return
 	}
 	if a.connectedWith != "" && a.setName == a.connectedWith {
-		a.setMsg = "这个参数集正在使用，先断开再删除"
+		a.setMsg = i18n.T(a.language(), i18n.ErrSetInUse)
 		return
 	}
 	if err := a.Sets.Delete(a.setName); err != nil {
@@ -147,7 +150,7 @@ func (a *App) deleteSet() {
 		return
 	}
 	a.refreshSets()
-	a.setMsg = "已删除 " + a.setName
+	a.setMsg = i18n.Tf(a.language(), i18n.SetDeleted, a.setName)
 	a.armed = ""
 }
 
