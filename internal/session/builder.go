@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -420,23 +421,23 @@ func monitoringObject(spec MonitoringSpec, now time.Time) (iec.Object, error) {
 		}
 		return &iec.SinglePoint{IOA: ioa, Val: on, Q: q, T: tag()}, nil
 	case iec.MDPNA1, iec.MDPTA1, iec.MDPTB1:
-		state, err := parseUint(value, 0, 3, "双点状态 0..3")
+		state, err := parseUint8(value, 0, 3, "双点状态 0..3")
 		if err != nil {
 			return nil, err
 		}
-		return &iec.DoublePoint{IOA: ioa, Val: uint8(state), Q: q, T: tag()}, nil
+		return &iec.DoublePoint{IOA: ioa, Val: state, Q: q, T: tag()}, nil
 	case iec.MSTNA1, iec.MSTTA1, iec.MSTTB1:
-		step, err := parseInt(value, -64, 63, "步位置 -64..63")
+		step, err := parseInt8(value, -64, 63, "步位置 -64..63")
 		if err != nil {
 			return nil, err
 		}
-		return &iec.StepPosition{IOA: ioa, Val: int8(step), Q: q, T: tag()}, nil
+		return &iec.StepPosition{IOA: ioa, Val: step, Q: q, T: tag()}, nil
 	case iec.MBONA1, iec.MBOTA1, iec.MBOTB1:
-		bits, err := parseUint(value, 0, 1<<32-1, "32 位串 0..2^32-1")
+		bits, err := parseUint32(value, 0, math.MaxUint32, "32 位串 0..2^32-1")
 		if err != nil {
 			return nil, err
 		}
-		return &iec.Bitstring32{IOA: ioa, Val: uint32(bits), Q: q, T: tag()}, nil
+		return &iec.Bitstring32{IOA: ioa, Val: bits, Q: q, T: tag()}, nil
 	case iec.MMENA1, iec.MMETA1, iec.MMETD1:
 		v, err := ParseParameter(iec.KindNormalized, value)
 		if err != nil {
@@ -456,11 +457,11 @@ func monitoringObject(spec MonitoringSpec, now time.Time) (iec.Object, error) {
 		}
 		return &iec.Float{IOA: ioa, Val: v.F, Q: q, T: tag()}, nil
 	case iec.MITNA1, iec.MITTA1, iec.MITTBB1:
-		n, err := parseInt(value, -1<<31, 1<<31-1, "计数 -2^31..2^31-1")
+		n, err := parseInt32(value, math.MinInt32, math.MaxInt32, "计数 -2^31..2^31-1")
 		if err != nil {
 			return nil, err
 		}
-		return &iec.Counter{IOA: ioa, Count: int32(n), T: tag()}, nil
+		return &iec.Counter{IOA: ioa, Count: n, T: tag()}, nil
 	}
 	if spec.Type.IsCommand() {
 		return nil, fmt.Errorf("%s 是命令类型，不在监视方向上送", spec.Type)
@@ -512,28 +513,6 @@ func parseState(s string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("单点值需要 合/分（或 1/0），%q 不认识", s)
-}
-
-func parseInt(s string, lo, hi int64, what string) (int64, error) {
-	n, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("%s：%q 不是整数", what, s)
-	}
-	if n < lo || n > hi {
-		return 0, fmt.Errorf("%s：%d 越界", what, n)
-	}
-	return n, nil
-}
-
-func parseUint(s string, lo, hi uint64, what string) (uint64, error) {
-	n, err := strconv.ParseUint(strings.TrimSpace(s), 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("%s：%q 不是整数", what, s)
-	}
-	if n < lo || n > hi {
-		return 0, fmt.Errorf("%s：%d 越界", what, n)
-	}
-	return n, nil
 }
 
 // --- user-defined types ---------------------------------------------------
@@ -790,4 +769,53 @@ func (l *ReverseListener) Close() error {
 	l.cancel()
 	l.wg.Wait()
 	return l.rec.Close()
+}
+
+// The typed parsers below bound at the destination width, so the value that
+// reaches the field is in range by construction. Parsing wide and narrowing
+// afterwards is the conversion a scanner must report, and it is also one a
+// reader has to chase.
+
+func parseInt8(s string, lo, hi int8, what string) (int8, error) {
+	n, err := strconv.ParseInt(strings.TrimSpace(s), 10, 8)
+	if err != nil {
+		return 0, fmt.Errorf("%s：%q 不是整数", what, s)
+	}
+	if n < int64(lo) || n > int64(hi) {
+		return 0, fmt.Errorf("%s：%d 越界", what, n)
+	}
+	return int8(n), nil
+}
+
+func parseUint8(s string, lo, hi uint8, what string) (uint8, error) {
+	n, err := strconv.ParseUint(strings.TrimSpace(s), 10, 8)
+	if err != nil {
+		return 0, fmt.Errorf("%s：%q 不是整数", what, s)
+	}
+	if n < uint64(lo) || n > uint64(hi) {
+		return 0, fmt.Errorf("%s：%d 越界", what, n)
+	}
+	return uint8(n), nil
+}
+
+func parseUint32(s string, lo, hi uint32, what string) (uint32, error) {
+	n, err := strconv.ParseUint(strings.TrimSpace(s), 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("%s：%q 不是整数", what, s)
+	}
+	if n < uint64(lo) || n > uint64(hi) {
+		return 0, fmt.Errorf("%s：%d 越界", what, n)
+	}
+	return uint32(n), nil
+}
+
+func parseInt32(s string, lo, hi int32, what string) (int32, error) {
+	n, err := strconv.ParseInt(strings.TrimSpace(s), 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("%s：%q 不是整数", what, s)
+	}
+	if n < int64(lo) || n > int64(hi) {
+		return 0, fmt.Errorf("%s：%d 越界", what, n)
+	}
+	return int32(n), nil
 }
