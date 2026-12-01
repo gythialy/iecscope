@@ -40,8 +40,9 @@ func TestMissingKeyIsLoud(t *testing.T) {
 // which would make the language switch look broken.
 func TestLanguagesDiffer(t *testing.T) {
 	// Keys whose message is the same in both languages by design: protocol
-	// vocabulary an operator expects to see unchanged.
-	same := map[Key]bool{ColCA: true, ColIOA: true, ColCause: true}
+	// vocabulary an operator expects to see unchanged, and the name a language
+	// calls itself in the switch that chooses it.
+	same := map[Key]bool{ColCA: true, ColIOA: true, ColCause: true, LangEN: true}
 	for k, byLang := range catalog {
 		if same[k] {
 			continue

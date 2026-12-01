@@ -19,6 +19,7 @@ import (
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/filetransfer"
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/record"
 	"github.com/gythialy/iecscope/internal/redundancy"
@@ -44,6 +45,11 @@ type App struct {
 	Rows *ledger.Buffer
 	Sess *session.Session
 	Dark bool
+
+	// lang is the language the window is drawn in. It is written by the
+	// language switch on the frame goroutine and read by every string the
+	// frame draws, so it lives under the same lock as the rest of the state.
+	lang i18n.Lang
 
 	panel  panel
 	form   connectForm
@@ -99,13 +105,32 @@ type App struct {
 // New returns the window state.
 func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
 	a := &App{
-		Rows: rows, Sess: s, Sets: sets,
+		Rows: rows, Sess: s, Sets: sets, lang: i18n.Default,
 		form: newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
 		files: filetransfer.New(nil), file: newFileForm(),
 		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 	}
 	a.refreshSets()
 	return a
+}
+
+// language is the language the window draws in. The zero App — a TestMain that
+// built one with a struct literal, a test that forgot New — draws in Default
+// rather than in the empty tag, which no catalogue answers.
+func (a *App) language() i18n.Lang {
+	if a.lang == "" {
+		return i18n.Default
+	}
+	return a.lang
+}
+
+// setLanguage changes the language the window draws in and asks for the frame
+// that redraws it. Nothing restarts: the next frame reads the new tag out of the
+// catalogue, and the pane that has already been drawn keeps the language it was
+// drawn in until then.
+func (a *App) setLanguage(l i18n.Lang) {
+	a.lang = l
+	a.redraw()
 }
 
 // SetUpdater hands the app the way back to the UI thread.
@@ -175,33 +200,35 @@ func (a *App) view(c *u.Context) {
 }
 
 func (a *App) topbar(c *u.Context, p palette) {
+	l := a.language()
 	state, reason := a.Sess.State()
 	u.Row(c).Height(topbarHeight).Shrink(0).FillWidth().Background(p.Panel).
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
 		u.Text(c, "iecscope").FontSize(typeTitle).Bold().TextColor(p.Text)
-		u.Text(c, " · IEC 60870-5-104 测试器").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, " · "+i18n.T(l, i18n.AppSubtitle)).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.Row(c).Grow(1).Basis(0)
-		u.Text(c, state.String()).FontSize(typeLabel).Bold().TextColor(stateInk(state, p))
+		u.Text(c, stateLabel(l, state)).FontSize(typeLabel).Bold().TextColor(stateInk(state, p))
 		if reason != "" {
 			u.Text(c, reason).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
 		}
 		// The record toggle lives here because a recording belongs to the whole
 		// window, not to one panel: it keeps running while the operator is in the
 		// object table or the command centre.
-		recordLabel := "录制"
+		recordLabel := i18n.T(l, i18n.ActionRecord)
 		if a.rec != nil {
-			recordLabel = fmt.Sprintf("停止 · %d", a.rec.Frames())
+			recordLabel = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
 		}
 		if b := u.Button(c, recordLabel).Shrink(0); b.Clicked() {
 			a.toggleRecord()
 		}
-		if b := u.Button(c, themeLabel(a.Dark)).Shrink(0); b.Clicked() {
+		if b := u.Button(c, themeLabel(a.Dark, l)).Shrink(0); b.Clicked() {
 			a.Dark = !a.Dark
 		}
 	})
 }
 
 func (a *App) strip(c *u.Context, p palette) {
+	l := a.language()
 	params := a.Sess.Params()
 	u.Row(c).Height(stripHeight).Shrink(0).FillWidth().Background(p.Sunken).
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
@@ -212,12 +239,12 @@ func (a *App) strip(c *u.Context, p palette) {
 		a.kv(c, p, "T0", duration(params.Profile.T0))
 		a.kv(c, p, "T1", duration(params.Profile.T1))
 		u.Row(c).Grow(1).Basis(0)
-		a.action(c, p, "总召", a.interrogate)
-		a.action(c, p, "时钟同步", a.clockSync)
+		a.action(c, p, i18n.T(l, i18n.ActionInterrogate), a.interrogate)
+		a.action(c, p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
 		if state, _ := a.Sess.State(); state == session.Idle || state == session.Closed {
-			a.action(c, p, "连接", a.connect)
+			a.action(c, p, i18n.T(l, i18n.ActionConnect), a.connect)
 		} else {
-			a.action(c, p, "断开", a.disconnect)
+			a.action(c, p, i18n.T(l, i18n.ActionDisconnect), a.disconnect)
 		}
 	})
 }
@@ -256,17 +283,18 @@ func (a *App) telegrams(c *u.Context, p palette) {
 }
 
 func (a *App) header(c *u.Context, p palette) {
+	l := a.language()
 	u.Row(c).Height(headerHeight).Shrink(0).FillWidth().Background(p.Sunken).
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 8).Children(func() {
-		a.cell(c, p, "时间", colTime, true)
-		a.cell(c, p, "向", colDir, true)
-		a.cell(c, p, "链路", colPath, true)
-		a.cell(c, p, "类型", colType, true)
-		a.cell(c, p, "COT", colCause, true)
-		a.cell(c, p, "CA", colCA, true)
-		a.cell(c, p, "IOA", colIOA, true)
-		a.cell(c, p, "长度", colLen, true)
-		u.Text(c, "摘要").FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
+		a.cell(c, p, i18n.T(l, i18n.ColTime), colTime, true)
+		a.cell(c, p, i18n.T(l, i18n.ColDir), colDir, true)
+		a.cell(c, p, i18n.T(l, i18n.ColPath), colPath, true)
+		a.cell(c, p, i18n.T(l, i18n.ColType), colType, true)
+		a.cell(c, p, i18n.T(l, i18n.ColCause), colCause, true)
+		a.cell(c, p, i18n.T(l, i18n.ColCA), colCA, true)
+		a.cell(c, p, i18n.T(l, i18n.ColIOA), colIOA, true)
+		a.cell(c, p, i18n.T(l, i18n.ColLength), colLen, true)
+		u.Text(c, i18n.T(l, i18n.ColSummary)).FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
 	})
 }
 
@@ -317,15 +345,16 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row) {
 }
 
 func (a *App) status(c *u.Context, p palette) {
+	l := a.language()
 	state, _ := a.Sess.State()
 	u.Row(c).Height(statusHeight).Shrink(0).FillWidth().Background(p.Panel).
 		BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, state.String()).FontSize(typeLabel).TextColor(stateInk(state, p))
+		u.Text(c, stateLabel(l, state)).FontSize(typeLabel).TextColor(stateInk(state, p))
 		// The total is the list's own count, filtered or not, so a filter can
 		// never make the window claim it holds fewer frames than it does.
-		u.Text(c, fmt.Sprintf("账本 %d / %d", a.Rows.Len(), ledger.DefaultCapacity)).
+		u.Text(c, i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity)).
 			FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Text(c, fmt.Sprintf("丢弃 %d", a.Rows.Dropped())).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.Tf(l, i18n.StatusDropped, a.Rows.Dropped())).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.Row(c).Grow(1).Basis(0)
 		// One line for whatever the operator needs told: a field that does not
 		// parse, how a replay ended, the last connection error.
@@ -336,7 +365,7 @@ func (a *App) status(c *u.Context, p palette) {
 			}
 			u.Text(c, msg).FontSize(typeLabel).TextColor(ink).SingleLine().Ellipsis("…")
 		}
-		u.Text(c, "时标 UTC").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.StatusUTC)).FontSize(typeLabel).TextColor(p.TextMuted)
 	})
 }
 
@@ -363,11 +392,29 @@ func stateInk(s session.State, p palette) u.Color {
 	}
 }
 
-func themeLabel(dark bool) string {
-	if dark {
-		return "浅色"
+// stateLabel names a connection state in the window's language. session.State
+// keeps its own String for the log lines and the headless modes; the window
+// draws this one so the label follows the language switch like everything else.
+func stateLabel(l i18n.Lang, s session.State) string {
+	switch s {
+	case session.Connecting:
+		return i18n.T(l, i18n.StateConnecting)
+	case session.Ready:
+		return i18n.T(l, i18n.StateUp)
+	case session.Degraded:
+		return i18n.T(l, i18n.StateDegraded)
+	case session.Closed:
+		return i18n.T(l, i18n.StateClosed)
+	default:
+		return i18n.T(l, i18n.StateIdle)
 	}
-	return "深色"
+}
+
+func themeLabel(dark bool, l i18n.Lang) string {
+	if dark {
+		return i18n.T(l, i18n.ThemeLight)
+	}
+	return i18n.T(l, i18n.ThemeDark)
 }
 
 func duration(d time.Duration) string {
@@ -428,7 +475,7 @@ func (a *App) interrogate() {
 	if err != nil {
 		a.notice = err.Error()
 	} else {
-		a.notice = fmt.Sprintf("总召完成 · %d ms", took.Milliseconds())
+		a.notice = i18n.Tf(a.language(), i18n.NoticeInterrogated, took.Milliseconds())
 	}
 	a.busy = false
 	a.mu.Unlock()
@@ -444,7 +491,7 @@ func (a *App) clockSync() {
 	if err != nil {
 		a.notice = err.Error()
 	} else {
-		a.notice = "时钟同步完成"
+		a.notice = i18n.T(a.language(), i18n.NoticeClockSync)
 	}
 	a.busy = false
 	a.mu.Unlock()

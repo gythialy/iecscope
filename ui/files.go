@@ -22,6 +22,7 @@ import (
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/filetransfer"
+	"github.com/gythialy/iecscope/internal/i18n"
 )
 
 // fileTimeout bounds one file operation. A file transfer is a multi-frame
@@ -69,16 +70,17 @@ func (a *App) fileClient() *filetransfer.Client {
 // fileSection is the information-object pane's inspector: the directory the
 // station answers, the file to move, and one result line per operation.
 func (a *App) fileSection(c *u.Context, p palette) {
+	l := a.language()
 	u.Column(c).Width(inspectorWide).Shrink(0).FillHeight().MinHeight(0).
 		Background(p.Panel).BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).
 		Padding(12, 12).Gap(6).Children(func() {
-		u.Text(c, "文件传输").FontSize(typeTitle).Bold().TextColor(p.Text)
+		u.Text(c, i18n.T(l, i18n.FilesTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
 		u.Text(c, "F6.1–F6.3 · F_SC/SR/LS_NA_1").FontSize(typeLabel).TextColor(p.TextMuted)
 
 		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 			u.Text(c, "IOA").Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 			u.TextInput(c, &a.file.ioa).Width(110).Height(28)
-			if b := u.Button(c, "列目录").Shrink(0); b.Clicked() && !a.file.busy {
+			if b := u.Button(c, i18n.T(l, i18n.ActionListDir)).Shrink(0); b.Clicked() && !a.file.busy {
 				a.file.busy = true
 				go a.listFiles()
 			}
@@ -86,28 +88,28 @@ func (a *App) fileSection(c *u.Context, p palette) {
 		a.fileListing(c, p)
 
 		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, "目录").Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.FieldDirectory)).Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 			u.TextInput(c, &a.file.dir).Grow(1).Basis(0).Height(28)
 		})
 		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, "文件").Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(c, i18n.T(l, i18n.FieldFile)).Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 			u.TextInput(c, &a.file.local).Grow(1).Basis(0).Height(28)
 		})
 		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			if b := u.Button(c, "下载").Shrink(0); b.Clicked() && !a.file.busy {
+			if b := u.Button(c, i18n.T(l, i18n.ActionDownload)).Shrink(0); b.Clicked() && !a.file.busy {
 				a.file.busy = true
 				go a.download()
 			}
-			if b := u.Button(c, "上传").Shrink(0); b.Clicked() && !a.file.busy {
+			if b := u.Button(c, i18n.T(l, i18n.ActionUpload)).Shrink(0); b.Clicked() && !a.file.busy {
 				a.file.busy = true
 				go a.upload()
 			}
-			if b := u.Button(c, "重试").Shrink(0); b.Clicked() && !a.file.busy {
+			if b := u.Button(c, i18n.T(l, i18n.ActionRetry)).Shrink(0); b.Clicked() && !a.file.busy {
 				a.file.busy = true
 				go a.retryFile()
 			}
 		})
-		u.Text(c, "下载把「文件」当文件名，留空按 IOA 和时间生成；上传把「文件」当完整路径。").
+		u.Text(c, i18n.T(l, i18n.FilesUsage)).
 			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 
 		if msg := a.file.msg; msg != "" {
@@ -116,18 +118,17 @@ func (a *App) fileSection(c *u.Context, p palette) {
 
 		progress := a.files.Progress()
 		u.Row(c).Height(18).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, progress.Phase.String()).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+			u.Text(c, transferPhase(a.language(), progress.Phase)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 			if progress.Total > 0 {
-				u.Text(c, fmt.Sprintf(" · %d 字节", progress.Bytes)).FontSize(typeLabel).TextColor(p.TextMuted)
+				u.Text(c, " "+i18n.Tf(l, i18n.FilesBytes, progress.Bytes)).FontSize(typeLabel).TextColor(p.TextMuted)
 			}
 			if progress.Path != "" {
 				u.Text(c, " · "+filepath.Base(progress.Path)).FontSize(typeLabel).
 					TextColor(p.TextMuted).Shrink(0).SingleLine().Ellipsis("…")
 			}
 		})
-		u.Text(c, "上传按已发/总长的比例显示；下载的站端不报总长，只显示已收字节。单文件上限 "+
-			byteSize(a.files.Limit())+"。").FontSize(typeLabel).TextColor(p.TextMuted).
-			SingleLine().Ellipsis("…")
+		u.Text(c, i18n.Tf(l, i18n.FilesNote, byteSize(l, a.files.Limit()))).
+			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 
 		a.fileResults(c, p)
 	})
@@ -137,7 +138,7 @@ func (a *App) fileSection(c *u.Context, p palette) {
 // choosing it sets the address the download will select.
 func (a *App) fileListing(c *u.Context, p palette) {
 	if len(a.file.entries) == 0 {
-		u.Text(c, "还没有目录：先按 IOA 列一次。").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(a.language(), i18n.FilesEmptyDir)).FontSize(typeLabel).TextColor(p.TextMuted)
 		return
 	}
 	u.Scroll(c).Height(110).Shrink(0).FillWidth().Children(func() {
@@ -145,7 +146,7 @@ func (a *App) fileListing(c *u.Context, p palette) {
 			for _, e := range a.file.entries {
 				entry := e
 				btn := u.ButtonBase(c).Height(22).Shrink(0).FillWidth().Padding(0, 4).Children(func() {
-					a.dataCell(c, p, entry.String(), inspectorWide-24)
+					a.dataCell(c, p, fileEntry(a.language(), entry), inspectorWide-24)
 				})
 				if btn.Clicked() {
 					a.file.ioa = strconv.FormatUint(uint64(entry.IOA), 10)
@@ -157,9 +158,10 @@ func (a *App) fileListing(c *u.Context, p palette) {
 
 // fileResults draws the client's result lines, newest last.
 func (a *App) fileResults(c *u.Context, p palette) {
+	l := a.language()
 	rows := a.files.Results()
 	if len(rows) == 0 {
-		u.Text(c, "还没有传输：一次目录、下载或上传各留一条结果。").
+		u.Text(c, i18n.T(l, i18n.FilesEmptyRun)).
 			FontSize(typeLabel).TextColor(p.TextMuted)
 		return
 	}
@@ -167,13 +169,13 @@ func (a *App) fileResults(c *u.Context, p palette) {
 		rows = rows[len(rows)-fileResultShown:]
 	}
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-		u.Text(c, "结果").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.ColResult)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 		for _, r := range rows {
 			u.Row(c).Height(22).Shrink(0).FillWidth().Children(func() {
 				u.Text(c, r.At.Format("15:04:05")).Width(70).Shrink(0).Font("monospace").
 					FontSize(typeData).TextColor(p.TextMuted)
 				u.Text(c, r.Op).Width(36).Shrink(0).FontSize(typeLabel).TextColor(p.Text)
-				u.Text(c, r.Out.String()).Width(60).Shrink(0).FontSize(typeLabel).Bold().
+				u.Text(c, fileOutcome(a.language(), r.Out)).Width(60).Shrink(0).FontSize(typeLabel).Bold().
 					TextColor(fileOutcomeInk(r.Out, p))
 				u.Text(c, r.Detail).FontSize(typeData).TextColor(p.TextMuted).Grow(1).
 					SingleLine().Ellipsis("…")
@@ -196,15 +198,17 @@ func fileOutcomeInk(o filetransfer.Outcome, p palette) u.Color {
 	}
 }
 
-// byteSize renders a byte count the way the pane says a limit.
-func byteSize(n int) string {
+// byteSize renders a byte count the way the pane says a limit. MiB and KiB are
+// units, not words: only a count of bytes is spelled out, so only that branch
+// reads the catalogue.
+func byteSize(l i18n.Lang, n int) string {
 	switch {
 	case n >= 1<<20 && n%(1<<20) == 0:
 		return fmt.Sprintf("%d MiB", n>>20)
 	case n >= 1<<10 && n%(1<<10) == 0:
 		return fmt.Sprintf("%d KiB", n>>10)
 	default:
-		return fmt.Sprintf("%d 字节", n)
+		return i18n.Tf(l, i18n.FilesSize, n)
 	}
 }
 
@@ -213,7 +217,7 @@ func byteSize(n int) string {
 func (a *App) fileIOA() (uint32, bool) {
 	n, err := strconv.ParseUint(a.file.ioa, 10, 32)
 	if err != nil {
-		a.file.msg = "IOA 需要整数"
+		a.file.msg = i18n.T(a.language(), i18n.ErrIOA)
 		return 0, false
 	}
 	return uint32(n), true
@@ -233,6 +237,14 @@ func (a *App) endFile() {
 func (a *App) fileNotice(msg string) {
 	a.mu.Lock()
 	a.file.msg = msg
+	a.mu.Unlock()
+}
+
+// fileNoticef is fileNotice for a catalogue message. The language is read under
+// the same lock that stores the line, so a switch mid-transfer cannot race it.
+func (a *App) fileNoticef(k i18n.Key, args ...any) {
+	a.mu.Lock()
+	a.file.msg = i18n.Tf(a.language(), k, args...)
 	a.mu.Unlock()
 }
 
@@ -259,10 +271,11 @@ func (a *App) listFiles() {
 		// what the station answered last time.
 		a.file.msg = err.Error()
 	} else {
+		l := a.language()
 		a.file.entries = entries
-		a.file.msg = fmt.Sprintf("%d 个文件", len(entries))
+		a.file.msg = i18n.Tf(l, i18n.FilesCount, len(entries))
 		if len(entries) == 0 {
-			a.file.msg = "目录是空的：站端答了 NO_DATA"
+			a.file.msg = i18n.T(l, i18n.FilesEmpty)
 		}
 	}
 	a.mu.Unlock()
@@ -287,7 +300,7 @@ func (a *App) download() {
 		a.fileNotice(err.Error())
 		return
 	}
-	a.fileNotice(fmt.Sprintf("已下载 %d 字节 → %s", saved.Bytes, saved.Path))
+	a.fileNoticef(i18n.NoticeDownloaded, saved.Bytes, saved.Path)
 }
 
 // upload sends the typed local file to the typed address.
@@ -302,7 +315,7 @@ func (a *App) upload() {
 		return
 	}
 	if path == "" {
-		a.fileNotice("上传需要一个本地文件路径")
+		a.fileNoticef(i18n.ErrUploadPath)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), fileTimeout)
@@ -312,7 +325,7 @@ func (a *App) upload() {
 		a.fileNotice(err.Error())
 		return
 	}
-	a.fileNotice("已上传 " + filepath.Base(path))
+	a.fileNoticef(i18n.NoticeUploaded, filepath.Base(path))
 }
 
 // retryFile re-issues the last transfer: a checksum failure is retried from
@@ -327,5 +340,5 @@ func (a *App) retryFile() {
 		a.fileNotice(err.Error())
 		return
 	}
-	a.fileNotice("重试完成")
+	a.fileNoticef(i18n.NoticeRetried)
 }

@@ -23,6 +23,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ import (
 
 	"github.com/gythialy/g60870/iec"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/session"
 )
 
@@ -68,13 +70,14 @@ var builderForms sync.Map // map[*App]*builderForm
 // BuilderPane draws the frame builder and is the only entry point of this file.
 // It draws under the lock of the frame that calls it, like every other pane.
 func (a *App) BuilderPane(c *u.Context, p palette) {
+	l := a.language()
 	f := a.builder()
 
 	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Surface).Children(func() {
 		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Panel).
 			BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-			u.Text(c, "构造器").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-			u.Text(c, fmt.Sprintf("%d 个自定义类型", len(session.Descriptors()))).
+			u.Text(c, i18n.T(l, i18n.BuilderTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+			u.Text(c, i18n.Tf(l, i18n.BuilderCount, len(session.Descriptors()))).
 				FontSize(typeLabel).TextColor(p.TextMuted)
 			u.Row(c).Grow(1).Basis(0)
 			// One line for the pane's own outcome: a refusal first, because it is
@@ -85,7 +88,7 @@ func (a *App) BuilderPane(c *u.Context, p palette) {
 			case f.note != "":
 				u.Text(c, f.note).FontSize(typeLabel).TextColor(p.Success).SingleLine().Ellipsis("…")
 			default:
-				u.Text(c, "先预览，再发送").FontSize(typeLabel).TextColor(p.TextMuted)
+				u.Text(c, i18n.T(l, i18n.BuilderHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 			}
 		})
 
@@ -109,6 +112,7 @@ func (a *App) builder() *builderForm {
 	if f, ok := builderForms.Load(a); ok {
 		return f.(*builderForm)
 	}
+	l := a.language()
 	f, _ := builderForms.LoadOrStore(a, &builderForm{
 		hex: "01 01 03 00 01 00 64 00 00 01", // M_SP_NA_1 · spontaneous · CA 1 · IOA 100 · 合
 		desc: `{
@@ -121,25 +125,29 @@ func (a *App) builder() *builderForm {
 		monType:    session.MonitoringTypeName(iec.MSPTB1),
 		monCA:      "1",
 		monIOA:     "700",
-		monValue:   "合",
+		monValue:   i18n.T(l, i18n.ValueOn),
 		listenAddr: ":2404",
 	})
 	return f.(*builderForm)
 }
 
-// section draws the heading every block of the pane shares.
-func (a *App) builderHeading(c *u.Context, p palette, title, hint string) {
+// section draws the heading every block of the pane shares. Both arguments are
+// keys rather than text: the heading and its hint are drawn from the catalogue
+// like every other label.
+func (a *App) builderHeading(c *u.Context, p palette, title, hint i18n.Key) {
+	l := a.language()
 	u.Row(c).Height(6).Shrink(0)
 	u.Row(c).Height(22).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, title).FontSize(typeLabel).Bold().TextColor(p.Text)
-		u.Text(c, "  "+hint).FontSize(typeLabel).TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")
+		u.Text(c, i18n.T(l, title)).FontSize(typeLabel).Bold().TextColor(p.Text)
+		u.Text(c, "  "+i18n.T(l, hint)).FontSize(typeLabel).TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")
 	})
 }
 
 // hexSection is F4.11: the pasted frame, its preview, and the send that puts
 // exactly those bytes on the wire.
 func (a *App) hexSection(c *u.Context, p palette, f *builderForm) {
-	a.builderHeading(c, p, "十六进制", "粘贴整帧或 ASDU；APCI 由链路层补齐")
+	l := a.language()
+	a.builderHeading(c, p, i18n.BuilderHex, i18n.BuilderHexHint)
 
 	u.Row(c).Shrink(0).FillWidth().Children(func() {
 		u.TextArea(c, &f.hex).Height(96).FillWidth().Font("monospace")
@@ -152,7 +160,7 @@ func (a *App) hexSection(c *u.Context, p palette, f *builderForm) {
 	if frameErr != nil {
 		u.Text(c, frameErr.Error()).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
 	} else {
-		u.Text(c, fmt.Sprintf("%s · CA %d · %s · %d 字节 · %d 个对象",
+		u.Text(c, i18n.Tf(l, i18n.BuilderPreview,
 			frame.Type, frame.CA, frame.Cause, len(frame.Bytes), frame.Objects)).
 			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 		u.Text(c, frame.Hex()).Font("monospace").FontSize(typeData).TextColor(p.Text).
@@ -175,26 +183,27 @@ func (a *App) hexSection(c *u.Context, p palette, f *builderForm) {
 			a.busy = true
 			go a.sendHex(f.hex)
 		}
-		if b := u.Button(c, "发送这些字节").Shrink(0); b.Clicked() && !a.busy {
+		if b := u.Button(c, i18n.T(l, i18n.ActionSendBytes)).Shrink(0); b.Clicked() && !a.busy {
 			send()
 		}
-		u.Text(c, "先看预览，再发送").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.BuilderSendHint)).FontSize(typeLabel).TextColor(p.TextMuted)
 	})
 }
 
 // descriptorSection is F4.10: a type the standard does not define, described as
 // JSON and registered for the whole process.
 func (a *App) descriptorSection(c *u.Context, p palette, f *builderForm) {
-	a.builderHeading(c, p, "自定义类型", "类型 128–255；注册后账本与详情都按它解码")
+	l := a.language()
+	a.builderHeading(c, p, i18n.BuilderDescriptor, i18n.BuilderDescHint)
 
 	u.Row(c).Shrink(0).FillWidth().Children(func() {
 		u.TextArea(c, &f.desc).Height(120).FillWidth().Font("monospace")
 	})
 	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
-		if b := u.Button(c, "注册这个类型").Shrink(0); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionRegisterType)).Shrink(0); b.Clicked() {
 			a.registerDescriptor(f)
 		}
-		if b := u.Button(c, "格式化 JSON").Shrink(0); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionFormatJSON)).Shrink(0); b.Clicked() {
 			a.formatDescriptor(f)
 		}
 	})
@@ -202,7 +211,7 @@ func (a *App) descriptorSection(c *u.Context, p palette, f *builderForm) {
 	if list := session.Descriptors(); len(list) > 0 {
 		for _, d := range list {
 			u.Row(c).Height(20).Shrink(0).FillWidth().Children(func() {
-				u.Text(c, fmt.Sprintf("类型 %d", uint8(d.Type))).Width(72).Shrink(0).
+				u.Text(c, i18n.Tf(l, i18n.BuilderTypeRow, uint8(d.Type))).Width(72).Shrink(0).
 					Font("monospace").FontSize(typeData).TextColor(p.Text)
 				names := make([]string, 0, len(d.Elements))
 				for _, e := range d.Elements {
@@ -217,7 +226,7 @@ func (a *App) descriptorSection(c *u.Context, p palette, f *builderForm) {
 			})
 		}
 	} else {
-		u.Text(c, "还没有自定义类型").FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.BuilderNoTypes)).FontSize(typeLabel).TextColor(p.TextMuted)
 	}
 }
 
@@ -234,7 +243,7 @@ func (a *App) registerDescriptor(f *builderForm) {
 		return
 	}
 	f.err = ""
-	f.note = fmt.Sprintf("类型 %d 已注册", uint8(d.Type))
+	f.note = i18n.Tf(a.language(), i18n.NoticeTypeRegistered, uint8(d.Type))
 	a.redraw()
 }
 
@@ -253,14 +262,15 @@ func (a *App) formatDescriptor(f *builderForm) {
 		a.redraw()
 		return
 	}
-	f.desc, f.err, f.note = text, "", "JSON 已格式化"
+	f.desc, f.err, f.note = text, "", i18n.T(a.language(), i18n.NoticeJSONFormatted)
 	a.redraw()
 }
 
 // monitorSection is F4.9: one composed monitoring telegram, and the listener that
 // makes this window the receiving end of a reverse session.
 func (a *App) monitorSection(c *u.Context, p palette, f *builderForm) {
-	a.builderHeading(c, p, "反向监视", "本端为源，站端为宿")
+	l := a.language()
+	a.builderHeading(c, p, i18n.BuilderMonitor, i18n.BuilderMonitorHint)
 
 	options := make([]string, 0, len(session.MonitoringTypes))
 	for _, t := range session.MonitoringTypes {
@@ -273,11 +283,11 @@ func (a *App) monitorSection(c *u.Context, p palette, f *builderForm) {
 		u.TextInput(c, &f.monCA).Width(64).Height(28)
 		u.Text(c, " IOA").Width(38).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &f.monIOA).Width(80).Height(28)
-		u.Text(c, " 值").Width(26).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, " "+i18n.T(l, i18n.ColValue)).Width(26).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &f.monValue).Grow(1).Basis(0).Height(28)
 	})
 
-	spec, specErr := f.monitoringSpec()
+	spec, specErr := f.monitoringSpec(l)
 	preview := session.Frame{}
 	if specErr == nil {
 		preview, specErr = a.Sess.ComposeMonitoring(spec, time.Now())
@@ -300,43 +310,43 @@ func (a *App) monitorSection(c *u.Context, p palette, f *builderForm) {
 			a.busy = true
 			go a.sendMonitoring(spec)
 		}
-		if b := u.Button(c, "发送这条监视报文").Shrink(0); b.Clicked() && !a.busy {
+		if b := u.Button(c, i18n.T(l, i18n.ActionSendMonitor)).Shrink(0); b.Clicked() && !a.busy {
 			send()
 		}
 	})
 
 	// The listening end. It is a receiving end, not a simulation: the point table
 	// stays empty and an incoming telegram is counted and shown, not answered.
-	a.builderHeading(c, p, "作为接收端", "站端主动拨入；报文进同一本账本")
+	a.builderHeading(c, p, i18n.BuilderReceiver, i18n.BuilderReceiverHint)
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "监听").Width(34).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, i18n.T(l, i18n.FieldListen)).Width(34).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
 		u.TextInput(c, &f.listenAddr).Grow(1).Basis(0).Height(28)
 	})
 	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
 		if f.listener == nil {
-			if b := u.Button(c, "开始监听").Shrink(0); b.Clicked() {
+			if b := u.Button(c, i18n.T(l, i18n.ActionStartListen)).Shrink(0); b.Clicked() {
 				a.startListening(f)
 			}
-		} else if b := u.Button(c, "停止监听").Shrink(0); b.Clicked() {
+		} else if b := u.Button(c, i18n.T(l, i18n.ActionStopListen)).Shrink(0); b.Clicked() {
 			_ = f.listener.Close()
 			f.listener = nil
-			f.note = "反向监视已停止"
+			f.note = i18n.T(l, i18n.NoticeListenStopped)
 		}
 		if f.listener != nil {
 			stats := f.listener.Stats()
-			u.Text(c, fmt.Sprintf("%s · %d 条连接 · 收 %d 帧 · 未处理 %d",
+			u.Text(c, i18n.Tf(l, i18n.BuilderListenerStats,
 				f.listener.Addr(), f.listener.Sessions(), stats.Recv, stats.Unhandled)).
 				FontSize(typeLabel).TextColor(p.Success).Grow(1).SingleLine().Ellipsis("…")
 		}
 	})
 	if f.listener == nil {
-		u.Text(c, "限制：只接收与计数，不回命令、不建点表——那是模拟模式（F10）。").
+		u.Text(c, i18n.T(l, i18n.BuilderListenerLimit)).
 			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
 	}
 }
 
 // monitoringSpec turns the pane's text fields into the intent the session sends.
-func (f *builderForm) monitoringSpec() (session.MonitoringSpec, error) {
+func (f *builderForm) monitoringSpec(l i18n.Lang) (session.MonitoringSpec, error) {
 	var typ iec.TypeID
 	for _, t := range session.MonitoringTypes {
 		if session.MonitoringTypeName(t) == f.monType {
@@ -344,15 +354,15 @@ func (f *builderForm) monitoringSpec() (session.MonitoringSpec, error) {
 		}
 	}
 	if typ == 0 {
-		return session.MonitoringSpec{}, fmt.Errorf("先选一个监视类型")
+		return session.MonitoringSpec{}, errors.New(i18n.T(l, i18n.ErrNoMonitorType))
 	}
 	ca, err := strconv.ParseUint(strings.TrimSpace(f.monCA), 10, 16)
 	if err != nil || ca == 0 {
-		return session.MonitoringSpec{}, fmt.Errorf("CA 需要 1–65535")
+		return session.MonitoringSpec{}, errors.New(i18n.T(l, i18n.ErrCARange))
 	}
 	ioa, err := strconv.ParseUint(strings.TrimSpace(f.monIOA), 10, 32)
 	if err != nil {
-		return session.MonitoringSpec{}, fmt.Errorf("IOA 需要整数")
+		return session.MonitoringSpec{}, errors.New(i18n.T(l, i18n.ErrIOA))
 	}
 	return session.MonitoringSpec{Type: typ, CA: uint16(ca), IOA: uint32(ioa), Value: f.monValue}, nil
 }
@@ -373,7 +383,7 @@ func (a *App) sendHex(text string) {
 		f.err = err.Error()
 	} else {
 		f.err = ""
-		f.note = fmt.Sprintf("已发送 %s · %d 字节", frame.Type, len(frame.Bytes))
+		f.note = i18n.Tf(a.language(), i18n.NoticeSentBytes, frame.Type, len(frame.Bytes))
 	}
 	a.mu.Unlock()
 }
@@ -391,7 +401,7 @@ func (a *App) sendMonitoring(spec session.MonitoringSpec) {
 		f.err = err.Error()
 	} else {
 		f.err = ""
-		f.note = fmt.Sprintf("已发送 %s · IOA %d", frame.Type, spec.IOA)
+		f.note = i18n.Tf(a.language(), i18n.NoticeSentIOA, frame.Type, spec.IOA)
 	}
 	a.mu.Unlock()
 }
@@ -418,6 +428,6 @@ func (a *App) startListening(f *builderForm) {
 	}
 	f.listener = l
 	f.err = ""
-	f.note = "正在监听 " + l.Addr()
+	f.note = i18n.Tf(a.language(), i18n.NoticeListening, l.Addr())
 	a.redraw()
 }

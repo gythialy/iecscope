@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/gythialy/g60870/capture"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/record"
 	"github.com/gythialy/iecscope/internal/session"
@@ -21,26 +21,27 @@ import (
 // the replay controls. The fields are 28px high inside the 42px bar, which is
 // what the canvas draws.
 func (a *App) filterbar(c *u.Context, p palette) {
+	l := a.language()
 	u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Panel).
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, "报文账本").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-		a.filterField(c, p, "CA", &a.filter.CA, "1–65535，逗号分隔多个")
-		a.filterField(c, p, "IOA", &a.filter.IOA, "1–16777215，逗号分隔多个")
-		a.filterField(c, p, "COT", &a.filter.COT, "1–63，逗号分隔多个")
-		a.filterField(c, p, "类型", &a.filter.TypeID, "类型 ID：十进制或 0x 十六进制，逗号分隔多个")
-		a.filterField(c, p, "类别", &a.filter.Category, "监视 / 控制 / 系统 / 参数 / 文件 / 其他")
-		u.Text(c, fmt.Sprintf("命中 %d / %d", a.Rows.Visible(), a.Rows.Len())).
+		u.Text(c, i18n.T(l, i18n.FilterTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		a.filterField(c, p, "CA", &a.filter.CA, i18n.T(l, i18n.FilterCAHint))
+		a.filterField(c, p, "IOA", &a.filter.IOA, i18n.T(l, i18n.FilterIOAHint))
+		a.filterField(c, p, "COT", &a.filter.COT, i18n.T(l, i18n.FilterCOTHint))
+		a.filterField(c, p, i18n.T(l, i18n.ColType), &a.filter.TypeID, i18n.T(l, i18n.FilterTypeHint))
+		a.filterField(c, p, i18n.T(l, i18n.FilterCategory), &a.filter.Category, i18n.T(l, i18n.FilterCategoryHint))
+		u.Text(c, i18n.Tf(l, i18n.FilterHits, a.Rows.Visible(), a.Rows.Len())).
 			FontSize(typeLabel).TextColor(p.TextMuted)
 		// The clear button is shown only while something is filtered, so the bar
 		// says at a glance whether the list is narrowed.
 		if !a.filter.Empty() {
-			if b := u.Button(c, "清除过滤").Shrink(0); b.Clicked() {
+			if b := u.Button(c, i18n.T(l, i18n.FilterClear)).Shrink(0); b.Clicked() {
 				a.clearFilter()
 			}
 		}
 		u.Row(c).Grow(1).Basis(0)
 		a.replayControls(c, p)
-		if b := u.Button(c, "清空").Shrink(0); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionClear)).Shrink(0); b.Clicked() {
 			a.Rows.Clear()
 		}
 	})
@@ -53,7 +54,7 @@ func (a *App) filterField(c *u.Context, p palette, label string, value *string, 
 	u.Row(c).Shrink(0).Children(func() {
 		u.Text(c, label).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 		u.TextInput(c, value).Width(58).Height(28).FontSize(typeData).
-			Placeholder("全部").Tooltip(hint).
+			Placeholder(i18n.T(a.language(), i18n.FilterAny)).Tooltip(hint).
 			OnChange(a.applyFilter).OnSubmit(a.applyFilter)
 	})
 }
@@ -87,18 +88,19 @@ func (a *App) clearFilter() {
 // factor and the button that plays it. Replay needs no connection — the frames
 // come from the file and reach the ledger through the session's tap.
 func (a *App) replayControls(c *u.Context, p palette) {
-	u.Text(c, "回放").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+	l := a.language()
+	u.Text(c, i18n.T(l, i18n.ReplayTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
 	u.TextInput(c, &a.replay.path).Width(140).Height(28).FontSize(typeData).
-		Placeholder("录制目录或 .cap")
+		Placeholder(i18n.T(l, i18n.ReplayPath))
 	u.TextInput(c, &a.replay.speed).Width(40).Height(28).FontSize(typeData).
 		Placeholder("1×")
 	if a.replay.running {
-		if b := u.Button(c, "停止"); b.Clicked() {
+		if b := u.Button(c, i18n.T(l, i18n.ActionStop)); b.Clicked() {
 			a.stopReplay()
 		}
 		return
 	}
-	if b := u.Button(c, "开始"); b.Clicked() {
+	if b := u.Button(c, i18n.T(l, i18n.ActionStart)); b.Clicked() {
 		a.startReplay()
 	}
 }
@@ -120,7 +122,7 @@ func (a *App) startReplay() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.replay.running, a.replay.cancel = true, cancel
-	a.replay.msg = "回放中 · " + strings.Join(player.Files(), " ")
+	a.replay.msg = i18n.Tf(a.language(), i18n.ReplayRunning, strings.Join(player.Files(), " "))
 	a.redraw()
 
 	go func() {
@@ -130,18 +132,19 @@ func (a *App) startReplay() {
 		// The play is paced by the recording, so it finishes on this goroutine;
 		// what it leaves behind is the pane's own state, written under the lock.
 		a.mu.Lock()
+		l := a.language()
 		a.replay.running, a.replay.cancel = false, nil
 		switch {
 		case errors.Is(err, context.Canceled):
-			a.replay.msg = fmt.Sprintf("回放已停止 · %d 帧", finished.Frames)
+			a.replay.msg = i18n.Tf(l, i18n.ReplayStopped, finished.Frames)
 		case err != nil:
 			a.replay.msg = err.Error()
 		case finished.Warning != "":
 			// A truncated tail is a warning, not a failure: the frames before it
 			// are already on screen and that is why the file was opened.
-			a.replay.msg = fmt.Sprintf("回放到第 %d 帧后停止：%s", finished.Frames, finished.Warning)
+			a.replay.msg = i18n.Tf(l, i18n.ReplayTruncated, finished.Frames, finished.Warning)
 		default:
-			a.replay.msg = fmt.Sprintf("回放完成 · %d 帧", finished.Frames)
+			a.replay.msg = i18n.Tf(l, i18n.ReplayDone, finished.Frames)
 		}
 		a.mu.Unlock()
 		a.redraw()
@@ -177,7 +180,7 @@ func (a *App) toggleRecord() {
 		go func() {
 			stats, err := rec.Stop()
 			a.mu.Lock()
-			a.notice = recordMessage(stats, err)
+			a.notice = recordMessage(stats, err, a.language())
 			a.mu.Unlock()
 			a.redraw()
 		}()
@@ -207,19 +210,19 @@ func (a *App) toggleRecord() {
 	}
 	a.rec = rec
 	a.Rows.OnAppend(rec.RecordRow)
-	a.notice = "录制中 · " + rec.Dir()
+	a.notice = i18n.Tf(a.language(), i18n.RecordRunning, rec.Dir())
 }
 
 // recordMessage renders what a finished recording reports: where it went and how
 // much of it made it to the disk.
-func recordMessage(stats record.Stats, err error) string {
+func recordMessage(stats record.Stats, err error, l i18n.Lang) string {
 	if err != nil {
 		return err.Error()
 	}
-	msg := fmt.Sprintf("已录制 %d 帧 · %s", stats.Frames, stats.Dir)
+	msg := i18n.Tf(l, i18n.RecordDone, stats.Frames, stats.Dir)
 	if stats.Dropped > 0 || stats.Failed > 0 {
 		// A recording that lost frames says so instead of looking complete.
-		msg += fmt.Sprintf("（丢弃 %d，写失败 %d）", stats.Dropped, stats.Failed)
+		msg += i18n.Tf(l, i18n.RecordLosses, stats.Dropped, stats.Failed)
 	}
 	return msg
 }
