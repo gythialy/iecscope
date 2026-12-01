@@ -1,0 +1,185 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-01T09:07:00Z"
+  },
+  "title": "iecscope · MVP 桌面界面",
+  "launch": {
+    "view": "canvas",
+    "page": "light"
+  },
+  "pages": [
+    {
+      "id": "light",
+      "name": "Light"
+    },
+    {
+      "id": "dark",
+      "name": "Dark"
+    }
+  ],
+  "boards": {
+    "Workspace-Light.dc.html": {
+      "x": 0,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "主窗口 · Light",
+      "page": "light"
+    },
+    "Connect-Light.dc.html": {
+      "x": 1520,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "连接面板 · Light",
+      "page": "light"
+    },
+    "Detail-Light.dc.html": {
+      "x": 3040,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "报文详情 · Light",
+      "page": "light"
+    },
+    "Commands-Light.dc.html": {
+      "x": 4560,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "命令中心 · Light",
+      "page": "light"
+    },
+    "Objects-Light.dc.html": {
+      "x": 0,
+      "y": 1600,
+      "w": 1440,
+      "h": 900,
+      "title": "信息对象 · Light",
+      "page": "light"
+    },
+    "States-Light.dc.html": {
+      "x": 1520,
+      "y": 1600,
+      "w": 1440,
+      "h": 900,
+      "title": "状态与边界 · Light",
+      "page": "light"
+    },
+    "Settings-Light.dc.html": {
+      "x": 3040,
+      "y": 1600,
+      "w": 1440,
+      "h": 900,
+      "title": "设置 · Light",
+      "page": "light"
+    },
+    "Workspace-Dark.dc.html": {
+      "x": 0,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "主窗口 · Dark",
+      "page": "dark"
+    },
+    "Connect-Dark.dc.html": {
+      "x": 1520,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "连接面板 · Dark",
+      "page": "dark"
+    },
+    "Detail-Dark.dc.html": {
+      "x": 3040,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "报文详情 · Dark",
+      "page": "dark"
+    },
+    "Commands-Dark.dc.html": {
+      "x": 4560,
+      "y": 180,
+      "w": 1440,
+      "h": 900,
+      "title": "命令中心 · Dark",
+      "page": "dark"
+    },
+    "Objects-Dark.dc.html": {
+      "x": 0,
+      "y": 1600,
+      "w": 1440,
+      "h": 900,
+      "title": "信息对象 · Dark",
+      "page": "dark"
+    },
+    "States-Dark.dc.html": {
+      "x": 1520,
+      "y": 1600,
+      "w": 1440,
+      "h": 900,
+      "title": "状态与边界 · Dark",
+      "page": "dark"
+    },
+    "Settings-Dark.dc.html": {
+      "x": 3040,
+      "y": 1600,
+      "w": 1440,
+      "h": 900,
+      "title": "设置 · Dark",
+      "page": "dark"
+    }
+  },
+  "order": [
+    "Workspace-Light.dc.html",
+    "Connect-Light.dc.html",
+    "Detail-Light.dc.html",
+    "Commands-Light.dc.html",
+    "Objects-Light.dc.html",
+    "States-Light.dc.html",
+    "Settings-Light.dc.html",
+    "Workspace-Dark.dc.html",
+    "Connect-Dark.dc.html",
+    "Detail-Dark.dc.html",
+    "Commands-Dark.dc.html",
+    "Objects-Dark.dc.html",
+    "States-Dark.dc.html",
+    "Settings-Dark.dc.html"
+  ],
+  "notes": {
+    "light-row-1": {
+      "x": 0,
+      "y": -140,
+      "text": "① 连接与账本 · Light",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "light-row-2": {
+      "x": 0,
+      "y": 1240,
+      "text": "② 观察与设置 · Light",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "dark-row-1": {
+      "x": 0,
+      "y": -140,
+      "text": "① 连接与账本 · Dark",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "dark"
+    },
+    "dark-row-2": {
+      "x": 0,
+      "y": 1240,
+      "text": "② 观察与设置 · Dark",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "dark"
+    }
+  },
+  "designSystems": []
+}

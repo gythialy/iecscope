@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设置 · Dark</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="dark">
+<x-dc>
+<div class="sheet" style="display:flex;flex-direction:column;gap:12px">
+
+  <div style="display:flex;align-items:baseline;gap:12px">
+    <h1 class="sheet-title" style="margin:0">设置</h1>
+    <span class="muted">所有设置写入系统配置目录，重启后保持。</span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:900px 1fr;gap:16px;flex:1 1 auto;min-height:0">
+
+    <section class="card" style="min-height:0;overflow:hidden;display:flex;flex-direction:column">
+      <div class="card-b" style="padding:0 16px;overflow:hidden">
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">主题</div><div class="d">默认跟随系统外观</div></div>
+          <div class="set-ctl">
+            <select class="input" style="width:160px" aria-label="主题"><option>跟随系统</option><option>浅色</option><option>深色</option></select>
+            <span class="muted">切换后立即重绘，不影响会话</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">界面语言</div><div class="d">首次启动跟随系统</div></div>
+          <div class="set-ctl">
+            <select class="input" style="width:160px" aria-label="界面语言"><option>跟随系统</option><option>English</option><option>简体中文</option></select>
+            <span class="muted">缺 key 会在构建时失败，界面不会露出 key 名</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">时标显示</div><div class="d">只影响显示，不改帧里的字节</div></div>
+          <div class="set-ctl">
+            <select class="input" style="width:160px" aria-label="时标显示"><option>UTC</option><option>本地</option><option>自定义偏移</option></select>
+            <input class="input mono" value="+08:00" style="width:96px" aria-label="自定义偏移">
+            <span class="muted">CP56Time2a 本身不带时区</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">账本上限</div><div class="d">超出后丢最旧，并累计丢弃数</div></div>
+          <div class="set-ctl">
+            <input class="input mono" value="50 000" style="width:110px" aria-label="账本上限">
+            <span class="muted">行</span>
+            <span class="grow"></span>
+            <span class="muted">自动跟随最新</span>
+            <span class="switch" role="img" aria-label="已开启"></span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">录制</div><div class="d">复用 g60870 capture 格式</div></div>
+          <div class="set-ctl">
+            <select class="input" style="width:160px" aria-label="录制轮转"><option>按大小 · 64 MB</option><option>按时长 · 30 min</option></select>
+            <span class="muted">录制文件可被本应用回放</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">CSV 导出</div><div class="d">固定表头 · RFC 3339 时标</div></div>
+          <div class="set-ctl">
+            <span class="muted">写入 UTF-8 BOM（Excel 兼容）</span>
+            <span class="switch off" role="img" aria-label="已关闭"></span>
+            <span class="muted">默认关</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">超时</div><div class="d">应用级，与协议 T1/T2/T3 无关</div></div>
+          <div class="set-ctl">
+            <span class="muted">总召</span><input class="input mono" value="30" style="width:66px" aria-label="总召超时"><span class="muted">s</span>
+            <span class="muted">单命令</span><input class="input mono" value="10" style="width:66px" aria-label="单命令超时"><span class="muted">s</span>
+            <span class="muted">读</span><input class="input mono" value="10" style="width:66px" aria-label="读超时"><span class="muted">s</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">模拟从站</div><div class="d">监听 127.0.0.1，可与自己的主站会话对打</div></div>
+          <div class="set-ctl">
+            <span class="muted">监听端口</span><input class="input mono" value="2404" style="width:90px" aria-label="模拟监听端口">
+            <span class="muted">点表</span><select class="input" style="width:170px" aria-label="点表"><option>演示点表 · 38 点</option><option>空调机组 · 12 点</option></select>
+            <span class="grow"></span>
+            <span class="switch" role="img" aria-label="已开启"></span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">日志</div><div class="d">解析失败、超时、否定原因都落这里</div></div>
+          <div class="set-ctl">
+            <select class="input" style="width:130px" aria-label="日志级别"><option>信息</option><option>警告</option><option>错误</option></select>
+            <input class="input mono" value="~/Library/Logs/iecscope/" style="flex:1 1 auto" aria-label="日志目录">
+            <button class="btn small" type="button">打开</button>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">检查更新</div><div class="d">启动时问一次，不自动下载</div></div>
+          <div class="set-ctl">
+            <span class="muted">启动时检查</span>
+            <span class="switch off" role="img" aria-label="已关闭"></span>
+            <span class="grow"></span>
+            <span class="muted mono">当前版本 0.1.0</span>
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div class="set-label"><div class="t">快捷键</div><div class="d">每个动作在菜单里也能找到</div></div>
+          <div class="set-ctl" style="flex-wrap:wrap;gap:10px 16px">
+            <span class="muted"><span class="kbd">⌘</span><span class="kbd">N</span> 新建会话</span>
+            <span class="muted"><span class="kbd">⌘</span><span class="kbd">K</span> 命令面板</span>
+            <span class="muted"><span class="kbd">⌘</span><span class="kbd">F</span> 过滤</span>
+            <span class="muted"><span class="kbd">Space</span> 暂停/继续</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-height:0">
+
+      <section class="card">
+        <div class="card-h">配置位置</div>
+        <div class="card-b" style="display:flex;flex-direction:column;gap:10px">
+          <div class="hexline mono" style="margin:0;word-break:break-all">~/Library/Application Support/iecscope/</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn small" type="button">在 Finder 中打开</button>
+            <button class="btn small text" type="button">复制路径</button>
+          </div>
+          <p class="muted" style="margin:0;font-size:11.5px">一个参数集一个 JSON；写入用临时文件加改名，中断不会留下半个文件。</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">参数集</div>
+        <div class="card-b" style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;gap:8px;height:28px">
+            <span class="mono" style="font-size:12px">现场 A</span><span class="grow"></span><span class="chip plain" style="height:18px;padding:0 7px;font-size:10.5px">使用中</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;height:28px">
+            <span class="mono" style="font-size:12px">实验室 · K8 W4</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;height:28px">
+            <span class="mono" style="font-size:12px">101 · 9600 8E1</span><span class="grow"></span><span class="muted" style="font-size:11px">内置模板</span>
+          </div>
+          <p class="muted" style="margin:6px 0 0;font-size:11.5px">损坏的参数集标为不可用，不影响其余条目。</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">重置</div>
+        <div class="card-b" style="display:flex;flex-direction:column;gap:9px">
+          <button class="btn small" type="button">重置布局</button>
+          <p class="muted" style="margin:0;font-size:11.5px">只重置布局与列宽，不动连接参数与参数集。</p>
+        </div>
+      </section>
+
+      <div class="grow"></div>
+
+      <section class="card">
+        <div class="card-b" style="display:flex;align-items:center;gap:10px">
+          <div class="brand-mark" style="width:26px;height:26px;font-size:11px">is</div>
+          <div>
+            <div style="font-size:12.5px;font-weight:650">iecscope 0.1.0</div>
+            <div class="muted mono" style="font-size:11px">g60870 v0.1.0 · MyGo v0.10.0</div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

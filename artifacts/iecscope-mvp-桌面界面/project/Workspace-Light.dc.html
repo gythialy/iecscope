@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>主窗口 · Light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light">
+<x-dc>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">is</div>
+      <div class="brand-name">iecscope</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab is-active" type="button">RTU-1 <span class="tab-port mono">104</span></button>
+      <button class="tab" type="button">RTU-2 <span class="tab-port mono">101</span></button>
+      <button class="tab-add" type="button" aria-label="新建会话">+</button>
+      <span class="tabs-note">5 个会话上限</span>
+    </div>
+
+    <div class="topbar-right">
+      <span class="chip ok"><span class="chip-dot"></span>就绪</span>
+      <button class="icon-btn" type="button" aria-label="切换主题">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="icon-btn" type="button" aria-label="设置">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.4"/><circle cx="15" cy="16" r="2.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="strip">
+    <span class="strip-ep mono">192.168.1.10:2404</span>
+    <span class="sep"></span>
+    <span class="kv"><b>CA</b>1</span>
+    <span class="kv"><b>K</b>12</span>
+    <span class="kv"><b>W</b>8</span>
+    <span class="kv"><b>T0</b>30s</span>
+    <span class="kv"><b>T1</b>15s</span>
+    <span class="kv is-off"><b>TLS</b>关</span>
+    <span class="grow"></span>
+    <button class="btn" type="button">总召</button>
+    <button class="btn" type="button">时钟同步</button>
+    <button class="btn" type="button">录制</button>
+    <button class="btn danger" type="button">断开</button>
+  </div>
+
+  <div class="body">
+
+    <nav class="rail">
+      <button class="rail-btn is-active" type="button" aria-label="报文账本">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button class="rail-btn" type="button" aria-label="命令中心">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l4 4-4 4M12 15h7"/></svg>
+      </button>
+      <button class="rail-btn" type="button" aria-label="信息对象">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg>
+      </button>
+      <button class="rail-btn" type="button" aria-label="文件传输">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h8l4 4v12H6z"/><path d="M14 4v4h4"/></svg>
+      </button>
+      <button class="rail-btn" type="button" aria-label="模拟">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 3 14 3-7h5"/></svg>
+      </button>
+    </nav>
+
+    <main class="main">
+
+      <div class="filterbar">
+        <label class="field-inline"><span>CA</span><input class="mono" value="1" aria-label="公共地址"></label>
+        <label class="field-inline"><span>IOA</span><input class="mono" placeholder="全部" aria-label="信息对象地址"></label>
+        <button class="btn text" type="button">高级过滤 · 3</button>
+        <span class="grow"></span>
+        <span class="muted mono">4 812 / 50 000</span>
+        <button class="btn text" type="button">暂停</button>
+        <button class="btn text" type="button">清空</button>
+      </div>
+
+      <div class="ledger-wrap">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th style="width:104px">时间</th>
+              <th style="width:38px">向</th>
+              <th style="width:124px">类型</th>
+              <th style="width:92px">COT</th>
+              <th style="width:44px">CA</th>
+              <th style="width:64px">IOA</th>
+              <th style="width:46px" class="num">长度</th>
+              <th>摘要</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono t-time">10:24:31.482</td><td><span class="dir dir-tx">TX</span></td>
+              <td class="mono t-var">U · STARTDT</td><td class="mono t-var">act</td><td class="mono">—</td><td class="mono">—</td><td class="mono num">6</td><td class="muted">启动数据传输</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.486</td><td><span class="dir dir-rx">RX</span></td>
+              <td class="mono t-var">U · STARTDT</td><td class="mono t-var">con</td><td class="mono">—</td><td class="mono">—</td><td class="mono num">6</td><td class="muted">确认</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.501</td><td><span class="dir dir-tx">TX</span></td>
+              <td><span class="badge-type mono">C_IC_NA_1</span></td><td class="mono">总召 · 20</td><td class="mono">1</td><td class="mono">—</td><td class="mono num">16</td><td class="muted">站总召 QOI=20</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.505</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">C_IC_NA_1</span></td><td class="mono">确认 · 7</td><td class="mono">1</td><td class="mono">—</td><td class="mono num">16</td><td class="muted">ACT_CON</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.512</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_SP_NA_1</span></td><td class="mono">总召 · 20</td><td class="mono">1</td><td class="mono">1001</td><td class="mono num">16</td><td>合</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.512</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_SP_NA_1</span></td><td class="mono">总召 · 20</td><td class="mono">1</td><td class="mono">1002</td><td class="mono num">16</td><td>分</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.513</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_ME_NC_1</span></td><td class="mono">总召 · 20</td><td class="mono">1</td><td class="mono">2001</td><td class="mono num">20</td><td class="mono">12.48</td>
+            </tr>
+            <tr class="is-selected">
+              <td class="mono t-time">10:24:31.513</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_ME_TF_1</span></td><td class="mono">总召 · 20</td><td class="mono">1</td><td class="mono">2001</td><td class="mono num">27</td><td class="mono">12.48 · 带时标</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.514</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_DP_NA_1</span></td><td class="mono">总召 · 20</td><td class="mono">1</td><td class="mono">1003</td><td class="mono num">16</td><td>双点 · 通</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:31.517</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">C_IC_NA_1</span></td><td class="mono">结束 · 10</td><td class="mono">1</td><td class="mono">—</td><td class="mono num">16</td><td class="muted">ACT_TERM · 38 个对象</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:38.204</td><td><span class="dir dir-tx">TX</span></td>
+              <td><span class="badge-type mono">C_SC_NA_1</span></td><td class="mono">激活 · 6</td><td class="mono">1</td><td class="mono">5001</td><td class="mono num">16</td><td>选中 · 合</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:38.209</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">C_SC_NA_1</span></td><td class="mono">确认 · 7</td><td class="mono">1</td><td class="mono">5001</td><td class="mono num">16</td><td class="muted">选中确认</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:38.412</td><td><span class="dir dir-tx">TX</span></td>
+              <td><span class="badge-type mono">C_SC_NA_1</span></td><td class="mono">激活 · 6</td><td class="mono">1</td><td class="mono">5001</td><td class="mono num">16</td><td>执行 · 合</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:38.418</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">C_SC_NA_1</span></td><td class="mono">确认 · 7</td><td class="mono">1</td><td class="mono">5001</td><td class="mono num">16</td><td class="muted">执行确认</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:24:38.423</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_SP_TA_1</span></td><td class="mono">突发 · 3</td><td class="mono">1</td><td class="mono">5001</td><td class="mono num">19</td><td class="mono">合 · 10:24:38.4</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:12.004</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_ME_NB_1</span></td><td class="mono">突发 · 3</td><td class="mono">1</td><td class="mono">2003</td><td class="mono num">18</td><td class="mono">-1204</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:12.006</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">M_BO_NA_1</span></td><td class="mono">突发 · 3</td><td class="mono">1</td><td class="mono">6001</td><td class="mono num">20</td><td class="mono">0x0000A1C4</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:31.004</td><td><span class="dir dir-tx">TX</span></td>
+              <td><span class="badge-type mono">C_RD_NA_1</span></td><td class="mono">请求 · 5</td><td class="mono">1</td><td class="mono">2001</td><td class="mono num">16</td><td class="muted">读单个对象</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:44.301</td><td><span class="dir dir-tx">TX</span></td>
+              <td><span class="badge-type mono">C_CS_NA_1</span></td><td class="mono">激活 · 6</td><td class="mono">1</td><td class="mono">0</td><td class="mono num">22</td><td class="muted">时钟同步请求</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:44.310</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">C_CS_NA_1</span></td><td class="mono">确认 · 7</td><td class="mono">1</td><td class="mono">0</td><td class="mono num">22</td><td class="mono">站端回显 10:25:44.7</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:50.002</td><td><span class="dir dir-tx">TX</span></td>
+              <td><span class="badge-type mono">C_CI_NA_1</span></td><td class="mono">激活 · 6</td><td class="mono">1</td><td class="mono">0</td><td class="mono num">16</td><td class="muted">计数器总召 QCC=5</td>
+            </tr>
+            <tr>
+              <td class="mono t-time">10:25:50.118</td><td><span class="dir dir-rx">RX</span></td>
+              <td><span class="badge-type mono">C_CI_NA_1</span></td><td class="mono">确认 · 7</td><td class="mono">1</td><td class="mono">0</td><td class="mono num">16</td><td class="muted">ACT_CON · 分 3 帧</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <aside class="inspector">
+      <section class="panel">
+        <div class="panel-h">选中报文<span class="grow"></span><span class="muted mono">#4 812</span></div>
+        <dl style="margin:0">
+          <div class="kv-row"><dt>类型</dt><dd class="mono">M_ME_TF_1 · 36</dd></div>
+          <div class="kv-row"><dt>传送原因</dt><dd class="mono">总召 · 20</dd></div>
+          <div class="kv-row"><dt>CA / IOA</dt><dd class="mono">1 / 2001</dd></div>
+          <div class="kv-row"><dt>值</dt><dd class="mono">12.48</dd></div>
+          <div class="kv-row"><dt>品质</dt><dd class="mono">0x00 · 正常</dd></div>
+          <div class="kv-row"><dt>时标</dt><dd class="mono">2026-12-01 10:24:31.513 UTC</dd></div>
+          <div class="kv-row"><dt>长度</dt><dd class="mono">27 字节</dd></div>
+        </dl>
+        <div class="hexline mono">
+          <b>68 15</b> 07 00 02 00 <b>24</b> 01 <b>14 00</b> 01 00 <b>D1 07 00</b> 14 AE 47 41 00 19 7B 18 0A 41 0C 1A
+        </div>
+        <div style="margin-top:10px"><button class="btn small" type="button">打开详情</button></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-h">命令结果</div>
+        <div class="trace">
+          <div class="trace-step"><span class="trace-dot"></span><span class="mono">总召 · 站</span><span class="grow"></span><span class="muted mono">成功 · 1.02 s</span></div>
+          <div class="trace-step"><span class="trace-dot"></span><span class="mono">选中 · 5001</span><span class="grow"></span><span class="muted mono">84 ms</span></div>
+          <div class="trace-step"><span class="trace-dot"></span><span class="mono">执行 · 5001</span><span class="grow"></span><span class="muted mono">168 ms</span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-h">本会话</div>
+        <div class="kv-row"><dt>通道</dt><dd class="mono">TCP · 明文</dd></div>
+        <div class="kv-row"><dt>启动</dt><dd class="mono">10:24:31.482</dd></div>
+        <div class="kv-row"><dt>参数集</dt><dd>现场 A · 104 默认</dd></div>
+        <div class="kv-row"><dt>录制</dt><dd class="muted">未开始</dd></div>
+      </section>
+
+      <section class="panel" style="flex:1 1 auto">
+        <div class="panel-h">针对选中对象</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button class="btn small" type="button">读 2001</button>
+          <button class="btn small" type="button">拍照值</button>
+          <button class="btn small" type="button">过滤此 IOA</button>
+          <button class="btn small" type="button">复制 hex</button>
+        </div>
+        <div class="panel-h" style="margin:14px 0 8px">本页</div>
+        <p class="muted" style="margin:0;font-size:11.5px">⌘K 命令面板 · ⌘F 过滤 · Space 暂停。选中多行可一起复制。</p>
+      </section>
+    </aside>
+
+  </div>
+
+  <footer class="status">
+    <span><span class="chip ok" style="height:18px;padding:0 7px;font-size:11px"><span class="chip-dot"></span>就绪</span></span>
+    <span class="sep"></span>
+    <span>收发 <b class="mono">1 284</b> / <b class="mono">1 279</b></span>
+    <span>错误 <b class="mono s-err">3</b></span>
+    <span>超时 <b class="mono">1</b></span>
+    <span class="sep"></span>
+    <span>账本 <b class="mono">4 812</b> / 50 000</span>
+    <span>丢弃 <b class="mono">0</b></span>
+    <span class="grow"></span>
+    <span class="mono">时标 UTC</span>
+    <span class="sep"></span>
+    <span class="mono">K 12 · W 8</span>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

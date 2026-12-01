@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "c_d8558ad629",
+      "anchor": "{\"kind\":\"element\",\"page\":\"light\",\"board\":\"Workspace-Light.dc.html\",\"tid\":16,\"path\":[0,0,2,1,0],\"fx\":0.053,\"fy\":0.8240000000000001,\"rect\":{\"x\":1367,\"y\":15,\"w\":17,\"h\":17},\"tag\":\"svg\"}",
+      "label": "主窗口 · Light › svg",
+      "location": {
+        "kind": "element",
+        "page": "light",
+        "artboard": "Workspace-Light.dc.html",
+        "element": "Workspace-Light.dc.html#16:0/0/2/1/0",
+        "pageName": "Light"
+      },
+      "status": "resolved",
+      "createdAt": "2026-12-01T09:14:46.957Z",
+      "updatedAt": "2026-12-01T09:19:55.024Z",
+      "messages": [
+        {
+          "id": "m_9e8fed2fee",
+          "author": {
+            "kind": "user",
+            "name": "You"
+          },
+          "text": "这个和右边的图标重复了",
+          "at": "2026-12-01T09:14:46.957Z",
+          "to": [
+            "agent"
+          ]
+        },
+        {
+          "id": "m_f675f64d1a",
+          "author": {
+            "kind": "agent",
+            "name": "agent"
+          },
+          "text": "改了：主题切换换成半填充圆（◐），设置换成滑杆图标，两个不会再认混。Light / Dark 两板同步。",
+          "at": "2026-12-01T09:19:55.024Z"
+        }
+      ],
+      "agent": {
+        "status": "replied",
+        "sentAt": "2026-12-01T09:14:46.978Z",
+        "deliveredAt": "2026-12-01T09:14:48.489Z",
+        "via": "hook",
+        "repliedAt": "2026-12-01T09:19:55.024Z"
+      },
+      "resolvedAt": "2026-12-01T09:19:55.024Z",
+      "resolvedBy": {
+        "kind": "agent",
+        "name": "agent"
+      }
+    }
+  ]
+}

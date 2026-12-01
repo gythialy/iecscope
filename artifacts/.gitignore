@@ -1,0 +1,9 @@
+# The canvas is tracked: project/, comments.json and uploads go in git.
+# Only this computer's server state stays out.
+
+**/_agent/
+**/history/
+**/.artifact.json
+**/.sharing.json
+*.log
+.DS_Store
