@@ -12,7 +12,8 @@ jobs:
   dependabot:
     runs-on: ubuntu-latest
     # pull_request_target grants write access: only gh CLI below, never checkout
-    # or run anything from the PR.
+    # or run anything from the PR. No approval step: the branch asks for none,
+    # and GitHub Actions may not approve pull requests anyway.
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -21,14 +22,6 @@ jobs:
         id: metadata
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: approve
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr review --approve "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: enable auto-merge
         if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
