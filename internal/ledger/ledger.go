@@ -32,9 +32,13 @@ func (d Dir) String() string {
 
 // Row is one line in the list.
 type Row struct {
-	Seq     uint64
-	At      time.Time
-	Dir     Dir
+	Seq uint64
+	At  time.Time
+	Dir Dir
+	// Path names the connection the frame came through: "A" or "B" on a
+	// redundant session, empty when the session has one link and there is
+	// nothing to tell apart.
+	Path    string
 	Type    string
 	Cause   string
 	CA      string
