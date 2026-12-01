@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	u "github.com/egoist/mygo/ui"
@@ -62,7 +63,9 @@ func (k commandKind) allowSBE() bool {
 	return false
 }
 
-// commandForm is the panel's state.
+// commandForm is the panel's state. It holds three intents that share the panel
+// but not the wire: the process commands above, the counter interrogation of F4.7
+// and the parameter operations of F4.8.
 type commandForm struct {
 	kind  commandKind
 	ioa   string
@@ -70,10 +73,29 @@ type commandForm struct {
 	sbe   bool
 	on    bool
 	err   string
+
+	// Counter interrogation: the group and the two treatment bits of the request
+	// qualifier. The qualifier is shown as it will be sent, because it is the one
+	// field of C_CI_NA_1 an operator has to get right.
+	counterGroup  int
+	counterFreeze bool
+	counterReset  bool
+
+	// Parameters: the operation, the encoding the write carries, and its value as
+	// typed text.
+	paramOp   session.ParameterOp
+	paramKind iec.ValueKind
+	paramIOA  string
+	paramText string
 }
 
 func newCommandForm() commandForm {
-	return commandForm{kind: cmdInterrogate, ioa: "5001", value: "合", on: true}
+	return commandForm{
+		kind: cmdInterrogate, ioa: "5001", value: "合", on: true,
+		counterGroup: 1,
+		paramOp:      session.ParameterRead, paramKind: iec.KindNormalized,
+		paramIOA: "1000", paramText: "0.5",
+	}
 }
 
 // commandsPanel is F4: the form on the left, the result history on the right.
@@ -127,11 +149,201 @@ func (a *App) commandsPanel(c *u.Context, p palette) {
 				a.busy = true
 				go a.send()
 			}
+
+			a.counterSection(c, p)
+			a.parameterSection(c, p)
 		})
 
 		u.Row(c).Width(16).Shrink(0)
 		a.resultsTable(c, p)
 	})
+}
+
+// counterSection is F4.7: the request qualifier of C_CI_NA_1 and the counters the
+// answer folded, one row per address.
+func (a *App) counterSection(c *u.Context, p palette) {
+	u.Row(c).Height(14).Shrink(0)
+	u.Row(c).Height(20).Shrink(0).FillWidth().Children(func() {
+		u.Text(c, "计数器").FontSize(typeLabel).Bold().TextColor(p.Text)
+		u.Text(c, "  C_CI_NA_1").Font("monospace").FontSize(typeLabel).TextColor(p.TextMuted)
+	})
+
+	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
+		for g := 1; g <= session.CounterGroupGeneral; g++ {
+			label := fmt.Sprintf("组 %d", g)
+			if g == session.CounterGroupGeneral {
+				label = "总请求"
+			}
+			if a.cmd.counterGroup == g {
+				label = "· " + label
+			}
+			if b := u.Button(c, label).Shrink(0); b.Clicked() {
+				a.cmd.counterGroup, a.cmd.err = g, ""
+			}
+		}
+	})
+	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
+		u.Toggle(c, &a.cmd.counterFreeze, "冻结").Shrink(0)
+		u.Toggle(c, &a.cmd.counterReset, "复位").Shrink(0)
+		u.Text(c, "  QCC 0x"+strings.ToUpper(fmt.Sprintf("%02x", uint8(a.counterQCC())))).
+			Font("monospace").FontSize(typeData).TextColor(p.TextMuted)
+	})
+	u.Row(c).Height(26).Shrink(0).FillWidth().Children(func() {
+		if b := u.Button(c, "发计数器").Shrink(0); b.Clicked() && !a.busy {
+			a.busy = true
+			go a.sendCounter()
+		}
+		u.Text(c, "冻结位会被 g60870 拒绝并写明原因").FontSize(typeLabel).TextColor(p.TextMuted)
+	})
+
+	// The fold, newest value per address: the result list holds the line of each
+	// answer, this holds what the session knows now.
+	counters := a.Sess.Counters()
+	if len(counters) == 0 {
+		return
+	}
+	const shown = 4
+	for i, r := range counters {
+		if i == shown {
+			u.Text(c, fmt.Sprintf("…共 %d 个计数", len(counters))).FontSize(typeLabel).TextColor(p.TextMuted)
+			break
+		}
+		u.Row(c).Height(18).Shrink(0).FillWidth().Children(func() {
+			a.dataCell(c, p, fmt.Sprint(r.IOA), colIOA)
+			a.dataCell(c, p, fmt.Sprint(r.Count), 80)
+			u.Text(c, r.String()[len(fmt.Sprint(r.Count)):]).FontSize(typeLabel).
+				TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")
+		})
+	}
+}
+
+// counterQCC is the qualifier the form currently describes.
+func (a *App) counterQCC() session.CounterQCC {
+	q, err := session.NewCounterQCC(a.cmd.counterGroup, a.cmd.counterFreeze, a.cmd.counterReset)
+	if err != nil {
+		return 0
+	}
+	return q
+}
+
+// sendCounter runs the counter interrogation off the UI thread.
+func (a *App) sendCounter() {
+	defer func() {
+		a.busy = false
+		a.redraw()
+	}()
+	qcc := a.counterQCC()
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+
+	if err := a.Sess.CounterInterrogateCommand(ctx, uint8(qcc)); err != nil {
+		a.cmd.err = err.Error()
+		return
+	}
+	a.cmd.err = ""
+	a.notice = fmt.Sprintf("计数 %s：%d 个", qcc.String(), len(a.Sess.Counters()))
+}
+
+// parameterSection is F4.8: read, write and activate the parameter set of the
+// station, one result line each.
+func (a *App) parameterSection(c *u.Context, p palette) {
+	u.Row(c).Height(14).Shrink(0)
+	u.Row(c).Height(20).Shrink(0).FillWidth().Children(func() {
+		u.Text(c, "参数").FontSize(typeLabel).Bold().TextColor(p.Text)
+		u.Text(c, "  P_ME_NA/NB/NC · P_AC_NA_1").Font("monospace").FontSize(typeLabel).TextColor(p.TextMuted)
+	})
+
+	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
+		for _, op := range []session.ParameterOp{
+			session.ParameterRead, session.ParameterSet, session.ParameterActivate,
+		} {
+			label := op.String()
+			if a.cmd.paramOp == op {
+				label = "· " + label
+			}
+			if b := u.Button(c, label).Shrink(0); b.Clicked() {
+				a.cmd.paramOp, a.cmd.err = op, ""
+			}
+		}
+	})
+
+	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
+		if a.cmd.paramOp != session.ParameterSet {
+			u.Text(c, "读回站端存的值，激活让站端生效").FontSize(typeLabel).TextColor(p.TextMuted)
+			return
+		}
+		for _, kind := range session.ParameterKinds {
+			label := session.ParameterKindName(kind)
+			if i := strings.Index(label, " · "); i > 0 {
+				label = label[:i]
+			}
+			if a.cmd.paramKind == kind {
+				label = "· " + label
+			}
+			if b := u.Button(c, label).Shrink(0); b.Clicked() {
+				a.cmd.paramKind, a.cmd.err = kind, ""
+			}
+		}
+	})
+
+	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+		u.Text(c, "IOA").Width(52).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.TextInput(c, &a.cmd.paramIOA).Width(140).Height(28)
+		if a.cmd.paramOp == session.ParameterSet {
+			u.Text(c, "值").Width(28).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+			u.TextInput(c, &a.cmd.paramText).Width(120).Height(28)
+			u.Text(c, " "+paramHint(a.cmd.paramKind)).FontSize(typeLabel).TextColor(p.TextMuted)
+		}
+	})
+
+	u.Row(c).Height(26).Shrink(0).FillWidth().Children(func() {
+		if b := u.Button(c, "发参数").Shrink(0); b.Clicked() && !a.busy {
+			a.busy = true
+			go a.sendParameter()
+		}
+	})
+}
+
+// paramHint says what the chosen encoding accepts, so a refusal is not the first
+// time an operator hears about the range.
+func paramHint(kind iec.ValueKind) string {
+	switch kind {
+	case iec.KindNormalized:
+		return "-1..1，或整数 N"
+	case iec.KindScaled:
+		return "-32768..32767"
+	case iec.KindFloat:
+		return "短浮点"
+	default:
+		return ""
+	}
+}
+
+// sendParameter runs one parameter operation off the UI thread.
+func (a *App) sendParameter() {
+	defer func() {
+		a.busy = false
+		a.redraw()
+	}()
+	ioa, err := strconv.ParseUint(a.cmd.paramIOA, 10, 32)
+	if err != nil {
+		a.cmd.err = "参数 IOA 需要整数"
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+
+	value, err := a.Sess.ParameterCommand(ctx, session.ParameterSpec{
+		Op: a.cmd.paramOp, IOA: uint32(ioa), Kind: a.cmd.paramKind, Text: a.cmd.paramText,
+	})
+	if err != nil {
+		a.cmd.err = err.Error()
+		return
+	}
+	a.cmd.err = ""
+	if value != "" {
+		a.notice = fmt.Sprintf("参数 %s = %s", a.cmd.paramIOA, value)
+	}
 }
 
 func sbeLabel(sbe bool) string {

@@ -49,11 +49,21 @@ const DefaultCapacity = 50_000
 
 // Buffer is a bounded list: past its capacity the oldest row is dropped and
 // counted, so the view can say how much it is not showing.
+//
+// A filter hides rows; it never removes them. Every row that arrived is still
+// here — the status bar's total and drop count keep counting it — and clearing
+// the filter puts it back on screen.
 type Buffer struct {
 	mu      sync.RWMutex
 	cap     int
 	rows    []Row
+	hidden  []bool // parallel to rows: the filter hides row i
+	visible int
+	filter  *compiled
 	dropped uint64
+	// tap receives every appended row, hidden or not. It is how a recording
+	// sees the frames the list is showing.
+	tap func(Row)
 }
 
 // New returns a buffer holding at most capacity rows.
@@ -61,36 +71,76 @@ func New(capacity int) *Buffer {
 	if capacity <= 0 {
 		capacity = DefaultCapacity
 	}
-	return &Buffer{cap: capacity, rows: make([]Row, 0, min(capacity, 4096))}
+	return &Buffer{
+		cap:    capacity,
+		rows:   make([]Row, 0, min(capacity, 4096)),
+		hidden: make([]bool, 0, min(capacity, 4096)),
+	}
 }
 
 // Append adds one row, dropping the oldest when full.
+//
+// The filter is judged here, while the row is appended, so a frame costs one
+// decision at the moment it arrives and no frame re-judges the ones already
+// listed.
 func (b *Buffer) Append(r Row) {
+	hidden := false
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if len(b.rows) == b.cap {
-		copy(b.rows, b.rows[1:])
-		b.rows[len(b.rows)-1] = r
-		b.dropped++
-		return
+	if b.filter != nil {
+		hidden = !b.filter.match(r)
 	}
-	b.rows = append(b.rows, r)
+	if len(b.rows) == b.cap {
+		if !b.hidden[0] {
+			b.visible--
+		}
+		copy(b.rows, b.rows[1:])
+		copy(b.hidden, b.hidden[1:])
+		b.rows[len(b.rows)-1] = r
+		b.hidden[len(b.hidden)-1] = hidden
+		b.dropped++
+	} else {
+		b.rows = append(b.rows, r)
+		b.hidden = append(b.hidden, hidden)
+	}
+	if !hidden {
+		b.visible++
+	}
+	tap := b.tap
+	b.mu.Unlock()
+	// The tap runs outside the lock so a recording can never deadlock the list,
+	// and it runs for hidden rows too: the filter is a way of looking, not a way
+	// of keeping.
+	if tap != nil {
+		tap(r)
+	}
 }
 
-// Snapshot returns a copy of the rows; the caller may keep it.
+// Snapshot returns a copy of the rows the filter lets through; the caller may
+// keep it.
 func (b *Buffer) Snapshot() []Row {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	out := make([]Row, len(b.rows))
-	copy(out, b.rows)
+	out := make([]Row, 0, b.visible)
+	for i, r := range b.rows {
+		if !b.hidden[i] {
+			out = append(out, r)
+		}
+	}
 	return out
 }
 
-// Len returns the number of retained rows.
+// Len returns the number of retained rows, filter or no filter.
 func (b *Buffer) Len() int {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	return len(b.rows)
+}
+
+// Visible returns how many retained rows the filter lets through.
+func (b *Buffer) Visible() int {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.visible
 }
 
 // Dropped returns how many rows the ceiling has discarded.
@@ -100,9 +150,40 @@ func (b *Buffer) Dropped() uint64 {
 	return b.dropped
 }
 
-// Clear empties the list but keeps the ceiling and the drop counter.
+// Clear empties the list but keeps the ceiling, the drop counter and the filter.
 func (b *Buffer) Clear() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.rows = b.rows[:0]
+	b.hidden = b.hidden[:0]
+	b.visible = 0
+}
+
+// SetFilter narrows the list to the rows f accepts. It re-judges what is already
+// retained — that is the one full pass a filter costs, paid when the filter
+// changes rather than on every frame. An empty filter shows everything again.
+func (b *Buffer) SetFilter(f Filter) {
+	c := f.compile()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.filter = c
+	b.visible = 0
+	for i, r := range b.rows {
+		b.hidden[i] = c != nil && !c.match(r)
+		if !b.hidden[i] {
+			b.visible++
+		}
+	}
+}
+
+// OnAppend registers the tap that receives every appended row, hidden or not;
+// nil removes it. A recording is built on this: what is written is exactly what
+// the list holds.
+//
+// The tap is called from the appending goroutine, after the lock is released, so
+// it must not block: capture's own recorder never does.
+func (b *Buffer) OnAppend(fn func(Row)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.tap = fn
 }
