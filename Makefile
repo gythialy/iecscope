@@ -1,0 +1,87 @@
+# iecscope — build, test and check the way CI does.
+#
+# The tool versions here are the ones the workflows pin, so `make check` and a
+# green run mean the same thing. Override any of them from the command line,
+# e.g. `make lint GOLANGCI=v2.16.0`.
+
+GOFUMPT  ?= v0.12.0
+GOLANGCI ?= v2.15.0
+
+BIN  ?= bin/iecscope
+PLAN ?= plan.yaml
+
+.DEFAULT_GOAL := help
+
+## help: list the targets
+help:
+	@awk -F': ' '/^## / {printf "  \033[36m%-10s\033[0m %s\n", substr($$1, 4), $$2}' $(MAKEFILE_LIST)
+
+## build: build a plain binary into bin/iecscope, for a quick check
+build:
+	@mkdir -p $(dir $(BIN))
+	go build -trimpath -o $(BIN) .
+
+## app: build the .app bundle, signed, without the disk image
+app:
+	go tool mygo build -skip-dmg
+
+## package: build what a user installs, the disk image included
+package:
+	go tool mygo build
+
+## dev: run the real app with live reload
+dev:
+	go tool mygo dev
+
+## dev-web: the same UI in a browser tab
+dev-web:
+	go tool mygo dev -web
+
+## vet-mygo: the project checks MyGo ships (assets, configuration)
+vet-mygo:
+	go tool mygo vet .
+
+## test: run the tests once
+test:
+	go test ./...
+
+## race: run the tests under the race detector, which is what CI runs
+race:
+	go test -race ./...
+
+## lint: run golangci-lint at the pinned version
+lint:
+	@command -v golangci-lint >/dev/null || { echo "golangci-lint not found; install $(GOLANGCI) or run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI)"; exit 1; }
+	golangci-lint run
+
+## fmt: format with gofmt and gofumpt
+fmt:
+	gofmt -w .
+	go run mvdan.cc/gofumpt@$(GOFUMPT) -w .
+
+## fmt-check: fail when a file is not formatted
+fmt-check:
+	@out=$$({ gofmt -l .; go run mvdan.cc/gofumpt@$(GOFUMPT) -l .; } | sort -u); \
+	if [ -n "$$out" ]; then printf 'needs formatting:\n%s\n' "$$out"; exit 1; fi
+
+## vet: run go vet
+vet:
+	go vet ./...
+
+## check: everything a commit must pass before it is green
+check: fmt-check vet vet-mygo lint race
+	@echo "check: clean"
+
+## run: open the window
+run:
+	go run .
+
+## plan: run a YAML plan headless, e.g. make plan PLAN=smoke.yaml
+plan:
+	go run . run $(PLAN)
+
+## clean: remove build output
+clean:
+	rm -rf $(dir $(BIN)) build/
+
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan clean
