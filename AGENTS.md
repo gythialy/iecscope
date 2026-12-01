@@ -38,8 +38,9 @@ Release builds drop the directive and pin a tag. Never commit the `replace`.
   master, `127.0.0.1:2404`. No external device in the test path.
 - UI: `ui.NewTester` plus golden images; `tt.FramePending()` must be false wherever
   the view settles.
-- Before commit: `gofmt`/`gofumpt` clean, `go vet ./...`, `golangci-lint run`,
-  `go test ./...` green. `--no-verify` is not green.
+- Before commit: `make check` — gofumpt clean, `go vet ./...`, `golangci-lint run`,
+  `go test -race ./...`. It pins the same tool versions as the workflows, so a
+  green `make check` and a green run mean the same thing. `--no-verify` is not green.
 
 ## Commits
 
