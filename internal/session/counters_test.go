@@ -171,6 +171,18 @@ func TestLoopbackCounters(t *testing.T) {
 	dial(t, ctx, h, remote.addr)
 	remote.wait(t)
 
+	// A qualifier the standard reserves never reaches the wire at all. This runs
+	// before any other request: an answer still in flight would otherwise land
+	// between the two counts.
+	frames := txRows(h)
+	if err := h.sess.CounterInterrogateCommand(ctx, 0x25); err == nil ||
+		!strings.Contains(err.Error(), "限定词") {
+		t.Fatalf("reserved qualifier = %v, want a refusal naming the qualifier", err)
+	}
+	if got := txRows(h); got != frames {
+		t.Fatalf("a reserved qualifier sent %d frames", got-frames)
+	}
+
 	// A group 1 request: the outstation answers with its counter points, one frame
 	// each, closed by the activation termination.
 	if err := h.sess.CounterInterrogateCommand(ctx, uint8(mustQCC(t, 1, false, false))); err != nil {
@@ -209,8 +221,9 @@ func TestLoopbackCounters(t *testing.T) {
 		t.Error("the single point at 100 was folded as a counter")
 	}
 	// One result line per counter plus the closing line naming the qualifier: the
-	// acceptance asks for a summary per address.
-	if got := countResults(h.sess.Results(), "计数"); got != len(want)+1 {
+	// acceptance asks for a summary per address. Only the successful lines are
+	// counted — the reserved-qualifier refusal above is also a counter line.
+	if got := countSucceeded(h.sess.Results(), "计数"); got != len(want)+1 {
 		t.Fatalf("recorded %d counter result lines, want %d:\n%v", got, len(want)+1, h.sess.Results())
 	}
 
@@ -271,16 +284,6 @@ func TestLoopbackCounters(t *testing.T) {
 	if afterReset != "0" {
 		t.Fatalf("counter 501 after reset = %q, want 0", afterReset)
 	}
-
-	// A qualifier the standard reserves never reaches the wire at all.
-	frames := txRows(h)
-	err = h.sess.CounterInterrogateCommand(ctx, 0x25)
-	if err == nil || !strings.Contains(err.Error(), "限定词") {
-		t.Fatalf("reserved qualifier = %v, want a refusal naming the qualifier", err)
-	}
-	if got := txRows(h); got != frames {
-		t.Fatalf("a reserved qualifier sent %d frames", got-frames)
-	}
 }
 
 func mustQCC(t *testing.T, group int, freeze, reset bool) session.CounterQCC {
@@ -294,6 +297,17 @@ func mustQCC(t *testing.T, group int, freeze, reset bool) session.CounterQCC {
 
 func isCounter(t iec.TypeID) bool {
 	return t == iec.MITNA1 || t == iec.MITTA1 || t == iec.MITTBB1
+}
+
+// countSucceeded counts the result lines of one kind that reached the station.
+func countSucceeded(rows []session.Result, kind string) int {
+	n := 0
+	for _, r := range rows {
+		if r.Kind == kind && r.Out == session.Succeeded {
+			n++
+		}
+	}
+	return n
 }
 
 // countResults counts the result lines of one command kind.
