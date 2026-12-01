@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	u "github.com/egoist/mygo/ui"
@@ -145,6 +146,16 @@ func (a *App) field(c *u.Context, p palette, label string, value *string, key st
 func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 	a.form.errs = map[string]string{}
 	bad := func(key, msg string) { a.form.errs[key] = msg }
+	// Parse at the destination width: converting a wide int and trusting a range
+	// check above it is exactly the narrowing a scanner has to report.
+	numUint16 := func(key, text string) uint16 {
+		v, err := strconv.ParseUint(strings.TrimSpace(text), 10, 16)
+		if err != nil || v < 1 {
+			bad(key, "1–65535")
+			return 0
+		}
+		return uint16(v)
+	}
 	num := func(key, text string) int {
 		v, err := strconv.Atoi(text)
 		if err != nil {
@@ -158,10 +169,7 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 	if port < 1 || port > 65535 {
 		bad("port", "1–65535")
 	}
-	ca := num("ca", a.form.ca)
-	if ca < 1 || ca > 65535 {
-		bad("ca", "1–65535")
-	}
+	ca := numUint16("ca", a.form.ca)
 	oa := num("oa", a.form.oa)
 	if oa < 0 || oa > 255 {
 		bad("oa", "0–255")
@@ -196,7 +204,7 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 	prof.T1 = time.Duration(t1) * time.Second
 	prof.T2 = time.Duration(t2) * time.Second
 	prof.T3 = time.Duration(t3) * time.Second
-	return a.form.host, port, session.Params{CA: uint16(ca), Profile: prof, Timeout: 30 * time.Second}, true
+	return a.form.host, port, session.Params{CA: ca, Profile: prof, Timeout: 30 * time.Second}, true
 }
 
 // objectsPanel is the information object table from F5.1, with the CSV export
