@@ -1,0 +1,36 @@
+package ui
+
+// Type scale from the canvas: a notebook-density engineering tool, so body is
+// 13 and data is 12 rather than M3's 14/16 default ladder.
+const (
+	typeTitle = 15 // window title, panel heading
+	typeBody  = 13 // rows, buttons, body copy
+	typeData  = 12 // telegram cells
+	typeLabel = 11 // column headers, counters
+)
+
+// Layout, in px where MyGo takes px and in the theme's 4px spacing unit where it
+// takes Space(). The boards are drawn at these exact heights.
+const (
+	topbarHeight  = 48
+	stripHeight   = 44
+	filterHeight  = 42
+	statusHeight  = 28
+	rowHeight     = 30
+	headerHeight  = 28
+	cardRadius    = 12
+	fieldRadius   = 8
+	railWidth     = 72
+	inspectorWide = 388
+)
+
+// Column widths of the telegram list, in the order they are drawn.
+const (
+	colTime  = 104
+	colDir   = 38
+	colType  = 124
+	colCause = 92
+	colCA    = 44
+	colIOA   = 64
+	colLen   = 46
+)

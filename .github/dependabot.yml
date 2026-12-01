@@ -1,8 +1,15 @@
 version: 2
 updates:
-  # The gomod ecosystem is added by the commit that introduces go.mod: declaring
-  # it before that file exists makes every scheduled run fail.
   - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+  - package-ecosystem: gomod
     directory: /
     schedule:
       interval: daily

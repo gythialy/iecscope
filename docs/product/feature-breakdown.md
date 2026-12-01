@@ -387,9 +387,35 @@ information objects, settings/i18n — each with its own tester coverage.
 
 ## 5. Traceability
 
-| F-ID | Screen | Component | Test | PR/task |
-| ---- | ------ | --------- | ---- | ------- |
-| all | TBD | TBD | TBD | TBD |
+Screens are named as they are on the canvas. Every row points at the issue that
+owns the acceptance, so no feature can be dropped silently: an F-ID with no issue
+is a gap, and an issue that closes without its F-IDs demonstrated is not done.
+
+| F-ID | Screen | Component | Test | Issue |
+| ---- | ------ | --------- | ---- | ----- |
+| F1.1 | 主窗口 · 连接条 | session | loopback e2e | #1 |
+| F1.2 | 连接面板 | session | self-signed cert, hostname mismatch | #13 |
+| F1.3 | 连接面板 | session / ft12 | hot-plug, FCB flip, TCP carrier pass | #12 |
+| F1.4, F1.5, F1.6 | 连接面板 | config store, session | K=0 rejected; set survives restart; layer named on failure | #3 |
+| F1.7 | 连接条 | session | link drop then recovery within 30 s | #14 |
+| F2.1, F2.2, F2.3, F2.4 | 主窗口 · 账本 | ledger | 100 k rows; U/S/I named; pause counter; copy bytes | #1 |
+| F2.5, F2.6, F2.7 | 主窗口 · 过滤条 | ledger | 100 ms filter; undecodable row survives; ceiling drops oldest | #8 |
+| F2.8, F2.9 | 账本 · 录制 | ledger, capture | replay frame count; truncated tail | #9 |
+| F3.1, F3.2, F3.3 | 报文详情 | dissect (trace) | offsets sum to frame length | #5 |
+| F3.4, F3.5 | 报文详情 | dissect | only differing fields marked; ad-hoc hex | #5 |
+| F4.1, F4.2, F4.3, F4.4, F4.5, F4.6 | 命令中心 | commands, session | one result line per command matching the frame COT | #6 |
+| F4.7, F4.8 | 命令中心 · 参数 | commands | counters per IOA; write then read back | #10 |
+| F4.9, F4.10, F4.11 | 命令中心 · 构造器 | commands, iec descriptor | sent bytes equal preview; descriptor round-trip | #11 |
+| F5.1, F5.2, F5.3 | 信息对象 | objects | snapshot ordering; quality bits; byte-exact CSV | #7 |
+| F6.1, F6.2, F6.3 | 文件传输 | transfer | fake backend: success, checksum error, timeout | #15 |
+| F7.1 | 冗余 | redundancy | forced switch within 20 s; anti-flap | #16 |
+| F8.1, F8.2 | 计划运行 | plan runner | exit codes 0/1/2; headless | #17 |
+| F9.1, F9.2 | 主窗口 | shell | every action reachable from the menu; counters match rows | #1 |
+| F9.3, F9.4, F9.5 | 设置 | shell, i18n | 5-session limit; missing key fails the build; layout survives restart | #14 |
+| F10.1, F10.2 | 模拟 | simulation | external master against it; 24 h patrol log | #18 |
+
+The loopback harness itself is #4: it is the acceptance source every row above
+leans on, so it lands before the panels that depend on it.
 
 ## Decisions (2026-12-01)
 
