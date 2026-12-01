@@ -1,0 +1,8 @@
+{
+  "name": "iecscope",
+  "slug": "iecscope",
+  "identifier": "com.gythialy.iecscope",
+  "version": "0.1.0",
+  "copyright": "Copyright © 2026 gythialy",
+  "out": "build"
+}
