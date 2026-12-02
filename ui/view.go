@@ -73,6 +73,9 @@ type App struct {
 	paused       bool
 	pauseSeq     uint64
 	advancedOpen bool
+	// focusRow asks the next frame to move the keyboard focus to the selected
+	// row after an arrow key, so the focus ring follows the selection.
+	focusRow bool
 
 	// F6: the file transfer client and the section's fields. The client holds no
 	// master: it is pointed at the session's on every operation, so a pane that
@@ -432,13 +435,17 @@ func (a *App) telegrams(c *u.Context, p palette, rows []ledger.Row) {
 	if len(rows) > visibleRows {
 		rows = rows[len(rows)-visibleRows:]
 	}
-	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).Children(func() {
+	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
+		ObserveInput(func(ev u.InputEvent) { a.ledgerKey(ev, rows) }).Children(func() {
 		a.header(c, p)
 		u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
 			u.Column(c).FillWidth().Children(func() {
 				for i, r := range rows {
 					a.row(c, p, r, i)
 				}
+				// The selected row asked for the focus while it was built;
+				// the next key goes there.
+				a.focusRow = false
 			})
 		})
 	})
@@ -477,6 +484,51 @@ func (a *App) cell(c *u.Context, p palette, s string, width float32, header bool
 	t.FontSize(typeData).TextColor(p.Text)
 }
 
+// ledgerKey moves the selection with the keyboard. It observes the input of the
+// ledger, so it works while any row has the focus; Focus() on the new selected
+// row carries the ring and scrolls it into view.
+func (a *App) ledgerKey(ev u.InputEvent, rows []ledger.Row) {
+	if ev.Kind != u.InputKeyDown || ev.Mods != 0 || len(rows) == 0 {
+		return
+	}
+	at := -1
+	for i, r := range rows {
+		if r.Seq == a.selSeq {
+			at = i
+			break
+		}
+	}
+	switch ev.Key {
+	case u.KeyDown:
+		if at < 0 {
+			at = len(rows) - 1
+		} else if at < len(rows)-1 {
+			at++
+		}
+		a.selectRow(rows[at].Seq)
+	case u.KeyUp:
+		if at < 0 {
+			at = len(rows) - 1
+		} else if at > 0 {
+			at--
+		}
+		a.selectRow(rows[at].Seq)
+	case u.KeyHome:
+		a.selectRow(rows[0].Seq)
+	case u.KeyEnd:
+		a.selectRow(rows[len(rows)-1].Seq)
+	case u.KeyEnter:
+		if at >= 0 {
+			a.panel = panelDetail
+		}
+	}
+}
+
+func (a *App) selectRow(seq uint64) {
+	a.selSeq = seq
+	a.focusRow = true
+}
+
 func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
 	ink := p.Rx
 	if r.Dir == ledger.Tx {
@@ -491,7 +543,7 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
 		// not move when the selection changes.
 		pad = 6
 	}
-	btn := u.ButtonBase(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 0).
+	btn := u.ButtonBase(c).Key(r.Seq).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 0).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline)
 	// Zebra follows the displayed row, not the sequence: a filter can leave
 	// only odd or only even sequences, and the canvas still alternates.
@@ -500,6 +552,9 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
 	}
 	if selected {
 		btn = btn.Background(p.Selection)
+		if a.focusRow {
+			btn = btn.Focus()
+		}
 	}
 	btn.Children(func() {
 		if selected {

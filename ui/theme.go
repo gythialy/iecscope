@@ -112,6 +112,9 @@ func theme(dark bool) *myui.Theme {
 	t.Success = p.Success
 	t.Selection = p.Selection
 	t.Focus = p.Accent
+	// InactiveAccent stays at the theme's default: the window follows the
+	// platform and fades the accent when it is not active. The canvas draws no
+	// inactive window, so there is no project value to copy.
 	// Controls take the canvas's 8px; cards set their own 12.
 	t.Radius = fieldRadius
 	t.Spacing = 4

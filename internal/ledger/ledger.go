@@ -4,6 +4,7 @@
 package ledger
 
 import (
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -224,9 +225,7 @@ func (b *Buffer) Since(seq uint64) []Row {
 	if i == len(b.rows) {
 		return nil
 	}
-	out := make([]Row, len(b.rows)-i)
-	copy(out, b.rows[i:])
-	return out
+	return slices.Clone(b.rows[i:])
 }
 
 // Newest returns the sequence of the last retained row, or zero when the ring
