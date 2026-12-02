@@ -17,34 +17,94 @@ import (
 	"github.com/gythialy/iecscope/internal/session"
 )
 
-// filterbar is the ledger's own row: the five filter fields, the hit count and
-// the replay controls. The fields are 28px high inside the 42px bar, which is
-// what the canvas draws.
+// filterbar is the ledger's own row: CA and IOA, the advanced dialog's count,
+// the hit count and the pause. The other three criteria live behind 高级过滤 so
+// the bar keeps the two fields the canvas draws.
 func (a *App) filterbar(c *u.Context, p palette) {
 	l := a.language()
 	u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, i18n.T(l, i18n.FilterTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 12).Gap(8).
+		AlignItems(u.Center).Children(func() {
 		a.filterField(c, p, "CA", &a.filter.CA, i18n.T(l, i18n.FilterCAHint))
 		a.filterField(c, p, "IOA", &a.filter.IOA, i18n.T(l, i18n.FilterIOAHint))
-		a.filterField(c, p, "COT", &a.filter.COT, i18n.T(l, i18n.FilterCOTHint))
-		a.filterField(c, p, i18n.T(l, i18n.ColType), &a.filter.TypeID, i18n.T(l, i18n.FilterTypeHint))
-		a.filterField(c, p, i18n.T(l, i18n.FilterCategory), &a.filter.Category, i18n.T(l, i18n.FilterCategoryHint))
-		u.Text(c, i18n.Tf(l, i18n.FilterHits, a.Rows.Visible(), a.Rows.Len())).
-			FontSize(typeLabel).TextColor(p.TextMuted)
-		// The clear button is shown only while something is filtered, so the bar
-		// says at a glance whether the list is narrowed.
-		if !a.filter.Empty() {
-			if b := u.Button(c, i18n.T(l, i18n.FilterClear)).Shrink(0); b.Clicked() {
-				a.clearFilter()
-			}
+		if b := u.Button(c, i18n.Tf(l, i18n.FilterAdvanced, a.advancedCount())).Shrink(0); b.Clicked() {
+			a.advancedOpen = true
 		}
 		u.Row(c).Grow(1).Basis(0)
-		a.replayControls(c, p)
+		u.Text(c, i18n.Tf(l, i18n.FilterHits, a.Rows.Visible(), a.Rows.Len())).
+			FontSize(typeLabel).TextColor(p.TextMuted)
+		a.pauseAction(c, p, l)
 		if b := u.Button(c, i18n.T(l, i18n.ActionClear)).Shrink(0); b.Clicked() {
 			a.Rows.Clear()
 		}
 	})
+}
+
+// advancedCount is how many of the dialog's three criteria are set. The button
+// says 3 when all three are, which is what the canvas labels it with.
+func (a *App) advancedCount() int {
+	n := 0
+	if strings.TrimSpace(a.filter.COT) != "" {
+		n++
+	}
+	if strings.TrimSpace(a.filter.TypeID) != "" {
+		n++
+	}
+	if strings.TrimSpace(a.filter.Category) != "" {
+		n++
+	}
+	return n
+}
+
+// pauseAction freezes the view at the newest row for now. The wire keeps
+// running; the status bar says the list is paused.
+func (a *App) pauseAction(c *u.Context, p palette, l i18n.Lang) {
+	label := i18n.T(l, i18n.ActionPause)
+	if a.paused {
+		label = i18n.T(l, i18n.ActionResume)
+	}
+	if b := u.Button(c, label).Shrink(0); b.Clicked() {
+		a.paused = !a.paused
+		if a.paused {
+			a.pauseSeq = a.Rows.Newest()
+		}
+	}
+}
+
+// advancedFilterDialog edits the three criteria the bar does not show. Applying
+// compiles the whole query, so a bad value leaves the previous filter in force
+// and says why in the status bar.
+func (a *App) advancedFilterDialog(c *u.Context, p palette, l i18n.Lang) {
+	if !a.advancedOpen {
+		return
+	}
+	open := true
+	u.DialogBase(c, &open, func(backdrop, panel u.Element) {
+		backdrop.Background(u.RGBA(15, 21, 24, 0.42))
+		panel.Width(440).Padding(18, 20).Radius(14).Background(p.Panel).
+			Border(1, p.Hairline).Gap(10).Children(func() {
+			u.Text(c, i18n.T(l, i18n.FilterAdvancedTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
+			a.filterField(c, p, "COT", &a.filter.COT, i18n.T(l, i18n.FilterCOTHint))
+			a.filterField(c, p, i18n.T(l, i18n.ColType), &a.filter.TypeID, i18n.T(l, i18n.FilterTypeHint))
+			a.filterField(c, p, i18n.T(l, i18n.FilterCategory), &a.filter.Category, i18n.T(l, i18n.FilterCategoryHint))
+			u.Row(c).Justify(u.End).Gap(8).Padding(8, 0, 0, 0).Children(func() {
+				if u.Button(c, i18n.T(l, i18n.ActionCancel)).Clicked() {
+					a.advancedOpen = false
+				}
+				if u.Button(c, i18n.T(l, i18n.FilterClear)).Clicked() {
+					a.clearFilter()
+					a.advancedOpen = false
+				}
+				if u.PrimaryButton(c, i18n.T(l, i18n.ActionApply)).Clicked() {
+					a.applyFilter()
+					a.advancedOpen = false
+				}
+			})
+		})
+	})
+	if !open {
+		a.advancedOpen = false
+	}
 }
 
 // filterField is one labelled filter input. A change re-applies the whole bar:
@@ -53,7 +113,7 @@ func (a *App) filterbar(c *u.Context, p palette) {
 func (a *App) filterField(c *u.Context, p palette, label string, value *string, hint string) {
 	u.Row(c).Shrink(0).Children(func() {
 		u.Text(c, label).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-		u.TextInput(c, value).Width(58).Height(28).FontSize(typeData).
+		u.TextInput(c, value).Width(58).Height(28).FontSize(typeData).Label(label).
 			Placeholder(i18n.T(a.language(), i18n.FilterAny)).Tooltip(hint).
 			OnChange(a.applyFilter).OnSubmit(a.applyFilter)
 	})

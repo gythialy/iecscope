@@ -18,6 +18,8 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/g60870/trace"
+
 	"github.com/gythialy/iecscope/internal/filetransfer"
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
@@ -65,6 +67,12 @@ type App struct {
 	// rec is the recording in progress, if any; replay is the controls' state.
 	rec    *record.Recorder
 	replay replayState
+
+	// paused freezes the ledger at pauseSeq while frames keep arriving; the
+	// advanced filter dialog edits the three fields the bar does not show.
+	paused       bool
+	pauseSeq     uint64
+	advancedOpen bool
 
 	// F6: the file transfer client and the section's fields. The client holds no
 	// master: it is pointed at the session's on every operation, so a pane that
@@ -206,40 +214,136 @@ func (a *App) view(c *u.Context) {
 					a.redundancyPanel(c, p)
 				case panelSimulation:
 					a.simulationPanel(c, p)
+				case panelFiles:
+					a.filesPanel(c, p)
 				default:
-					a.filterbar(c, p)
-					a.telegrams(c, p)
+					u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
+						u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).Children(func() {
+							a.filterbar(c, p)
+							a.telegrams(c, p)
+						})
+						a.inspector(c, p)
+					})
 				}
 			})
 		})
 		a.status(c, p)
+		a.advancedFilterDialog(c, p, a.language())
 	})
 }
 
 func (a *App) topbar(c *u.Context, p palette) {
 	l := a.language()
-	state, reason := a.Sess.State()
+	state, _ := a.Sess.State()
 	u.Row(c).Height(topbarHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, "iecscope").FontSize(typeTitle).Bold().TextColor(p.Text)
-		u.Text(c, " · "+i18n.T(l, i18n.AppSubtitle)).FontSize(typeLabel).TextColor(p.TextMuted)
+		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 12).Gap(16).
+		AlignItems(u.Center).Children(func() {
+		a.brand(c, p)
+		a.sessionTab(c, p)
+		a.newSessionNote(c, p)
 		u.Row(c).Grow(1).Basis(0)
-		u.Text(c, stateLabel(l, state)).FontSize(typeLabel).Bold().TextColor(stateInk(state, p))
-		if reason != "" {
-			u.Text(c, reason).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
+		a.connectionChip(c, p, state)
+		a.iconButton(c, p, iconTheme, themeLabel(a.Dark, l), func() { a.Dark = !a.Dark })
+		a.iconButton(c, p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
+			a.panel = panelConnect
+		})
+		a.moreMenu(c, p)
+	})
+}
+
+// brand is the canvas mark: a 22px square with the initials and the product
+// name beside it.
+func (a *App) brand(c *u.Context, p palette) {
+	u.Row(c).Shrink(0).Gap(8).AlignItems(u.Center).Children(func() {
+		u.Row(c).Width(22).Height(22).Shrink(0).Radius(6).Background(p.Accent).
+			Justify(u.Center).AlignItems(u.Center).Children(func() {
+			u.Text(c, "is").FontSize(11).Bold().TextColor(p.OnAccent)
+		})
+		u.Text(c, "iecscope").FontSize(typeBody).Bold().TextColor(p.Text)
+	})
+}
+
+// sessionTab is the one session this build opens. The canvas draws five tabs;
+// multi-session is F9.4, still P2, so the tab area shows the one that exists.
+func (a *App) sessionTab(c *u.Context, p palette) {
+	u.Row(c).Height(30).Shrink(0).Padding(0, 10).Gap(7).Radius(8).
+		Background(p.RailActive).Border(1, p.Hairline).AlignItems(u.Center).Children(func() {
+		u.Text(c, "RTU-1").FontSize(typeCaption).Bold().TextColor(p.RailInk)
+		u.Text(c, protocolPort(a.Sess.Proto())).FontSize(typeLabel).TextColor(p.RailInk)
+	})
+}
+
+// newSessionNote is the canvas's disabled "+" and its limit note. It is not a
+// button: a control that cannot do anything is worse than a label that says why.
+func (a *App) newSessionNote(c *u.Context, p palette) {
+	u.Row(c).Shrink(0).Gap(4).AlignItems(u.Center).Children(func() {
+		u.Row(c).Width(26).Height(26).Shrink(0).Radius(7).Border(1, p.Field).
+			Justify(u.Center).AlignItems(u.Center).Children(func() {
+			u.Text(c, "+").FontSize(15).TextColor(p.TextMuted)
+		})
+		u.Text(c, i18n.T(a.language(), i18n.SessionLimit)).FontSize(typeLabel).TextColor(p.TextMuted)
+	})
+}
+
+func protocolPort(proto trace.Protocol) string {
+	if proto == trace.Proto101 {
+		return "101"
+	}
+	return "104"
+}
+
+// connectionChip is the canvas's status pill: a dot and the state, in the
+// container pair that belongs to it.
+func (a *App) connectionChip(c *u.Context, p palette, state session.State) {
+	ink, bg := p.TextMuted, p.Sunken
+	switch state {
+	case session.Ready:
+		ink, bg = p.OkInk, p.OkBG
+	case session.Degraded:
+		ink, bg = p.WarnInk, p.WarnBG
+	case session.Closed:
+		ink, bg = p.ErrInk, p.ErrBG
+	}
+	u.Row(c).Height(22).Shrink(0).Padding(0, 9).Gap(6).Radius(999).
+		Background(bg).AlignItems(u.Center).Children(func() {
+		u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(ink)
+		u.Text(c, stateLabel(a.language(), state)).FontSize(typeLabel).Bold().TextColor(ink)
+	})
+}
+
+// iconButton is the canvas's 30px topbar control. Label names it for assistive
+// technology and Tooltip says the same thing on hover.
+func (a *App) iconButton(c *u.Context, p palette, icon *u.SVG, name string, fn func()) {
+	b := u.ButtonBase(c).Label(name).Tooltip(name).Width(30).Height(30).Shrink(0).
+		Radius(8).Justify(u.Center).AlignItems(u.Center)
+	b.Children(func() {
+		u.Icon(c, icon).FontSize(17).TextColor(p.TextMuted)
+	})
+	if b.Clicked() {
+		fn()
+	}
+}
+
+// moreMenu holds the screens the canvas does not draw yet: builder, redundancy
+// and the agent log. They stay reachable without putting four icons on a rail
+// the canvas gives five.
+func (a *App) moreMenu(c *u.Context, p palette) {
+	l := a.language()
+	b := u.ButtonBase(c).Label(i18n.T(l, i18n.ActionMore)).Tooltip(i18n.T(l, i18n.ActionMore)).
+		Width(30).Height(30).Shrink(0).Radius(8).Justify(u.Center).AlignItems(u.Center)
+	b.Children(func() {
+		u.Icon(c, iconMore).FontSize(17).TextColor(p.TextMuted)
+	})
+	b.PopoverMenuButton(func(m *u.Menu) {
+		if m.Item(i18n.T(l, i18n.PaneBuilder)).Chosen() {
+			a.panel = panelBuilder
 		}
-		// The record toggle lives here because a recording belongs to the whole
-		// window, not to one panel: it keeps running while the operator is in the
-		// object table or the command centre.
-		recordLabel := i18n.T(l, i18n.ActionRecord)
-		if a.rec != nil {
-			recordLabel = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
+		if m.Item(i18n.T(l, i18n.PaneRedundancy)).Chosen() {
+			a.panel = panelRedundancy
 		}
-		if b := u.Button(c, recordLabel).Shrink(0); b.Clicked() {
-			a.toggleRecord()
-		}
-		if b := u.Button(c, themeLabel(a.Dark, l)).Shrink(0); b.Clicked() {
-			a.Dark = !a.Dark
+		if m.Item(i18n.T(l, i18n.PaneLogs)).Chosen() {
+			a.panel = panelLogs
+			a.loadAudit()
 		}
 	})
 }
@@ -247,32 +351,56 @@ func (a *App) topbar(c *u.Context, p palette) {
 func (a *App) strip(c *u.Context, p palette) {
 	l := a.language()
 	params := a.Sess.Params()
+	state, _ := a.Sess.State()
 	u.Row(c).Height(stripHeight).Shrink(0).FillWidth().Background(p.Sunken).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, params.Addr).FontSize(typeData).Bold().TextColor(p.Text)
+		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Gap(14).
+		AlignItems(u.Center).Children(func() {
+		u.Text(c, params.Addr).FontSize(typeCaption).Bold().TextColor(p.Text)
+		separator(c, p)
 		a.kv(c, p, "CA", fmt.Sprint(params.CA))
 		a.kv(c, p, "K", fmt.Sprint(params.Profile.K))
 		a.kv(c, p, "W", fmt.Sprint(params.Profile.W))
 		a.kv(c, p, "T0", duration(params.Profile.T0))
 		a.kv(c, p, "T1", duration(params.Profile.T1))
+		tls := i18n.T(l, i18n.MCPOff)
+		if params.Carrier.Kind == session.CarrierTLS {
+			tls = i18n.T(l, i18n.MCPOn)
+		}
+		a.kv(c, p, "TLS", tls)
 		u.Row(c).Grow(1).Basis(0)
 		a.action(c, p, i18n.T(l, i18n.ActionInterrogate), a.interrogate)
 		a.action(c, p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
-		if state, _ := a.Sess.State(); state == session.Idle || state == session.Closed {
+		a.recordAction(c, p, l)
+		if state == session.Idle || state == session.Closed {
 			a.action(c, p, i18n.T(l, i18n.ActionConnect), a.connect)
 		} else {
-			a.action(c, p, i18n.T(l, i18n.ActionDisconnect), a.disconnect)
+			a.dangerAction(c, p, i18n.T(l, i18n.ActionDisconnect), a.disconnect)
 		}
 	})
 }
 
+// recordAction is the strip's record toggle. A recording belongs to the whole
+// window, so it lives here rather than in a pane.
+func (a *App) recordAction(c *u.Context, p palette, l i18n.Lang) {
+	label := i18n.T(l, i18n.ActionRecord)
+	if a.rec != nil {
+		label = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
+	}
+	if b := u.Button(c, label).Shrink(0); b.Clicked() {
+		a.toggleRecord()
+	}
+}
+
 func (a *App) kv(c *u.Context, p palette, k, v string) {
-	// Sibling text runs sit flush and a trailing space is trimmed, so the gap
-	// between two pairs has to be drawn ink inside the run.
-	u.Row(c).Shrink(0).Children(func() {
-		u.Text(c, " "+k+" ").FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-		u.Text(c, v+"  ·").FontSize(typeData).TextColor(p.Text)
+	u.Row(c).Shrink(0).Gap(5).AlignItems(u.Baseline).Children(func() {
+		u.Text(c, k).FontSize(typeLabel).Bold().TextColor(p.TextMuted).LetterSpacing(0.04)
+		u.Text(c, v).FontSize(typeData).TextColor(p.Text)
 	})
+}
+
+// separator is the 1px rule the canvas puts between groups.
+func separator(c *u.Context, p palette) {
+	u.Column(c).Width(1).Height(18).Shrink(0).Background(p.Field)
 }
 
 func (a *App) action(c *u.Context, p palette, label string, fn func()) {
@@ -282,8 +410,32 @@ func (a *App) action(c *u.Context, p palette, label string, fn func()) {
 	}
 }
 
-func (a *App) telegrams(c *u.Context, p palette) {
+// dangerAction is the disconnect button: the canvas outlines it in the error
+// colour instead of filling it.
+func (a *App) dangerAction(c *u.Context, p palette, label string, fn func()) {
+	b := u.Button(c, label).Shrink(0).Border(1, p.Danger).TextColor(p.Danger)
+	if b.Clicked() && !a.busy {
+		a.busy = true
+		go fn()
+	}
+}
+
+// viewRows is what the ledger and the inspector both read: the filter's rows,
+// frozen at the pause cursor when the list is paused. The wire keeps running.
+func (a *App) viewRows() []ledger.Row {
 	rows := a.Rows.Snapshot()
+	if !a.paused {
+		return rows
+	}
+	cut := 0
+	for cut < len(rows) && rows[cut].Seq <= a.pauseSeq {
+		cut++
+	}
+	return rows[:cut]
+}
+
+func (a *App) telegrams(c *u.Context, p palette) {
+	rows := a.viewRows()
 	if len(rows) > visibleRows {
 		rows = rows[len(rows)-visibleRows:]
 	}
@@ -337,18 +489,21 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row) {
 	if r.Dir == ledger.Tx {
 		ink = p.Tx
 	}
-	// A row is a button so it can be selected: the detail panel opens on the
-	// frame the operator clicked, not only on the newest one.
+	// A row is a button so it can be selected: the inspector opens on the frame
+	// the operator clicked, and the detail page from its button.
 	btn := u.ButtonBase(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 8).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline)
+		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline)
+	if r.Seq%2 == 0 {
+		btn = btn.Background(p.Sunken.Alpha(0.45))
+	}
 	if a.selSeq == r.Seq {
-		btn = btn.Background(p.Selection)
+		btn = btn.Background(p.Selection).BorderWidth(0, 0, 1, 2)
 	}
 	btn.Children(func() {
 		a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
 		u.Text(c, r.Dir.String()).Width(colDir).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
 		a.dataCell(c, p, pathLabel(r.Path), colPath)
-		a.dataCell(c, p, r.Type, colType)
+		a.typeBadge(c, p, r.Type)
 		a.dataCell(c, p, r.Cause, colCause)
 		a.dataCell(c, p, r.CA, colCA)
 		a.dataCell(c, p, r.IOA, colIOA)
@@ -357,16 +512,38 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row) {
 	})
 	if btn.Clicked() {
 		a.selSeq = r.Seq
-		a.panel = panelDetail
 	}
+}
+
+// typeBadge is the canvas's pill around the ASDU type. A Box draws the fill;
+// ui.Badge only takes the theme colour, which cannot say what this one says.
+func (a *App) typeBadge(c *u.Context, p palette, name string) {
+	u.Row(c).Width(colType).Shrink(0).AlignItems(u.Center).Children(func() {
+		u.Row(c).Shrink(0).Padding(1, 5).Radius(4).Background(p.Pressed).Children(func() {
+			u.Text(c, name).Font("monospace").FontSize(typeHint).Bold().
+				TextColor(p.Text).SingleLine().Ellipsis("…")
+		})
+	})
 }
 
 func (a *App) status(c *u.Context, p palette) {
 	l := a.language()
 	state, _ := a.Sess.State()
+	errors, timeouts := a.resultCounts()
+	params := a.Sess.Params()
 	u.Row(c).Height(statusHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-		u.Text(c, stateLabel(l, state)).FontSize(typeLabel).TextColor(stateInk(state, p))
+		BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Padding(0, 12).Gap(14).
+		AlignItems(u.Center).Children(func() {
+		if a.paused {
+			a.statusChip(c, p, p.WarnInk, p.WarnBG, i18n.T(l, i18n.StatePaused))
+		} else {
+			a.statusChip(c, p, stateInk(state, p), p.Sunken, stateLabel(l, state))
+		}
+		separator(c, p)
+		a.pair(c, p, i18n.T(l, i18n.StatusTxRx), fmt.Sprintf("%d / %d", a.Rows.Tx(), a.Rows.Rx()))
+		a.pair(c, p, i18n.T(l, i18n.StatusErrors), fmt.Sprint(errors))
+		a.pair(c, p, i18n.T(l, i18n.StatusTimeouts), fmt.Sprint(timeouts))
+		separator(c, p)
 		// The total is the list's own count, filtered or not, so a filter can
 		// never make the window claim it holds fewer frames than it does.
 		u.Text(c, i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity)).
@@ -383,7 +560,43 @@ func (a *App) status(c *u.Context, p palette) {
 			u.Text(c, msg).FontSize(typeLabel).TextColor(ink).SingleLine().Ellipsis("…")
 		}
 		u.Text(c, i18n.T(l, i18n.StatusUTC)).FontSize(typeLabel).TextColor(p.TextMuted)
+		separator(c, p)
+		u.Text(c, fmt.Sprintf("K %d · W %d", params.Profile.K, params.Profile.W)).
+			FontSize(typeLabel).TextColor(p.TextMuted)
 	})
+}
+
+// statusChip is the pill the status bar starts with. It takes a label and a
+// pair rather than a state so the paused case can reuse it.
+func (a *App) statusChip(c *u.Context, p palette, ink, bg u.Color, label string) {
+	u.Row(c).Height(18).Shrink(0).Padding(0, 7).Gap(5).Radius(999).
+		Background(bg).AlignItems(u.Center).Children(func() {
+		u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(ink)
+		u.Text(c, label).FontSize(typeLabel).Bold().TextColor(ink)
+	})
+}
+
+// pair is one "label value" group in the status bar: the label muted, the value
+// in the body colour.
+func (a *App) pair(c *u.Context, p palette, label, value string) {
+	u.Row(c).Shrink(0).Gap(5).AlignItems(u.Baseline).Children(func() {
+		u.Text(c, label).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(c, value).FontSize(typeLabel).Bold().TextColor(p.Text)
+	})
+}
+
+// resultCounts folds the bounded command history. The canvas counts refusals as
+// errors and timeouts separately; a success moves neither.
+func (a *App) resultCounts() (errors, timeouts int) {
+	for _, r := range a.Sess.Results() {
+		switch r.Out {
+		case session.Refused:
+			errors++
+		case session.TimedOut:
+			timeouts++
+		}
+	}
+	return errors, timeouts
 }
 
 // pathLabel renders the connection a frame came through. A single-plane session

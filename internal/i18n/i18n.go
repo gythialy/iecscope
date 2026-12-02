@@ -110,6 +110,15 @@ const (
 	PaneBuilder    Key = "pane.builder"
 	PaneRedundancy Key = "pane.redundancy"
 	PaneSimulation Key = "pane.simulation"
+	PaneFiles      Key = "pane.files"
+
+	// The window shell.
+	SessionLimit   Key = "shell.sessionLimit"
+	ActionSettings Key = "action.settings"
+	ActionMore     Key = "action.more"
+	ActionPause    Key = "action.pause"
+	ActionResume   Key = "action.resume"
+	StatePaused    Key = "state.paused"
 
 	// Buttons and menu-like controls.
 	ActionConnect      Key = "action.connect"
@@ -124,6 +133,7 @@ const (
 	ActionApplyConnect Key = "action.applyConnect"
 	ActionRefresh      Key = "action.refresh"
 	ActionSave         Key = "action.save"
+	ActionApply        Key = "action.apply"
 	ActionOverwrite    Key = "action.overwrite"
 	ActionLoad         Key = "action.load"
 	ActionDelete       Key = "action.delete"
@@ -148,6 +158,25 @@ const (
 	ActionStopListen   Key = "action.stopListen"
 	ActionPrev         Key = "action.prev"
 	ActionNext         Key = "action.next"
+	ActionOpenDetail   Key = "action.openDetail"
+	ActionReadPoint    Key = "action.readPoint"
+	ActionSnapshot     Key = "action.snapshot"
+	ActionFilterIOA    Key = "action.filterIOA"
+	ActionCopyHex      Key = "action.copyHex"
+
+	// The ledger's right-hand inspector and the status bar.
+	InspectorSelected Key = "inspector.selected"
+	InspectorResults  Key = "inspector.results"
+	InspectorSession  Key = "inspector.session"
+	InspectorActions  Key = "inspector.actions"
+	FieldChannel      Key = "field.channel"
+	FieldStarted      Key = "field.started"
+	FieldParamSet     Key = "field.paramSet"
+	FieldRecording    Key = "field.recording"
+	RecordingIdle     Key = "recording.idle"
+	StatusTxRx        Key = "status.txRx"
+	StatusErrors      Key = "status.errors"
+	StatusTimeouts    Key = "status.timeouts"
 
 	// Connection states. session.State names itself for logs; the window draws
 	// these so the label follows the language switch.
@@ -197,16 +226,18 @@ const (
 	DetailStampNote  Key = "detail.stampNote"
 
 	// The ledger's filter bar.
-	FilterTitle        Key = "filter.title"
-	FilterCAHint       Key = "filter.caHint"
-	FilterIOAHint      Key = "filter.ioaHint"
-	FilterCOTHint      Key = "filter.cotHint"
-	FilterTypeHint     Key = "filter.typeHint"
-	FilterCategory     Key = "filter.category"
-	FilterCategoryHint Key = "filter.categoryHint"
-	FilterHits         Key = "filter.hits"
-	FilterClear        Key = "filter.clear"
-	FilterAny          Key = "filter.any"
+	FilterTitle         Key = "filter.title"
+	FilterCAHint        Key = "filter.caHint"
+	FilterIOAHint       Key = "filter.ioaHint"
+	FilterCOTHint       Key = "filter.cotHint"
+	FilterTypeHint      Key = "filter.typeHint"
+	FilterCategory      Key = "filter.category"
+	FilterCategoryHint  Key = "filter.categoryHint"
+	FilterAdvanced      Key = "filter.advanced"
+	FilterAdvancedTitle Key = "filter.advancedTitle"
+	FilterHits          Key = "filter.hits"
+	FilterClear         Key = "filter.clear"
+	FilterAny           Key = "filter.any"
 
 	// Recording and replay, drawn on the same bar.
 	ReplayTitle     Key = "replay.title"
@@ -600,6 +631,14 @@ var catalog = map[Key]map[Lang]string{
 	PaneBuilder:    {ZH: "构造", EN: "Builder"},
 	PaneRedundancy: {ZH: "冗余", EN: "Redundancy"},
 	PaneSimulation: {ZH: "模拟", EN: "Simulation"},
+	PaneFiles:      {ZH: "文件", EN: "Files"},
+
+	SessionLimit:   {ZH: "5 个会话上限", EN: "5 sessions max"},
+	ActionSettings: {ZH: "设置", EN: "Settings"},
+	ActionMore:     {ZH: "更多", EN: "More"},
+	ActionPause:    {ZH: "暂停", EN: "Pause"},
+	ActionResume:   {ZH: "继续", EN: "Resume"},
+	StatePaused:    {ZH: "已暂停", EN: "Paused"},
 
 	ActionConnect:      {ZH: "连接", EN: "Connect"},
 	ActionDisconnect:   {ZH: "断开", EN: "Disconnect"},
@@ -613,6 +652,7 @@ var catalog = map[Key]map[Lang]string{
 	ActionApplyConnect: {ZH: "应用并连接", EN: "Apply and connect"},
 	ActionRefresh:      {ZH: "刷新", EN: "Refresh"},
 	ActionSave:         {ZH: "保存", EN: "Save"},
+	ActionApply:        {ZH: "应用", EN: "Apply"},
 	ActionOverwrite:    {ZH: "确认覆盖", EN: "Overwrite"},
 	ActionLoad:         {ZH: "载入", EN: "Load"},
 	ActionDelete:       {ZH: "删除", EN: "Delete"},
@@ -637,6 +677,24 @@ var catalog = map[Key]map[Lang]string{
 	ActionStopListen:   {ZH: "停止监听", EN: "Stop listening"},
 	ActionPrev:         {ZH: "上一条", EN: "Previous"},
 	ActionNext:         {ZH: "下一条", EN: "Next"},
+	ActionOpenDetail:   {ZH: "打开详情", EN: "Open detail"},
+	ActionReadPoint:    {ZH: "读点位", EN: "Read point"},
+	ActionSnapshot:     {ZH: "拍照值", EN: "Snapshot value"},
+	ActionFilterIOA:    {ZH: "过滤此 IOA", EN: "Filter this IOA"},
+	ActionCopyHex:      {ZH: "复制 hex", EN: "Copy hex"},
+
+	InspectorSelected: {ZH: "选中报文", EN: "Selected frame"},
+	InspectorResults:  {ZH: "命令结果", EN: "Command results"},
+	InspectorSession:  {ZH: "本会话", EN: "This session"},
+	InspectorActions:  {ZH: "针对选中对象", EN: "For the selected object"},
+	FieldChannel:      {ZH: "通道", EN: "Channel"},
+	FieldStarted:      {ZH: "启动", EN: "Started"},
+	FieldParamSet:     {ZH: "参数集", EN: "Parameter set"},
+	FieldRecording:    {ZH: "录制", EN: "Recording"},
+	RecordingIdle:     {ZH: "未开始", EN: "Not started"},
+	StatusTxRx:        {ZH: "收发", EN: "TX/RX"},
+	StatusErrors:      {ZH: "错误", EN: "Errors"},
+	StatusTimeouts:    {ZH: "超时", EN: "Timeouts"},
 
 	StateIdle:       {ZH: "未连接", EN: "Not connected"},
 	StateConnecting: {ZH: "连接中", EN: "Connecting"},
@@ -677,16 +735,18 @@ var catalog = map[Key]map[Lang]string{
 	DetailOffsets:    {ZH: "偏移之和 %d / 帧长 %d", EN: "Offsets sum %d / frame %d"},
 	DetailStampNote:  {ZH: "时标 UTC · 转换只改显示", EN: "Time stamp UTC · conversion is display only"},
 
-	FilterTitle:        {ZH: "报文账本", EN: "Frame ledger"},
-	FilterCAHint:       {ZH: "1–65535，逗号分隔多个", EN: "1–65535, comma separated"},
-	FilterIOAHint:      {ZH: "1–16777215，逗号分隔多个", EN: "1–16777215, comma separated"},
-	FilterCOTHint:      {ZH: "1–63，逗号分隔多个", EN: "1–63, comma separated"},
-	FilterTypeHint:     {ZH: "类型 ID：十进制或 0x 十六进制，逗号分隔多个", EN: "Type ID: decimal or 0x hex, comma separated"},
-	FilterCategory:     {ZH: "类别", EN: "Category"},
-	FilterCategoryHint: {ZH: "监视 / 控制 / 系统 / 参数 / 文件 / 其他", EN: "monitor / control / system / parameter / file / other"},
-	FilterHits:         {ZH: "命中 %d / %d", EN: "%d / %d hits"},
-	FilterClear:        {ZH: "清除过滤", EN: "Clear filter"},
-	FilterAny:          {ZH: "全部", EN: "Any"},
+	FilterTitle:         {ZH: "报文账本", EN: "Frame ledger"},
+	FilterCAHint:        {ZH: "1–65535，逗号分隔多个", EN: "1–65535, comma separated"},
+	FilterIOAHint:       {ZH: "1–16777215，逗号分隔多个", EN: "1–16777215, comma separated"},
+	FilterCOTHint:       {ZH: "1–63，逗号分隔多个", EN: "1–63, comma separated"},
+	FilterTypeHint:      {ZH: "类型 ID：十进制或 0x 十六进制，逗号分隔多个", EN: "Type ID: decimal or 0x hex, comma separated"},
+	FilterCategory:      {ZH: "类别", EN: "Category"},
+	FilterAdvanced:      {ZH: "高级过滤 · %d", EN: "Advanced · %d"},
+	FilterAdvancedTitle: {ZH: "高级过滤", EN: "Advanced filter"},
+	FilterCategoryHint:  {ZH: "监视 / 控制 / 系统 / 参数 / 文件 / 其他", EN: "monitor / control / system / parameter / file / other"},
+	FilterHits:          {ZH: "命中 %d / %d", EN: "%d / %d hits"},
+	FilterClear:         {ZH: "清除过滤", EN: "Clear filter"},
+	FilterAny:           {ZH: "全部", EN: "Any"},
 
 	ReplayTitle:     {ZH: "回放", EN: "Replay"},
 	ReplayPath:      {ZH: "录制目录或 .cap", EN: "Recording dir or .cap"},

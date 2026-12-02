@@ -66,6 +66,8 @@ type Buffer struct {
 	visible int
 	filter  *compiled
 	dropped uint64
+	tx      uint64
+	rx      uint64
 	// tap receives every appended row, hidden or not. It is how a recording
 	// sees the frames the list is showing.
 	tap func(Row)
@@ -98,6 +100,15 @@ func (b *Buffer) Append(r Row) {
 		if !b.hidden[0] {
 			b.visible--
 		}
+		// The counters follow the retained rows, not the whole session: the
+		// status bar says what the window is holding, and the drop count says
+		// what left it.
+		switch b.rows[0].Dir {
+		case Tx:
+			b.tx--
+		case Rx:
+			b.rx--
+		}
 		copy(b.rows, b.rows[1:])
 		copy(b.hidden, b.hidden[1:])
 		b.rows[len(b.rows)-1] = r
@@ -109,6 +120,12 @@ func (b *Buffer) Append(r Row) {
 	}
 	if !hidden {
 		b.visible++
+	}
+	switch r.Dir {
+	case Tx:
+		b.tx++
+	case Rx:
+		b.rx++
 	}
 	tap := b.tap
 	b.mu.Unlock()
@@ -162,6 +179,21 @@ func (b *Buffer) Clear() {
 	b.rows = b.rows[:0]
 	b.hidden = b.hidden[:0]
 	b.visible = 0
+	b.tx, b.rx = 0, 0
+}
+
+// Tx and Rx return how many retained rows went each way. They follow the rows
+// the list holds, so Clear zeroes them and a dropped row leaves its count.
+func (b *Buffer) Tx() uint64 {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.tx
+}
+
+func (b *Buffer) Rx() uint64 {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.rx
 }
 
 // SetFilter narrows the list to the rows f accepts. It re-judges what is already
