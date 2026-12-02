@@ -84,8 +84,8 @@ func TestCommandSummaries(t *testing.T) {
 	}{
 		{"single on", &iec.SinglePoint{Val: true}, "合"},
 		{"single off", &iec.SinglePoint{Val: false}, "分"},
-		{"double on", &iec.DoublePoint{Val: 1}, "双点 · 通"},
-		{"double off", &iec.DoublePoint{Val: 2}, "双点 · 断"},
+		{"double on", &iec.DoublePoint{Val: 2}, "双点 · 通"},
+		{"double off", &iec.DoublePoint{Val: 1}, "双点 · 断"},
 		{"float", &iec.Float{Val: 12.48}, "12.48"},
 		{"scaled", &iec.Scaled{Val: -1204}, "-1204"},
 		{"counter", &iec.Counter{Count: 18402}, "18402"},

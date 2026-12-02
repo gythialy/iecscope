@@ -521,9 +521,9 @@ func (a *App) controlObject(ioa uint32) (iec.Object, error) {
 	case cmdSingle:
 		return &iec.SingleCommand{IOA: ioa, On: on}, nil
 	case cmdDouble:
-		state := uint8(2)
+		state := uint8(1) // determined OFF
 		if on {
-			state = 1
+			state = 2 // determined ON
 		}
 		return &iec.DoubleCommand{IOA: ioa, State: state}, nil
 	case cmdStep:

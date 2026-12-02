@@ -527,7 +527,7 @@ func TestSimulationPointKinds(t *testing.T) {
 			Value string `json:"value"`
 		} `json:"items"`
 	}](t, call(t, cs, "objects", nil))
-	want := map[uint32]string{100: "合", 200: "断", 300: "21.5", 400: "-7"}
+	want := map[uint32]string{100: "合", 200: "通", 300: "21.5", 400: "-7"}
 	for _, row := range objects.Items {
 		if v, ok := want[row.IOA]; ok && row.Value != v {
 			t.Errorf("IOA %d = %q, want %q", row.IOA, row.Value, v)

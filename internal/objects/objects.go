@@ -189,9 +189,9 @@ func boolName(b bool) string {
 func doubleName(v uint8) string {
 	switch v {
 	case 1:
-		return "通"
-	case 2:
 		return "断"
+	case 2:
+		return "通"
 	case 0:
 		return "中间"
 	default:

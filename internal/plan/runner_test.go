@@ -296,7 +296,7 @@ steps:
 		ioa  uint32
 		want any
 	}{
-		{ioaDouble, &iec.DoublePoint{IOA: ioaDouble, Val: 1}},
+		{ioaDouble, &iec.DoublePoint{IOA: ioaDouble, Val: 2}},
 		{ioaStep, &iec.StepPosition{IOA: ioaStep, Val: 2}},
 		{ioaFloat, &iec.Float{IOA: ioaFloat, Val: 24.5}},
 		{ioaScaled, &iec.Scaled{IOA: ioaScaled, Val: -7}},
