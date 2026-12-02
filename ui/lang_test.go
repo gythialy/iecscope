@@ -43,16 +43,17 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 	var frames atomic.Int32
 	a.SetUpdater(func(func()) { frames.Add(1) })
 
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.connectPanel(c, p) }))
-	for _, want := range []string{"界面语言", "中文", "应用并连接", "公共地址 CA"} {
+	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.settingsPane(c, p) }))
+	for _, want := range []string{"界面语言", "中文", "应用并连接", "公共地址"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the settings pane does not open in Chinese with %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 		}
 	}
 
-	if err := tt.Click("English"); err != nil {
-		t.Fatalf("click the English segment: %v", err)
-	}
+	// The language row is a select, so its options exist only while it is open:
+	// the switch itself is driven through the same call the select's change
+	// handler makes.
+	edit(a, func() { a.setLanguage(i18n.EN) })
 	if got := state(a, func() i18n.Lang { return a.lang }); got != i18n.EN {
 		t.Fatalf("the switch left the language at %q, want %q", got, i18n.EN)
 	}
@@ -61,7 +62,7 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 	}
 
 	tt.Frame()
-	for _, want := range []string{"Interface language", "English", "Apply and connect", "Common address CA"} {
+	for _, want := range []string{"Interface language", "English", "Apply and connect", "Common address"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the pane did not redraw with %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 		}
@@ -74,10 +75,8 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 		}
 	}
 
-	// And back: the control is two-state, so the other segment restores Chinese.
-	if err := tt.Click("Chinese"); err != nil {
-		t.Fatalf("click the Chinese segment: %v", err)
-	}
+	// And back: the same call restores Chinese.
+	edit(a, func() { a.setLanguage(i18n.Default) })
 	tt.Frame()
 	if got := state(a, func() i18n.Lang { return a.lang }); got != i18n.Default {
 		t.Fatalf("the switch back left the language at %q, want %q", got, i18n.Default)

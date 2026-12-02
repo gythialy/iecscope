@@ -21,6 +21,12 @@ type palette struct {
 	Danger      myui.Color // error
 	Warning     myui.Color // warning container ink
 	Success     myui.Color // ok ink
+	OkBG        myui.Color // ok container: a state chip's fill
+	OkInk       myui.Color // text on that fill
+	WarnBG      myui.Color // warning container, same pairing
+	WarnInk     myui.Color
+	ErrBG       myui.Color // error container, same pairing
+	ErrInk      myui.Color
 	Tx          myui.Color // --accent-tx: frames this app sends
 	Rx          myui.Color // --accent-rx: frames it receives
 }
@@ -43,6 +49,12 @@ func paletteFor(dark bool) palette {
 			Danger:      myui.Hex("#ffb4ab"),
 			Warning:     myui.Hex("#f3c06b"),
 			Success:     myui.Hex("#7fd79e"),
+			OkBG:        myui.Hex("#0d3a23"),
+			OkInk:       myui.Hex("#b6f0cc"),
+			WarnBG:      myui.Hex("#3f2a00"),
+			WarnInk:     myui.Hex("#ffe0a8"),
+			ErrBG:       myui.Hex("#5f120d"),
+			ErrInk:      myui.Hex("#ffdad6"),
 			Tx:          myui.Hex("#8ad3f2"),
 			Rx:          myui.Hex("#aeb9be"),
 		}
@@ -63,6 +75,12 @@ func paletteFor(dark bool) palette {
 		Danger:      myui.Hex("#b3261e"),
 		Warning:     myui.Hex("#7a4d00"),
 		Success:     myui.Hex("#17653a"),
+		OkBG:        myui.Hex("#c4efd6"),
+		OkInk:       myui.Hex("#063a1c"),
+		WarnBG:      myui.Hex("#ffe6b5"),
+		WarnInk:     myui.Hex("#3f2800"),
+		ErrBG:       myui.Hex("#f9dedc"),
+		ErrInk:      myui.Hex("#5f120d"),
 		Tx:          myui.Hex("#00527a"),
 		Rx:          myui.Hex("#475258"),
 	}

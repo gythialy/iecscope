@@ -3,10 +3,12 @@ package ui
 // Type scale from the canvas: a notebook-density engineering tool, so body is
 // 13 and data is 12 rather than M3's 14/16 default ladder.
 const (
-	typeTitle = 15 // window title, panel heading
-	typeBody  = 13 // rows, buttons, body copy
-	typeData  = 12 // telegram cells
-	typeLabel = 11 // column headers, counters
+	typeTitle   = 15   // window title, panel heading
+	typeBody    = 13   // rows, buttons, body copy
+	typeData    = 12   // telegram cells
+	typeCaption = 12.5 // a form row's title
+	typeHint    = 11.5 // the line under it
+	typeLabel   = 11   // column headers, counters
 )
 
 // Layout, in px where MyGo takes px and in the theme's 4px spacing unit where it

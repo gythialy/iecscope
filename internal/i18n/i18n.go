@@ -38,6 +38,40 @@ const (
 	NoticeInterrogated Key = "notice.interrogated"
 	NoticeClockSync    Key = "notice.clockSynced"
 
+	// Agent access (F11.13).
+	AgentAccess    Key = "agent.access"
+	AgentHintOff   Key = "agent.hintOff"
+	AgentHintOn    Key = "agent.hintOn"
+	FieldMCPAddr   Key = "agent.addr"
+	FieldMCPToken  Key = "agent.token"
+	FieldMCPCtrl   Key = "agent.control"
+	MCPOff         Key = "agent.off"
+	MCPOn          Key = "agent.on"
+	MCPStatus      Key = "agent.status"
+	AgentDesc      Key = "agent.desc"
+	TokenDesc      Key = "agent.tokenDesc"
+	ControlDesc    Key = "agent.controlDesc"
+	StatusDesc     Key = "agent.statusDesc"
+	MCPAddrHint    Key = "agent.addrHint"
+	MCPListening   Key = "agent.listening"
+	MCPClients     Key = "agent.clients"
+	MCPNoClients   Key = "agent.noClients"
+	MCPPortTaken   Key = "agent.portTaken"
+	MCPTokenBad    Key = "agent.tokenBad"
+	MCPReadOnly    Key = "agent.readOnly"
+	MCPControlOn   Key = "agent.controlOn"
+	MCPTokenHint   Key = "agent.tokenHint"
+	MCPRegenArm    Key = "agent.regenArm"
+	MCPCopied      Key = "agent.copied"
+	MCPUnavailable Key = "agent.unavailable"
+	MCPStartFailed Key = "agent.startFailed"
+	MCPConfirm     Key = "agent.confirmTitle"
+	MCPConfirmBody Key = "agent.confirmBody"
+	ActionCopy     Key = "action.copy"
+	ActionRegen    Key = "action.regenerate"
+	ActionCancel   Key = "action.cancel"
+	ActionAllow    Key = "action.allow"
+
 	// The language switch itself.
 	FieldLanguage Key = "field.language"
 	LangZH        Key = "lang.zh"
@@ -186,7 +220,6 @@ const (
 	RecordLosses    Key = "record.losses"
 
 	// The connect pane: one key per field label.
-	ConnectHint      Key = "connect.hint"
 	FieldHost        Key = "field.host"
 	FieldPort        Key = "field.port"
 	FieldCA          Key = "field.ca"
@@ -403,6 +436,85 @@ const (
 	PatrolExpect     Key = "patrol.expectNote"
 	PatrolExitCode   Key = "patrol.exitCode"
 	PatrolMissing    Key = "patrol.missing"
+
+	// The settings sheet: its title, the second line of every row, and the
+	// trailing hints that explain the control instead of labelling it.
+	PageSettings     Key = "settings.title"
+	PageSettingsHint Key = "settings.hint"
+	DescProtocol     Key = "settings.protocolDesc"
+	DescCarrier      Key = "settings.carrierDesc"
+	DescAddr         Key = "settings.addrDesc"
+	HintPort         Key = "settings.portHint"
+	DescCA           Key = "settings.caDesc"
+	HintCA           Key = "settings.caHint"
+	FieldCommonAddr  Key = "field.commonAddr"
+	DescOA           Key = "settings.oaDesc"
+	DescWindow       Key = "settings.windowDesc"
+	HintWindow       Key = "settings.windowHint"
+	DescTimeouts     Key = "settings.timeoutsDesc"
+	DescSets         Key = "settings.setsDesc"
+	HintSets         Key = "settings.setsHint"
+	DescLanguage     Key = "settings.languageDesc"
+	HintLanguage     Key = "settings.languageHint"
+	DescDevice       Key = "settings.deviceDesc"
+	DescBaud         Key = "settings.baudDesc"
+	DescDataBits     Key = "settings.dataBitsDesc"
+	DescParity       Key = "settings.parityDesc"
+	DescStopBits     Key = "settings.stopBitsDesc"
+	DescLinkAddr     Key = "settings.linkAddrDesc"
+	DescMode         Key = "settings.modeDesc"
+	DescOwnAddr      Key = "settings.ownAddrDesc"
+	DescAddrLen      Key = "settings.addrLenDesc"
+	DescRetries      Key = "settings.retriesDesc"
+	DescT1           Key = "settings.t1Desc"
+	DescTLSName      Key = "settings.tlsNameDesc"
+	DescTLSCA        Key = "settings.tlsCADesc"
+	DescTLSCert      Key = "settings.tlsCertDesc"
+	DescTLSKey       Key = "settings.tlsKeyDesc"
+	DescVerify       Key = "settings.verifyDesc"
+	ActionSaveAs     Key = "action.saveAs"
+	SetSaveTitle     Key = "sets.saveTitle"
+	SetSaveHint      Key = "sets.saveHint"
+	SetSaveName      Key = "sets.saveName"
+	FieldAddr        Key = "field.addr"
+	FieldWindows     Key = "field.windows"
+	FieldTimeouts    Key = "field.timeouts"
+	MCPEndpoint      Key = "agent.endpoint"
+	MCPRegenHint     Key = "agent.regenHint"
+	MCPUptime        Key = "agent.uptime"
+	ActionViewAudit  Key = "action.viewAudit"
+
+	// The aside beside the sheet: reference, not controls.
+	AsideStatusTitle  Key = "aside.statusTitle"
+	AsideOkBody       Key = "aside.okBody"
+	AsideOkNote       Key = "aside.okNote"
+	AsidePortBody     Key = "aside.portBody"
+	AsidePortNote     Key = "aside.portNote"
+	AsideTokenBody    Key = "aside.tokenBody"
+	AsideTokenNote    Key = "aside.tokenNote"
+	AsideCtrlBody     Key = "aside.ctrlBody"
+	AsideCtrlNote     Key = "aside.ctrlNote"
+	AsideLinksTitle   Key = "aside.linksTitle"
+	AsideWindowLink   Key = "aside.windowLink"
+	AsideAgentLink    Key = "aside.agentLink"
+	AsideWindowBody   Key = "aside.windowBody"
+	AsideAgentBody    Key = "aside.agentBody"
+	AsideLinksNote    Key = "aside.linksNote"
+	AsideGateTitle    Key = "aside.gateTitle"
+	AsideGateReadOnly Key = "aside.gateReadOnly"
+	AsideGateReadBody Key = "aside.gateReadBody"
+	AsideGateControl  Key = "aside.gateControl"
+	AsideGateCtrlBody Key = "aside.gateCtrlBody"
+	AsideConfigTitle  Key = "aside.configTitle"
+	AsideConfigNote   Key = "aside.configNote"
+
+	// The audit trail pane.
+	PaneLogs       Key = "pane.logs"
+	LogsHint       Key = "logs.hint"
+	LogsEmpty      Key = "logs.empty"
+	LogsUnreadable Key = "logs.unreadable"
+	ColTool        Key = "col.tool"
+	ColArgs        Key = "col.args"
 )
 
 // catalog holds both languages. Adding a key without both entries fails Test.
@@ -418,6 +530,40 @@ var catalog = map[Key]map[Lang]string{
 	StatusUTC:          {ZH: "时标 UTC", EN: "Time stamp UTC"},
 	NoticeInterrogated: {ZH: "总召完成 · %d ms", EN: "Interrogation done · %d ms"},
 	NoticeClockSync:    {ZH: "时钟同步完成", EN: "Clock synced"},
+
+	// Agent access (F11.13).
+	AgentAccess:    {ZH: "Agent 访问", EN: "Agent access"},
+	AgentHintOff:   {ZH: "不监听端口", EN: "Not listening"},
+	AgentHintOn:    {ZH: "仅本机回环；非回环要显式允许", EN: "Loopback only; a remote bind takes an explicit flag"},
+	FieldMCPAddr:   {ZH: "监听地址", EN: "Listen address"},
+	FieldMCPToken:  {ZH: "访问令牌", EN: "Access token"},
+	FieldMCPCtrl:   {ZH: "允许下发", EN: "Allow commands"},
+	MCPOff:         {ZH: "关闭", EN: "Off"},
+	MCPOn:          {ZH: "开启", EN: "On"},
+	MCPStatus:      {ZH: "状态", EN: "Status"},
+	AgentDesc:      {ZH: "MCP 客户端自建连接，独立账本", EN: "MCP clients connect on their own, with their own ledger"},
+	TokenDesc:      {ZH: "Bearer 令牌 · 权限 0600", EN: "Bearer token · mode 0600"},
+	ControlDesc:    {ZH: "打开前要过一次确认", EN: "One confirmation before it opens"},
+	StatusDesc:     {ZH: "监听与客户端数", EN: "Listening and the client count"},
+	MCPAddrHint:    {ZH: "监听中只读；关掉开关后可改", EN: "Read-only while listening; switch off to edit"},
+	MCPListening:   {ZH: "监听中", EN: "Listening"},
+	MCPClients:     {ZH: "%d 个客户端", EN: "%d clients"},
+	MCPNoClients:   {ZH: "无客户端", EN: "No clients"},
+	MCPPortTaken:   {ZH: "端口被占用", EN: "Port in use"},
+	MCPTokenBad:    {ZH: "令牌不可写", EN: "Token not writable"},
+	MCPReadOnly:    {ZH: "只读", EN: "Read-only"},
+	MCPControlOn:   {ZH: "下发已开启", EN: "Commands enabled"},
+	MCPTokenHint:   {ZH: "权限 0600；重新生成会断开客户端", EN: "Mode 0600; regenerating drops clients"},
+	MCPRegenArm:    {ZH: "再按一次：已连接的客户端会断开", EN: "Press again: connected clients will drop"},
+	MCPCopied:      {ZH: "令牌已复制", EN: "Token copied"},
+	MCPUnavailable: {ZH: "配置目录不可用，设置无法保存", EN: "The configuration directory is unavailable; settings cannot be saved"},
+	MCPStartFailed: {ZH: "启动失败：%v", EN: "Could not start: %v"},
+	MCPConfirm:     {ZH: "允许 Agent 向站下发命令？", EN: "Let the agent send commands?"},
+	MCPConfirmBody: {ZH: "打开后，MCP 客户端可以用命令、总召与参数工具，向它自己建立的那条连接写入。窗口会话不受影响；真实设备会动。", EN: "Once on, an MCP client can use the command, interrogation and parameter tools against the connection it opened itself. The window's session is untouched; real equipment will move."},
+	ActionCopy:     {ZH: "复制", EN: "Copy"},
+	ActionRegen:    {ZH: "重新生成", EN: "Regenerate"},
+	ActionCancel:   {ZH: "取消", EN: "Cancel"},
+	ActionAllow:    {ZH: "允许下发", EN: "Allow commands"},
 
 	FieldLanguage: {ZH: "界面语言", EN: "Interface language"},
 	LangZH:        {ZH: "中文", EN: "Chinese"},
@@ -552,7 +698,6 @@ var catalog = map[Key]map[Lang]string{
 	RecordDone:      {ZH: "已录制 %d 帧 · %s", EN: "Recorded %d frames · %s"},
 	RecordLosses:    {ZH: "（丢弃 %d，写失败 %d）", EN: " (%d dropped, %d write failures)"},
 
-	ConnectHint:      {ZH: "参数改动即时校验；保存成参数集后随时切回。", EN: "Fields are checked as you type; save a set and switch back anytime."},
 	FieldHost:        {ZH: "主机", EN: "Host"},
 	FieldPort:        {ZH: "端口", EN: "Port"},
 	FieldCA:          {ZH: "公共地址 CA", EN: "Common address CA"},
@@ -760,6 +905,84 @@ var catalog = map[Key]map[Lang]string{
 	PatrolExpect:     {ZH: "期望 IOA 留空只检查总召完成；填了就逐个核对总召答了什么。", EN: "Leave Expected IOA empty to only check the interrogation finished; fill it in to verify what each address answered."},
 	PatrolExitCode:   {ZH: "退出码 %d：0 干净 · 1 链路未建立 · 2 总召缺点", EN: "Exit code %d: 0 clean · 1 the link never came up · 2 points missing"},
 	PatrolMissing:    {ZH: "缺 %s", EN: "Missing %s"},
+
+	// The settings sheet.
+	PageSettings:     {ZH: "设置", EN: "Settings"},
+	PageSettingsHint: {ZH: "所有设置写入系统配置目录，重启后保持。", EN: "Every setting is written to the system configuration directory and survives a restart."},
+	DescProtocol:     {ZH: "101 走串口或 TCP 载体", EN: "101 runs over a serial line or a TCP carrier"},
+	DescCarrier:      {ZH: "TLS 需要证书或显式跳过校验", EN: "TLS needs a certificate, or an explicit skip"},
+	DescAddr:         {ZH: "站点的 host 与端口", EN: "The station's host and port"},
+	HintPort:         {ZH: "104 默认 2404", EN: "104 defaults to 2404"},
+	DescCA:           {ZH: "CA，1..65535", EN: "CA, 1..65535"},
+	HintCA:           {ZH: "与控制方向一致", EN: "Matches the command direction"},
+	FieldCommonAddr:  {ZH: "公共地址", EN: "Common address"},
+	DescOA:           {ZH: "报文里的源地址，0 表示未使用", EN: "The originator in the frame; 0 means unused"},
+	DescWindow:       {ZH: "K 发送，W 接收", EN: "K sends, W receives"},
+	HintWindow:       {ZH: "W 必须 ≤ K", EN: "W must stay ≤ K"},
+	DescTimeouts:     {ZH: "T0 建链 · T1 应答 · T2 确认 · T3 空闲", EN: "T0 link · T1 reply · T2 acknowledge · T3 idle"},
+	DescSets:         {ZH: "一个参数集一个 JSON 文件", EN: "One JSON file per parameter set"},
+	HintSets:         {ZH: "写入用临时文件加改名", EN: "Written to a temporary file, then renamed"},
+	DescLanguage:     {ZH: "缺 key 会在构建时失败", EN: "A missing key fails the build"},
+	HintLanguage:     {ZH: "切换后立即重绘，不重启", EN: "Redraws at once, without a restart"},
+	DescDevice:       {ZH: "系统设备目录里的串口", EN: "A serial port from the system device directory"},
+	DescBaud:         {ZH: "每秒位数", EN: "Bits per second"},
+	DescDataBits:     {ZH: "每个字符的位数", EN: "Bits per character"},
+	DescParity:       {ZH: "校验位", EN: "Parity bit"},
+	DescStopBits:     {ZH: "停止位", EN: "Stop bits"},
+	DescLinkAddr:     {ZH: "从站链路地址", EN: "The station's link address"},
+	DescMode:         {ZH: "非平衡轮询或平衡", EN: "Unbalanced polling or balanced"},
+	DescOwnAddr:      {ZH: "本机链路地址", EN: "This side's link address"},
+	DescAddrLen:      {ZH: "g60870 只按一个八位组成帧", EN: "g60870 frames one octet"},
+	DescRetries:      {ZH: "失败重发次数", EN: "Retries after a failed exchange"},
+	DescT1:           {ZH: "一次请求/应答的上限", EN: "One request/response exchange"},
+	DescTLSName:      {ZH: "对端证书必须证明的名字", EN: "The name the peer must prove"},
+	DescTLSCA:        {ZH: "信任锚文件", EN: "Trust anchor file"},
+	DescTLSCert:      {ZH: "客户端证书，可选", EN: "Client certificate, optional"},
+	DescTLSKey:       {ZH: "客户端私钥，可选", EN: "Client private key, optional"},
+	DescVerify:       {ZH: "严格校验或跳过", EN: "Verify strictly or skip"},
+	ActionSaveAs:     {ZH: "另存为…", EN: "Save as…"},
+	SetSaveTitle:     {ZH: "另存为参数集", EN: "Save as a parameter set"},
+	SetSaveHint:      {ZH: "名字决定文件名，已存在时会要求确认。", EN: "The name is the file name; an existing one asks twice."},
+	SetSaveName:      {ZH: "名称", EN: "Name"},
+	FieldAddr:        {ZH: "地址", EN: "Address"},
+	FieldWindows:     {ZH: "窗口", EN: "Windows"},
+	FieldTimeouts:    {ZH: "超时", EN: "Timeouts"},
+	MCPRegenHint:     {ZH: "重新生成会断开客户端", EN: "Regenerating drops the clients"},
+	MCPEndpoint:      {ZH: "端点 http://%s/mcp", EN: "Endpoint http://%s/mcp"},
+	MCPUptime:        {ZH: "已运行 %s", EN: "Running %s"},
+	ActionViewAudit:  {ZH: "查看审计日志", EN: "View audit trail"},
+
+	// The aside beside the sheet.
+	AsideStatusTitle:  {ZH: "同一分组的状态", EN: "One group's states"},
+	AsideOkBody:       {ZH: "1 个客户端已连接 · 只读", EN: "1 client attached · read-only"},
+	AsideOkNote:       {ZH: "读、等待与账本可用；下发仍被拒绝。", EN: "Reads, waits and the ledger work; commands are refused."},
+	AsidePortBody:     {ZH: "127.0.0.1:7700 已被占用", EN: "127.0.0.1:7700 is taken"},
+	AsidePortNote:     {ZH: "换一个端口，或先停掉占用它的进程。", EN: "Pick another port, or stop what holds it."},
+	AsideTokenBody:    {ZH: "配置目录不可写", EN: "The configuration directory is not writable"},
+	AsideTokenNote:    {ZH: "检查目录权限；写不了就不启动，不静默降级。", EN: "Fix the permissions; it will not start silently degraded."},
+	AsideCtrlBody:     {ZH: "MCP 调用会真的到站", EN: "MCP calls reach the station"},
+	AsideCtrlNote:     {ZH: "窗口状态栏同步显示，不是只在这一屏。", EN: "The status bar says so too, not just this pane."},
+	AsideLinksTitle:   {ZH: "两条连接，互不影响", EN: "Two links, neither touches the other"},
+	AsideWindowLink:   {ZH: "窗口会话", EN: "Window link"},
+	AsideAgentLink:    {ZH: "Agent 会话", EN: "Agent link"},
+	AsideWindowBody:   {ZH: "你正在看的那条；参数来自左侧表单", EN: "The one you are looking at; parameters come from this form"},
+	AsideAgentBody:    {ZH: "MCP 客户端自己 connect；参数由它自己 configure", EN: "The MCP client connects itself and configures itself"},
+	AsideLinksNote:    {ZH: "两条各有账本、对象表与命令历史；关掉开关只断 Agent 那条。", EN: "Each has its own ledger, object table and history; the switch closes only the agent's."},
+	AsideGateTitle:    {ZH: "只读与下发", EN: "Read-only and commands"},
+	AsideGateReadOnly: {ZH: "只读", EN: "Read-only"},
+	AsideGateReadBody: {ZH: "按清单读取；控制类回 control_disabled", EN: "Reads the list; control tools answer control_disabled"},
+	AsideGateControl:  {ZH: "下发", EN: "Commands"},
+	AsideGateCtrlBody: {ZH: "再放开 8 个控制类工具；每次调用留痕", EN: "Unlocks the 8 control tools; every call is trailed"},
+	AsideConfigTitle:  {ZH: "配置位置", EN: "Where it is stored"},
+	AsideConfigNote:   {ZH: "开关、地址与令牌路径存在这里；令牌单独一个文件，不写进 JSON。", EN: "Switches and the address live here; the token is its own file, never JSON."},
+
+	// The audit trail pane.
+	PaneLogs:       {ZH: "日志", EN: "Logs"},
+	LogsHint:       {ZH: "Agent 的每次调用，按时间倒序。", EN: "Every agent call, newest first."},
+	LogsEmpty:      {ZH: "还没有调用记录。", EN: "No calls yet."},
+	LogsUnreadable: {ZH: "审计文件读不到：%s", EN: "The audit trail cannot be read: %s"},
+	ColTool:        {ZH: "工具", EN: "Tool"},
+	ColArgs:        {ZH: "参数", EN: "Arguments"},
 }
 
 // Default is the language the window opens in.

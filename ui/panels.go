@@ -38,6 +38,7 @@ const (
 	panelDetail
 	panelRedundancy
 	panelSimulation
+	panelLogs
 )
 
 var panelLabels = []struct {
@@ -53,6 +54,7 @@ var panelLabels = []struct {
 	{panelObjects, i18n.PaneObjects, iconObjects},
 	{panelRedundancy, i18n.PaneRedundancy, iconRedundancy},
 	{panelSimulation, i18n.PaneSimulation, iconSimulation},
+	{panelLogs, i18n.PaneLogs, iconLogs},
 }
 
 // The transmission switches. Index 0 is the plain carrier of its protocol;
@@ -173,108 +175,12 @@ func (a *App) rail(c *u.Context, p palette) {
 			})
 			if b.Clicked() {
 				a.panel = it.id
+				if it.id == panelLogs {
+					a.loadAudit()
+				}
 			}
 		}
 	})
-}
-
-// connectPanel edits the parameters a session is opened with. Validation runs
-// on submit and names the field, so nothing half-typed reaches the wire.
-func (a *App) connectPanel(c *u.Context, p palette) {
-	l := a.language()
-	// The pane outgrew the window when the 101 and TLS sections landed, so the
-	// form scrolls inside it rather than pushing the connect button off the bottom.
-	u.Scroll(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-		u.Column(c).FillWidth().Padding(20, 24).Gap(8).AlignItems(u.Start).Children(func() {
-			u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).FillWidth().Padding(20, 24).
-				Gap(8).Justify(u.Start).AlignItems(u.Start).Children(func() {
-				u.Text(c, i18n.T(l, i18n.PaneConnect)).FontSize(typeTitle).Bold().TextColor(p.Text)
-				u.Text(c, i18n.T(l, i18n.ConnectHint)).FontSize(typeLabel).TextColor(p.TextMuted)
-
-				u.Row(c).Height(8).Shrink(0)
-				a.carrierSection(c, p)
-
-				if a.form.proto == proto104 {
-					a.field(c, p, i18n.T(l, i18n.FieldHost), &a.form.host, "host")
-					a.field(c, p, i18n.T(l, i18n.FieldPort), &a.form.port, "port")
-				} else if a.form.carrier == carrierSpecial {
-					a.deviceRow(c, p)
-				} else {
-					a.field(c, p, i18n.T(l, i18n.FieldHost), &a.form.host, "host")
-					a.field(c, p, i18n.T(l, i18n.FieldPort), &a.form.port, "port")
-				}
-				a.field(c, p, i18n.T(l, i18n.FieldCA), &a.form.ca, "ca")
-
-				if a.form.proto == proto104 {
-					a.field(c, p, i18n.T(l, i18n.FieldOA), &a.form.oa, "oa")
-					a.field(c, p, i18n.T(l, i18n.FieldK), &a.form.k, "k")
-					a.field(c, p, i18n.T(l, i18n.FieldW), &a.form.w, "w")
-					a.field(c, p, i18n.T(l, i18n.FieldT0), &a.form.t0, "t0")
-					a.field(c, p, i18n.T(l, i18n.FieldT1), &a.form.t1, "t1")
-					a.field(c, p, i18n.T(l, i18n.FieldT2), &a.form.t2, "t2")
-					a.field(c, p, i18n.T(l, i18n.FieldT3), &a.form.t3, "t3")
-				} else {
-					a.section101(c, p)
-				}
-
-				if msg := a.form.errs["form"]; msg != "" {
-					u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
-				}
-
-				a.setsSection(c, p)
-				a.languageSection(c, p)
-
-				u.Row(c).Height(12).Shrink(0)
-				if b := u.Button(c, i18n.T(l, i18n.ActionApplyConnect)).Shrink(0); b.Clicked() && !a.busy {
-					a.applyAndConnect()
-				}
-			})
-		})
-	})
-}
-
-// languageSection is the two-state language switch, the last row of the settings
-// pane. Choosing a segment writes the new language and asks for a frame, so every
-// string on screen — this row's two labels included — is redrawn in the language
-// that was just picked. Nothing restarts and no pane is rebuilt.
-func (a *App) languageSection(c *u.Context, p palette) {
-	l := a.language()
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.FieldLanguage)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		// The index is a local: the control echoes what this frame drew, and
-		// setLanguage is what the next frame reads.
-		chosen := 0
-		if l == i18n.EN {
-			chosen = 1
-		}
-		seg := u.Segmented(c, &chosen, i18n.T(l, i18n.LangZH), i18n.T(l, i18n.LangEN)).Shrink(0)
-		if seg.Changed() {
-			next := i18n.ZH
-			if chosen == 1 {
-				next = i18n.EN
-			}
-			a.setLanguage(next)
-		}
-	})
-}
-
-// carrierSection is the transmission half of the form: which link layer the
-// session speaks and what carries it. It is drawn before the address fields
-// because the answer decides which of them exist — a serial line has no port
-// number, and a TLS session has no K/W window of its own.
-func (a *App) carrierSection(c *u.Context, p palette) {
-	l := a.language()
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.FieldProtocol)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Segmented(c, &a.form.proto, "IEC 104", "IEC 101").Shrink(0)
-	})
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.FieldCarrier)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Segmented(c, &a.form.carrier, carrierLabels(l, a.form.proto)...).Shrink(0)
-	})
-	if a.form.proto == proto104 && a.form.carrier == carrierSpecial {
-		a.tlsSection(c, p)
-	}
 }
 
 // carrierLabels names the two carriers of one protocol. The second one is the
@@ -284,136 +190,6 @@ func carrierLabels(l i18n.Lang, proto int) []string {
 		return []string{"TCP", i18n.T(l, i18n.CarrierSerial)}
 	}
 	return []string{"TCP", "TLS"}
-}
-
-// tlsSection is F1.2's connection form: the name the peer must prove, the
-// anchors it is verified against, an optional client certificate, and the
-// verify switch. Skipping verification prints a line here for as long as the
-// switch is set — it is never a silent decision.
-func (a *App) tlsSection(c *u.Context, p palette) {
-	l := a.language()
-	a.field(c, p, i18n.T(l, i18n.FieldTLSName), &a.form.tlsName, "tlsName")
-	a.field(c, p, i18n.T(l, i18n.FieldTLSCA), &a.form.tlsCA, "tlsCA")
-	a.field(c, p, i18n.T(l, i18n.FieldTLSCert), &a.form.tlsCert, "tlsCert")
-	a.field(c, p, i18n.T(l, i18n.FieldTLSKey), &a.form.tlsKey, "tlsKey")
-
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.FieldVerify)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		verify := 0
-		if a.form.skipVerify {
-			verify = 1
-		}
-		seg := u.Segmented(c, &verify,
-			i18n.T(l, i18n.VerifyStrict), i18n.T(l, i18n.VerifySkip)).Shrink(0)
-		if seg.Changed() {
-			a.form.skipVerify = verify == 1
-		}
-	})
-	if warn := a.tls().Warning(); warn != "" {
-		u.Text(c, warn).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
-	}
-}
-
-// section101 edits what a 101 link needs beyond the line: the stations'
-// addresses and the link procedure. These are profile fields, not bus fields,
-// which is why they are validated with the rest of the form and become the
-// profile Connect is given.
-func (a *App) section101(c *u.Context, p palette) {
-	l := a.language()
-	if a.form.carrier == carrierSpecial {
-		a.field(c, p, i18n.T(l, i18n.FieldBaud), &a.form.baud, "baud")
-		segmentedText(c, p, i18n.T(l, i18n.FieldDataBits), &a.form.dataBits, []string{"5", "6", "7", "8"})
-		segmentedIndex(c, p, i18n.T(l, i18n.FieldParity), &a.form.parity,
-			[]string{i18n.T(l, i18n.ParityNone), i18n.T(l, i18n.ParityEven), i18n.T(l, i18n.ParityOdd)})
-		segmentedText(c, p, i18n.T(l, i18n.FieldStopBits), &a.form.stopBits, []string{"1", "2"})
-	}
-	a.field(c, p, i18n.T(l, i18n.FieldLinkAddr), &a.form.linkAddr, "linkAddr")
-	segmentedIndex(c, p, i18n.T(l, i18n.FieldMode), &a.form.mode,
-		[]string{i18n.T(l, i18n.ModeUnbalanced), i18n.T(l, i18n.ModeBalanced)})
-	if a.form.mode == int(profile.Balanced) {
-		a.field(c, p, i18n.T(l, i18n.FieldOwnAddr), &a.form.ownAddr, "ownAddr")
-	}
-	segmentedText(c, p, i18n.T(l, i18n.FieldAddrLen), &a.form.linkAddrLen, []string{"1", "2"})
-	a.field(c, p, i18n.T(l, i18n.FieldRetries), &a.form.retries, "retries")
-	// One timer is meaningful on a 101 line: t1 bounds one request/response
-	// exchange, which is how long a polled station may take to answer.
-	a.field(c, p, i18n.T(l, i18n.FieldT1), &a.form.t1, "t1")
-}
-
-// segmentedText is one labelled segmented control whose chosen label is written
-// back as text, so it is parsed by the same code as a typed field.
-func segmentedText(c *u.Context, p palette, label string, value *string, labels []string) {
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		idx := 0
-		for i, l := range labels {
-			if l == *value {
-				idx = i
-				break
-			}
-		}
-		seg := u.Segmented(c, &idx, labels...).Shrink(0)
-		if seg.Changed() && idx >= 0 && idx < len(labels) {
-			*value = labels[idx]
-		}
-	})
-}
-
-// segmentedIndex is segmentedText for a choice whose value is its index — the
-// parity and the link procedure are enums, not numbers an operator types.
-func segmentedIndex(c *u.Context, p palette, label string, value *int, labels []string) {
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Segmented(c, value, labels...).Shrink(0)
-	})
-}
-
-// deviceRow is the serial port picker. The list is a plain directory read, so a
-// port plugged in while the panel is open is offered without a restart; the
-// startHotplug ticker is what makes the frame happen while nothing else moves.
-func (a *App) deviceRow(c *u.Context, p palette) {
-	// The ticker is what re-reads the directory while nothing else moves; it is
-	// started by the first frame that offers a port, and costs a redraw twice a
-	// second for as long as the window lives.
-	a.startHotplug()
-	a.pollDevices(false)
-
-	l := a.language()
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.FieldDevice)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, &a.form.device).Grow(1).Basis(0).Height(28)
-		if b := u.Button(c, i18n.T(l, i18n.ActionRefresh)).Shrink(0); b.Clicked() {
-			a.pollDevices(true)
-		}
-		if msg, bad := a.form.errs["device"]; bad {
-			u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
-		}
-	})
-
-	if len(a.form.devices) == 0 {
-		dir := session.DefaultDeviceDir
-		if a.form.watch != nil {
-			dir = a.form.watch.Dir()
-		}
-		u.Text(c, i18n.Tf(l, i18n.DeviceNone, dir)).FontSize(typeLabel).TextColor(p.TextMuted)
-		return
-	}
-	u.Row(c).Height(28).Shrink(0).FillWidth().Children(func() {
-		for i, d := range a.form.devices {
-			if i == maxDeviceButtons {
-				u.Text(c, i18n.Tf(l, i18n.DeviceMore, len(a.form.devices)-maxDeviceButtons)).
-					FontSize(typeLabel).TextColor(p.TextMuted)
-				break
-			}
-			dev := d
-			if b := u.Button(c, dev.Name).Shrink(0); b.Clicked() {
-				a.form.device = dev.Path
-			}
-		}
-	})
-	if a.form.devMsg != "" {
-		u.Text(c, a.form.devMsg).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
-	}
 }
 
 // pollDevices re-reads the device directory on a poll grain. It runs on the UI
@@ -491,17 +267,6 @@ func (a *App) serial() session.SerialSettings {
 		line.Parity = session.LineParity(a.form.parity)
 	}
 	return line
-}
-
-// field is one labelled input with its error line underneath.
-func (a *App) field(c *u.Context, p palette, label string, value *string, key string) {
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, value).Grow(1).Basis(0).Height(28)
-		if msg, bad := a.form.errs[key]; bad {
-			u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
-		}
-	})
 }
 
 // validate parses every field and returns the parameters, or the errors. The

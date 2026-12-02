@@ -21,6 +21,7 @@ import (
 	"github.com/gythialy/iecscope/internal/filetransfer"
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/mcp"
 	"github.com/gythialy/iecscope/internal/record"
 	"github.com/gythialy/iecscope/internal/redundancy"
 	"github.com/gythialy/iecscope/internal/session"
@@ -82,13 +83,26 @@ type App struct {
 	simF      simForm
 	patrol    patrolForm
 
+	// agent is the Agent access group: its switches and the endpoint they own.
+	agent agentPanel
+
+	// logs is the audit trail as the log pane last read it, with the moment it
+	// read and the failure that kept it from reading, if any.
+	logs   []mcp.AuditLine
+	logAt  time.Time
+	logErr string
+
 	// Sets is the parameter set store; nil when the config directory could not
 	// be opened, in which case the section says so instead of pretending.
 	Sets     *configStore
 	setName  string
 	setItems []configItem
 	setMsg   string
-	armed    string
+	// saveOpen is the Save-as dialog; saveName is the draft it edits and saveArm
+	// is the name it has already asked about once.
+	saveOpen bool
+	saveName string
+	saveArm  string
 	// connectedWith is the set name the live session was opened with, so that
 	// deleting it while connected can be refused.
 	connectedWith string
@@ -111,6 +125,7 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
 		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 	}
 	a.refreshSets()
+	a.loadAgent()
 	return a
 }
 
@@ -176,7 +191,9 @@ func (a *App) view(c *u.Context) {
 			u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).FillWidth().Children(func() {
 				switch a.panel {
 				case panelConnect:
-					a.connectPanel(c, p)
+					a.settingsPane(c, p)
+				case panelLogs:
+					a.logsPanel(c, p)
 				case panelObjects:
 					a.objectsPanel(c, p)
 				case panelCommands:

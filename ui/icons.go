@@ -14,4 +14,5 @@ var (
 	iconObjects    = u.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M9 10v9"/></svg>`))
 	iconRedundancy = u.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h6a3 3 0 013 3v2a3 3 0 003 3h2"/><path d="M5 16h6a3 3 0 003-3"/><circle cx="4" cy="8" r="1.6"/><circle cx="4" cy="16" r="1.6"/><path d="M18 14l2 2-2 2"/></svg>`))
 	iconSimulation = u.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 12h2l1.5-3 2 6 1.5-3h1"/></svg>`))
+	iconLogs       = u.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M9 12h6M9 15.5h6M9 8.5h2"/></svg>`))
 )
