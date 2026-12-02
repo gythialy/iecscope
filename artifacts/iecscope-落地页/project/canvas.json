@@ -1,0 +1,80 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-02T06:02:00Z"
+  },
+  "title": "iecscope · 落地页",
+  "launch": {
+    "view": "canvas",
+    "page": "light"
+  },
+  "pages": [
+    {
+      "id": "light",
+      "name": "Light"
+    },
+    {
+      "id": "dark",
+      "name": "Dark"
+    }
+  ],
+  "boards": {
+    "Home-EN-Light.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2000,
+      "title": "Home · English · Light",
+      "page": "light"
+    },
+    "Home-ZH-Light.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2000,
+      "title": "Home · 简体中文 · Light",
+      "page": "light"
+    },
+    "Home-Mobile-Light.dc.html": {
+      "x": 0,
+      "y": 2080,
+      "w": 390,
+      "h": 2400,
+      "title": "Home · Mobile 390 · Light",
+      "page": "light"
+    },
+    "Home-EN-Dark.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Home · English · Dark",
+      "page": "dark"
+    }
+  },
+  "order": [
+    "Home-EN-Light.dc.html",
+    "Home-ZH-Light.dc.html",
+    "Home-Mobile-Light.dc.html",
+    "Home-EN-Dark.dc.html"
+  ],
+  "notes": {
+    "light-title": {
+      "x": 0,
+      "y": -240,
+      "text": "① 桌面 · English / 简体中文，390 宽手机在下方",
+      "kind": "title1",
+      "maxW": 3200
+    },
+    "dark-title": {
+      "x": 0,
+      "y": -240,
+      "text": "② 暗色首屏 · 1440 × 900",
+      "kind": "title1",
+      "page": "dark",
+      "maxW": 1600
+    }
+  },
+  "designSystems": []
+}

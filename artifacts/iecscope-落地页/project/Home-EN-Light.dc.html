@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iecscope · Home · English · Light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light">
+<x-dc>
+<div class="page">
+
+  <header class="nav">
+    <div class="brand">
+      <div class="mark">is</div>
+      <b>iecscope</b>
+    </div>
+    <nav class="nav-links">
+      <a href="#product">Product</a>
+      <a href="#plans">Plans</a>
+      <a href="#docs">Docs</a>
+      <a href="#github">GitHub</a>
+    </nav>
+    <div class="nav-right">
+      <span class="lang"><span class="on">🇺🇸 English</span><span>·</span><span>🇨🇳 简体中文</span></span>
+      <span class="icon-btn" aria-label="Switch theme">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor" stroke="none"/></svg>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div>
+        <div class="eyebrow">IEC 60870-5-101/104 · desktop test client</div>
+        <h1>See every frame.<br><span class="accent">Prove every point.</span></h1>
+        <p class="lede">A test client for commissioning, acceptance and protocol debugging.
+          Live ledger, byte-level dissection, commands and plans — on macOS, Windows and Linux.</p>
+        <div class="actions">
+          <a class="btn primary" href="#download">Download for macOS</a>
+          <a class="btn ghost" href="#docs">Read the docs</a>
+        </div>
+        <div class="meta">
+          <span>MIT</span><span class="dot"></span><span>v0.1.0</span><span class="dot"></span>
+          <span>No account</span><span class="dot"></span><span>Offline by default</span>
+        </div>
+      </div>
+      <figure class="shot">
+        <div class="shot-frame"><img src="/_blob/442b18411a457cf3064b376b79cbe6a9" alt="The iecscope workspace: connection strip, telegram ledger and inspector"></div>
+        <figcaption class="shot-cap"><span>Live ledger · selected frame · inspector</span><span class="mono">1440 × 900</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="facts wrap">
+      <div class="fact"><b>62</b><span>acceptance features, one contract</span></div>
+      <div class="fact"><b>3</b><span>carriers: TCP, TLS, serial</span></div>
+      <div class="fact"><b>1</b><span>MCP endpoint for an agent</span></div>
+    </section>
+
+    <section class="section wrap" id="product">
+      <div class="section-h">
+        <div class="eyebrow">The bench, not a dashboard</div>
+        <h2>Three things you do all day.</h2>
+        <p>Everything else is in the way. The window is the wire, the frame and the result.</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="ico-box"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+          <h3>Read the wire</h3>
+          <p>A live ledger of every sent and received frame: direction, type, COT, CA, IOA, length and a summary. Filter, pause, select.</p>
+        </article>
+        <article class="card">
+          <div class="ico-box"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h7M4 12h16M4 19h7"/><path d="M15 5l5 5-5 5"/></svg></div>
+          <h3>Open a frame</h3>
+          <p>Byte-level dissection with offsets, raw bytes and the meaning of each field. Compare two frames side by side.</p>
+        </article>
+        <article class="card">
+          <div class="ico-box"><svg class="ico" viewBox="0 0 24 24"><path d="M5 7l4 4-4 4"/><path d="M12 16h7"/></svg></div>
+          <h3>Send with confidence</h3>
+          <p>Interrogation, read, clock sync, single and setpoint commands with select-before-execute; one result line per call.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="plans">
+      <div class="split">
+        <div class="copy">
+          <div class="eyebrow">Plans and agents</div>
+          <h2>Script the run,<br>not the clicks.</h2>
+          <p>A YAML plan connects, interrogates, waits for a change, sends and asserts. The same capabilities are available over MCP, read-only by default.</p>
+          <ul class="list">
+            <li><span class="check">✓</span><span><b>Exit code first.</b> A plan is a test, not a report.</span></li>
+            <li><span class="check">✓</span><span><b>Await, don't sleep.</b> The server holds the wait and returns the frame that matched.</span></li>
+            <li><span class="check">✓</span><span><b>Simulate both ends.</b> Run an outstation and patrol it unattended.</span></li>
+          </ul>
+        </div>
+        <div class="code">
+          <div class="code-h"><span class="dot"></span><span>acceptance.yaml</span></div>
+          <pre><span class="c"># one command, one verdict</span>
+<span class="k">steps</span>:
+  - <span class="k">connect</span>: { <span class="k">addr</span>: 127.0.0.1:2404, <span class="k">ca</span>: 1 }
+  - <span class="k">interrogate</span>: { <span class="k">qoi</span>: 20 }
+  - <span class="k">await</span>: { <span class="k">ioa</span>: 2001, <span class="k">changed</span>: true, <span class="k">timeout</span>: 5s }
+  - <span class="k">command</span>: { <span class="k">kind</span>: single, <span class="k">ioa</span>: 5001, <span class="k">value</span>: on, <span class="k">sbe</span>: true }
+  - <span class="k">assert</span>: { <span class="k">ioa</span>: 5001, <span class="k">value</span>: on }</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="download">
+      <div class="cta">
+        <div>
+          <h2>Bring it to the bench.</h2>
+          <p>Build the MVP, run a plan, or point an agent at the MCP endpoint.</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="#download">Download for macOS</a>
+          <a class="btn ghost" href="#github">View on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap" id="docs">
+    <div class="brand"><div class="mark">is</div><b>iecscope</b></div>
+    <span>MIT</span>
+    <span class="grow"></span>
+    <a href="#docs">Docs</a>
+    <a href="#github">GitHub</a>
+    <a href="#github">Changelog</a>
+    <span class="mono">101 / 104</span>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>
