@@ -4,6 +4,7 @@
 package ledger
 
 import (
+	"sort"
 	"sync"
 	"time"
 )
@@ -178,6 +179,34 @@ func (b *Buffer) SetFilter(f Filter) {
 			b.visible++
 		}
 	}
+}
+
+// Since returns the retained rows whose sequence is above seq, oldest first.
+// It exists for the callers that follow the wire rather than the screen: a
+// waiter that copies the whole ring on every tick would spend more time in the
+// copy than in the wait, and the ring is already ordered by sequence.
+func (b *Buffer) Since(seq uint64) []Row {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	i := sort.Search(len(b.rows), func(i int) bool { return b.rows[i].Seq > seq })
+	if i == len(b.rows) {
+		return nil
+	}
+	out := make([]Row, len(b.rows)-i)
+	copy(out, b.rows[i:])
+	return out
+}
+
+// Newest returns the sequence of the last retained row, or zero when the ring
+// is empty. It is the cursor a waiter starts from when it only cares about what
+// arrives next.
+func (b *Buffer) Newest() uint64 {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if len(b.rows) == 0 {
+		return 0
+	}
+	return b.rows[len(b.rows)-1].Seq
 }
 
 // OnAppend registers the tap that receives every appended row, hidden or not;

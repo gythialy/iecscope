@@ -272,6 +272,27 @@ func (h *harness) waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
+// drain waits until the frame tap has stopped appending. A command returns once
+// its confirmation is in, while the recorder may still be handing the last frame
+// to the ledger; a count taken in that window is one row short, and the row then
+// lands during the next call and looks like a frame that call sent.
+func (h *harness) drain() {
+	last, stable := -1, 0
+	deadline := time.Now().Add(settleTimeout)
+	for time.Now().Before(deadline) {
+		n := len(h.rows.Snapshot())
+		if n == last {
+			stable++
+			if stable >= 5 { // ~10ms without a new row
+				return
+			}
+		} else {
+			last, stable = n, 0
+		}
+		time.Sleep(settlePoll)
+	}
+}
+
 // report renders what the ledger holds, so a timeout explains itself.
 func (h *harness) report() string {
 	rows := h.rows.Snapshot()

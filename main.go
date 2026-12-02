@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/gythialy/iecscope/internal/config"
 	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/mcp"
 	"github.com/gythialy/iecscope/internal/plan"
 	"github.com/gythialy/iecscope/internal/session"
 	"github.com/gythialy/iecscope/internal/sim"
@@ -52,12 +54,23 @@ func run(args []string, out io.Writer) int {
 		defer stop()
 		return plan.Command(ctx, args[1:], out)
 	}
+	// The MCP server of F11.1: a windowless mode whose stdout is the protocol,
+	// so it takes no writer from here and writes its diagnostics to stderr.
+	if len(args) > 0 && args[0] == "mcp" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return mcp.Command(ctx, args[1:], version)
+	}
 
 	fs := flag.NewFlagSet("iecscope", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:2404", "104 outstation address, host:port")
 	ca := fs.Int("ca", 1, "common address of the outstation")
 	connect := fs.Bool("connect", false, "connect as soon as the window opens")
 	showVersion := fs.Bool("version", false, "print the version and exit")
+	mcpHTTP := fs.String("mcp-http", "", "serve the window's session over MCP HTTP on this address, e.g. 127.0.0.1:7700")
+	mcpToken := fs.String("mcp-token-file", "", "file holding the bearer token -mcp-http requires")
+	mcpControl := fs.Bool("mcp-allow-control", false, "let MCP callers send to the station this window is connected to")
+	mcpRemote := fs.Bool("mcp-allow-remote", false, "permit a non-loopback -mcp-http bind")
 
 	var patrol patrolOptions
 	fs.BoolVar(&patrol.enabled, "patrol", false, "run a headless patrol of -addr and exit")
@@ -104,6 +117,33 @@ func run(args []string, out io.Writer) int {
 	if err != nil {
 		_, _ = fmt.Fprintf(out, "iecscope: %v\n", err)
 		return 1
+	}
+
+	if *mcpHTTP != "" {
+		token, err := mcp.ReadToken(*mcpToken)
+		if err != nil {
+			_, _ = fmt.Fprintf(out, "iecscope: %v\n", err)
+			return 2
+		}
+		wd, err := os.Getwd()
+		if err != nil {
+			_, _ = fmt.Fprintf(out, "iecscope: %v\n", err)
+			return 1
+		}
+		app := mcp.NewApp(mcp.Options{
+			Control:   *mcpControl,
+			Workspace: wd,
+			Session:   sess,
+			Ledger:    rows,
+			Logger:    slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})),
+		})
+		defer app.Close(context.WithoutCancel(ctx))
+		addr, err := mcp.HTTPOptions{Addr: *mcpHTTP, Token: token, AllowRemote: *mcpRemote}.Start(ctx, mcp.NewServer(app, version, nil))
+		if err != nil {
+			_, _ = fmt.Fprintf(out, "iecscope: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(out, "iecscope: MCP attached to this session on http://%s/mcp\n", addr)
 	}
 
 	opts := windowOptions{

@@ -3,6 +3,9 @@
 Source brief: analyse the MZ Automation IEC 60870-5-101/104 Test Client 1.4.8 user
 guide and build a cross-platform 101/104 tester on g60870 + MyGo.
 
+Second brief (2026-12-01): expose the same capability to AI agents over MCP, so an
+agent can drive a point-by-point protocol test with no window and no guesswork.
+
 Defined 2026-12-01. Architecture is deliberately out of scope here; section 4 only
 fixes responsibility boundaries and the acceptance source for each.
 
@@ -10,6 +13,9 @@ Library prerequisites live in g60870: #63, #64, #65, #66, #67, #68, #69, #70, #7
 
 Priority: **MVP** = demoable end to end (connect → ledger → detail → interrogation
 → single command → information objects). **P1** / **P2** depend on MVP.
+
+The MCP slice has its own demoable MVP — F11.1–F11.6: an agent connects, reads,
+awaits, commands and gets a code back, with no window anywhere.
 
 ## 1. Core scenarios
 
@@ -19,6 +25,7 @@ Priority: **MVP** = demoable end to end (connect → ledger → detail → inter
 | Protocol developer | Locate a byte-level mismatch | Jump from a frame to a specific field offset and compare two frames side by side |
 | Acceptance / regression | Run a fixed set of interactions | One command runs the plan to completion and reports pass/fail through the exit code |
 | Vendor / integrator | Prove that their own master works | Simulation mode answers as an outstation with a configureable point table |
+| AI agent / test author | Drive a station, or a simulated one, from an MCP client | One MCP client session: connect → interrogate → await the change → command → pull the evidence, with no window and no sleep |
 
 ## 2. Atomic features
 
@@ -336,6 +343,106 @@ Priority: **MVP** = demoable end to end (connect → ledger → detail → inter
 - Acceptance: given a 24 h patrol when it finishes then the failure log lists only the steps that deviated, each with the frame that caused it; given the station restarts mid-patrol then the app reconnects and continues the plan.
 - Depends on: F1.7, F4.1, F4.2 | Non-happy paths: the patrol must not grow memory per iteration; a stop request finishes the current step before exiting.
 
+### K. Agent access (MCP)
+
+The contract with an agent is not "the GUI with fewer buttons". Three properties
+carry it: the server waits for the answer instead of making the agent sleep, every
+read is bounded and resumable by cursor, and every failure is a code plus a layer
+rather than a sentence. Without them an agent cannot tell a slow station from a
+wrong one, and its tests are flaky by construction.
+
+**F11.1 MCP server over stdio [MVP]**
+
+- Input/trigger: `iecscope mcp [--allow-control] [--workspace dir] [--audit path]`, launched by an MCP client over stdio.
+- Behavior: answers `initialize` / `tools/list` / `tools/call` and honours `notifications/cancelled`; stdout carries protocol only and every log line goes to stderr; the server instructions state the read-only default and the await-first workflow; one session at a time.
+- Output/state: serverInfo name and version; a tool list with a JSON Schema and `readOnlyHint`/`destructiveHint` per tool; the process outlives many calls and exits when stdin closes.
+- Acceptance: given a client when it initialises then name, version and capabilities come back and `tools/list` covers every MVP tool with a schema; given a malformed JSON-RPC line when sent then an error response returns and the process survives; given the whole run when every stdout line is parsed then each one is valid JSON-RPC (a test scans all of them, not a sample); given a blocked await when a cancellation arrives then it returns `cancelled` within 200 ms.
+- Depends on: — | Non-happy paths: stdin closes mid-call → the in-flight action is cancelled and the session closed; unknown method → `-32601`; a second `initialize` → refused.
+
+**F11.2 Session tools [MVP]**
+
+- Tools: `connect(addr, ca, profile, tls, timeout)`, `configure(params)`, `disconnect`, `session_status`.
+- Behavior: `configure` takes the F1.4 parameter set (K/W/T0–T3, OA, COT/CA/IOA widths, 101 carrier and link-address width) and validates field by field; `session_status` returns state, endpoint, CA, tx/rx, dropped count and the applied widths. The cause of a failure arrives on the call that failed, not on a later status.
+- Acceptance: given the loopback outstation when connecting then the state is `ready` with the endpoint and CA echoed and the elapsed time under the timeout; given a closed port then code `connect_refused`, layer `tcp`, `retriable` true, and the next status is still `closed` rather than stuck connecting; given already connected when connecting again then `already_connected` names the current endpoint and no second link opens; given K=0 when configuring then `invalid_param` names `k`; given a changed COT width when the next frame is sent then its ledger length changes; given two disconnects then the second succeeds with state `closed`.
+- Depends on: — | Non-happy paths: addr without a port, CA outside 1..65535, TLS verification failure with the certificate reason, `connect` while a plan runs → `busy`.
+
+**F11.3 Bounded read tools [MVP]**
+
+- Tools: `ledger(since, limit, dir, ca, ioa, cot, type)`, `frame(seq)`, `objects()`, `counters()`, `results(since)`.
+- Behavior: pages by `seq` cursor, `limit` defaults to 50 and is capped at 200 (a larger value is clamped and the applied value echoed); `frame` returns the flat field records of F3.1–F3.3 (path/offset/length/hex/meaning) plus `raw`.
+- Acceptance: given 100 000 buffered rows when reading with `limit=50` then exactly 50 rows ascend with a `next` cursor and the `dropped` count; given that cursor when paging on then the next 50 follow with no gap and no duplicate; given a frame with eight single points when opened then every IOA and every quality bit is present and the offsets are contiguous and sum to the length; given a `seq` already evicted then `evicted` names the retained range; given an undecodable frame when read then it is returned marked `undecodable` with its raw hex and never omitted.
+- Depends on: — | Non-happy paths: `seq=0` or unknown, `limit=0` takes the default, a filter with no hit returns an empty array and a total of zero rather than an error.
+
+**F11.4 Await: the server holds the wait [MVP]**
+
+- Tool: `await(condition, timeout, since)`, with three condition kinds: an object or counter (`ioa` plus a comparison), a frame predicate (`dir`/`type`/`cot`/`ioa`/`summary_contains`), and a connection state (`ready`/`closed`/`degraded`).
+- Behavior: the server blocks and polls internally, then returns the first match with the `seq` that satisfied it, or `deadline` carrying the last observed state and the time waited so the agent can diagnose instead of retrying. One waiter at a time.
+- Acceptance: given a command that changes a point when awaiting the new value then it returns within 200 ms of the change with `matched_seq`; given a station that never changes then `deadline` at T ±100 ms with `last_observed` and `waited`, and the server does not spin; given a condition already true at call time then it returns at once with `already` true; given the link drops mid-wait then `state_changed` with the new state, not `deadline`; given a second concurrent await then `busy_await`.
+- Depends on: F11.2, F11.3 | Non-happy paths: an unknown condition field is refused by name; a timeout over 120 s is clamped and stated; `timeout=0` takes 10 s.
+
+**F11.5 Control tools and the read-only gate [MVP]**
+
+- Tools: `interrogate(qoi)`, `read_point(ioa)`, `send_command(kind, ioa, value, encoding, sbe)`, `clock_sync()`, `counter_interrogation(group, freeze, reset)`, `parameter(op, ioa, encoding, value, qualifier, qpa)`, `send_monitoring(type, ca, ioa, cot, value, quality)`, `send_hex(text)`. A command carries a command object, never a monitoring one; the station refuses the latter by type.
+- Behavior: the server starts read-only, so every control tool returns `control_disabled` naming `--allow-control`; control tools carry `destructiveHint: true` in the list.
+- Acceptance: given a read-only server when a command is called then `control_disabled` returns and the session's tx counter and ledger length are both unchanged, which proves nothing left the process; given the gate open and one single command then the result carries success/negative/timeout, the COT name and the matching ledger `seq`; given a negative confirmation then `negative_confirm` plus the standard cause text; given an execute without a select in SBE mode then `select_required` and no frame; given a value outside the type's range then `invalid_value` with the range; given an unknown IOA then the negative cause surfaces rather than a timeout; given an odd number of hex characters then `invalid_hex` names the failing offset.
+- Depends on: F11.2 | Non-happy paths: not connected → `not_connected`; a plan running → `busy`.
+
+**F11.6 Result and error envelope [MVP]**
+
+- Behavior: every result is `{ok, data}` or `{ok:false, error:{code, layer, message, cot?, retriable, details}}`; `code` is a closed enumeration; `message` is English and is never the only carrier of the cause.
+- Acceptance: given at least eight failure paths (refused connect, T1 timeout, negative COT, unknown IOA, read-only refusal, plan validation error, evicted cursor, path outside the workspace) when invoked then code, layer and `retriable` match a golden table; given the enumeration when every code is exercised then at least one test reaches each; given any error message when assembled then it contains no Go type name and no `file:line`; given a success then no `error` key is present.
+- Depends on: — | Non-happy paths: N/A.
+
+**F11.7 Plan tools [P1]**
+
+- Tools: `plan_validate(yaml | path)`, `plan_run(yaml | path, log_path?, timeout?)`, `plan_status()`, `plan_cancel()`.
+- Behavior: validating never connects; running reuses `plan.Runner` and returns the `Report` structurally (per step index/kind/name/detail/took and an error code, plus `ran`); a `path` must resolve under `--workspace`.
+- Acceptance: given a plan with an extra key when validated then a positional error returns and zero frames are sent; given a passing plan when run then every step is present with its duration; given a failed assertion then `ok:false` with the failing index, expected against actual, and only the steps that ran; given a path outside the workspace then `path_outside_workspace` before the file is read; given a cancel then the current step fails `cancelled` and the session ends disconnected; given a second run while one is active then `busy`.
+- Depends on: F11.2, F11.5 | Non-happy paths: missing file, an empty plan refused by name, a whole-run timeout.
+
+**F11.8 Recording, replay and export [P1]**
+
+- Tools: `record_start(path)`, `record_stop()`, `replay(path, speed)`, `export(path, what: ledger|objects)`.
+- Acceptance: given a 60 s recording when stopped then the reported frame count equals the file's and a replay reports the same count; given a replay in progress when a control tool is called then `replay_active` and nothing is sent; given a truncated tail then replay stops at the last complete frame with a warning rather than an error; given an unwritable export target then it fails before truncating an existing file.
+- Depends on: the capture reader/writer behind F2.8/F2.9 | Non-happy paths: a speed of zero or less is refused by name.
+
+**F11.9 Simulation control [P1]**
+
+- Tools: `sim_start(points, listen="127.0.0.1:0", mode)`, `sim_status()`, `sim_set_point(ioa, value, quality)`, `sim_stop()`.
+- Behavior: wraps `sim.Outstation`; port 0 returns the resolved port so a test needs no fixed one; one simulated outstation per server.
+- Acceptance: given port 0 when starting then the returned address accepts a master and interrogation answers every point in table order; given `sim_set_point` then a subscribed master sees a spontaneous frame and the table reads back the new value; given a taken port then `listen_failed` with the OS error; given a stop then the port is released and the server's own session is unaffected; given the session connects to its own simulation then neither ledger holds the other's frames.
+- Depends on: F10.1, F11.2 | Non-happy paths: an empty point table answers explicitly empty rather than staying silent.
+
+**F11.10 Audit trail [P1]**
+
+- Behavior: one JSON line per call — time, tool, parameters with tokens and file bodies redacted, result code, duration, endpoint — rotated by size.
+- Acceptance: given a mixed run of 20 calls when the log is read then there are 20 lines in order with matching codes; given a token in the parameters when the file is searched then it does not appear; given an unwritable log target then the server refuses to start instead of auditing silently.
+- Depends on: F11.1 | Non-happy paths: N/A.
+
+**F11.11 MCP resources and subscriptions [P2]**
+
+- Surface: `iecscope://session`, `iecscope://ledger/{seq}`, `iecscope://objects`, with `list`/`read`/`subscribe` and a notification on append and on state change.
+- Acceptance: given a subscription when a frame arrives then a notification names the new cursor within 100 ms; given the same object read as a resource and as a tool then the bytes are identical because one serializer serves both; given no subscription then no notification is sent.
+- Depends on: F11.3 | Non-happy paths: a resource read for an evicted `seq` returns the same `evicted` error as the tool; a client that never subscribes receives no traffic.
+
+**F11.12 HTTP transport and token [P2]**
+
+- Surface: `iecscope mcp --http 127.0.0.1:0 --token-file path`, streamable HTTP, loopback bind by default, sessions scoped by the transport's session id.
+- Acceptance: given a missing or wrong token then 401 and no tool executes; given a non-loopback bind without an explicit `--bind` then startup is refused with the reason; given two clients then their sessions and ledgers do not mix; given a client disconnects then its session closes and the port stays up.
+- Non-happy paths: port taken, token file unreadable.
+
+**F11.13 Agent access switch in the settings panel [P2]**
+
+- Behavior: one group in the settings panel starts and stops a standalone F11.12 endpoint on a fixed `127.0.0.1:7700`. The endpoint owns its own session, ledger and parameters: an agent calls `connect` and `configure` itself, and the window's session is never shared. The switch is the start button — there is no Apply. The token is generated on first enable (0600) and can be copied or regenerated; regenerating disconnects the clients. "Allow commands" is off by default and needs one confirmation dialog. Design canvas: `open-artifact://artifact/art_0mx5f4lev8a6cfa5b9b896733`.
+- Acceptance: given the switch is off when read then no port is bound and no token exists; given it is on and the port is free then the status row says listening and names the endpoint; given an agent connects with the token and connects to a station then its own ledger fills while the window ledger stays unchanged; given the port is taken then the status row says so and no random port is substituted; given the token file cannot be written then the endpoint does not start and says why; given commands are off when the switch is toggled then a confirmation dialog appears first and cancelling leaves it read-only; given the switch is turned off then connected clients drop and the window session keeps running.
+- Depends on: F11.12, F11.10, F11.5, the config store, UI | Non-happy paths: regenerating the token drops the current clients and they must reconnect with the new one; the address is read-only while listening; switching off during a running tool cancels that call without taking the app down.
+
+**F11.14 Workflow prompts [P2]**
+
+- Surface: `prompts/list` and `prompts/get` with `commission-point-table`, `diagnose-negative-cot` and `plan-from-checklist`.
+- Acceptance: every prompt renders with its declared arguments; no rendered text tells the model to bypass the gate or to sleep instead of awaiting, asserted by a test on the rendered text; the text is English.
+- Depends on: F11.5, F11.7 | Non-happy paths: an unknown prompt name is refused by name; a missing required argument is named rather than rendered as an empty slot.
+
 ## 3. UI handoff → design-router
 
 | Screen/flow | Feature IDs | States to cover | M3 semantic roles (candidate) |
@@ -351,10 +458,16 @@ Priority: **MVP** = demoable end to end (connect → ledger → detail → inter
 | Redundancy panel | F7.1 | single plane / switching / flapping suppressed | badge, timeline |
 | Simulation panel | F10.1, F10.2 | no point table / listening / patrol running / listen port taken | form, table, status |
 | Settings | F1.5, F9.3, F9.5 | default / modified / reset confirm / language switch | tabs, switch, select |
+| Settings · Agent access | F11.12, F11.13 | off / listening / client attached / port taken / token not writable / commands enabled | list-item, switch, supporting-text, badge, dialog |
 
 Design sequence: MVP screens first — main window, connection panel, detail window,
 command panel, information object view, settings. Simulation and file transfer are
 designed only after their g60870 prerequisites land.
+
+MCP is a machine interface: F11.1–F11.11 and F11.14 have no screen and need no
+design work. Only the Agent access panel above reaches `design-router`; it is
+designed (canvas `art_0mx5f4lev8a6cfa5b9b896733`, 3 states x light/dark) and the
+implementation follows that canvas.
 
 ## 4. Code handoff → plan-weave / gh stack
 
@@ -374,6 +487,22 @@ the acceptance source, so tasks can be sliced without pre-empting it.
 | config store | F1.5, F9.3, F9.5 | resolves the OS configuration directory once; one JSON file per parameter set; every write is atomic (temp plus rename) | temp-directory tests plus per-GOOS path resolution | MVP |
 | i18n | F9.5 | ICU catalogs; a missing key fails the build | `go tool mygo vet` plus a key-coverage check | P1 |
 | shell / UI | F9.1–F9.4 | MyGo views read the model only; side effects go through command objects | `ui.NewTester` plus golden images | MVP |
+| `internal/mcp` (handler, registry, envelope) | F11.1, F11.6, F11.10 | one transport-agnostic handler; calls session/plan/ledger/objects/sim and never g60870 directly; owns the code enumeration and the schemas | stdio contract tests plus a full stdout purity scan | MVP |
+| `internal/mcp` session tools | F11.2, F11.5 | one tool is one session method; validation before the call; the read-only gate lives in the registry, not in each tool | loopback outstation, one case per tool | MVP |
+| `internal/mcp` read tools | F11.3, F11.4, F11.11 | reads ledger and object snapshots; cursor arithmetic has one owner; the wait loop has one owner | 100 k-row paging without gap or duplicate; deadline assertions | MVP |
+| `internal/mcp` plan tools | F11.7 | reuses `plan.Parse`/`Load` and `Runner`; serializes the `Report`, never reimplements execution | exit-code parity with `iecscope run` | P1 |
+| `internal/mcp` simulation tools | F11.9 | wraps `sim.Listen` and `Outstation` | external master against it | P1 |
+| `internal/mcp` recording tools | F11.8 | capture writer and reader plus the objects CSV writer | frame-count equality | P1 |
+| `internal/mcp` transport | F11.12, F11.13 | stdio and HTTP behind the same handler; token auth; loopback by default | HTTP client harness | P2 |
+| settings (UI) | F11.13 | reads and writes the settings model and starts or stops the endpoint; no protocol logic of its own | state tests plus a golden image | P2 |
+
+The MCP handler is transport-agnostic from the first commit, so F11.12 adds a
+listener rather than a second implementation. Protocol revision and SDK are chosen
+by `plan-weave`, not here; the official Go SDK is on v1.9.0 as of 2026-12-01, so
+nothing has to be framed by hand.
+
+Stack order: F11.1 + F11.6 + F11.3 + F11.4 first — that is the demoable loop —
+then F11.2 + F11.5 for control, then the P1 block, then the P2 block.
 
 g60870 prerequisites: #63 → F4.9, F4.11; #64 → F4.2; #65 → F4.7; #66 → F4.8;
 #67 → F6.*; #68 → F3.*; #69 → F4.10; #70 → F2.6; #71 → F5.*.
@@ -413,6 +542,12 @@ is a gap, and an issue that closes without its F-IDs demonstrated is not done.
 | F9.1, F9.2 | 主窗口 | shell | every action reachable from the menu; counters match rows | #1 |
 | F9.3, F9.4, F9.5 | 设置 | shell, i18n | 5-session limit; missing key fails the build; layout survives restart | #14 |
 | F10.1, F10.2 | 模拟 | simulation | external master against it; 24 h patrol log | #18 |
+| F11.1, F11.6, F11.10 | —（无界面） | `internal/mcp` | stdio contract; stdout purity; code table | TBD |
+| F11.2, F11.5 | —（无界面） | `internal/mcp` | loopback, one case per tool; gate proven by an unchanged tx counter | TBD |
+| F11.3, F11.4 | —（无界面） | `internal/mcp` | cursor paging; deadline and state-change assertions | TBD |
+| F11.7, F11.8, F11.9 | —（无界面） | `internal/mcp` | plan parity; frame-count equality; external master | TBD |
+| F11.11, F11.12, F11.14 | —（无界面） | `internal/mcp` | notification, 401, rendered prompt text | TBD |
+| F11.13 | 设置 · Agent 访问 | settings, `internal/mcp` | the agent ledger fills alone; the window ledger and session stay untouched | TBD |
 
 The loopback harness itself is #4: it is the acceptance source every row above
 leans on, so it lands before the panels that depend on it.
@@ -436,8 +571,23 @@ leans on, so it lands before the panels that depend on it.
 | 13 | Simulation self-loop | Supported: the own master session can connect to the own simulated outstation on `127.0.0.1`, with fully isolated ledgers and parameters (F10.1). It is also the e2e base |
 | 14 | Configuration location | OS configuration directory, resolved once: macOS `~/Library/Application Support/iecscope/`, Windows `%AppData%\iecscope\`, Linux `~/.config/iecscope/`. No portable mode |
 
+### MCP access (2026-12-01)
+
+| # | Question | Decision |
+| - | -------- | -------- |
+| 15 | Control default | Read-only unless `--allow-control` is given; every control tool then answers `control_disabled` naming the flag (F11.5) |
+| 16 | Concurrent waits | One waiter: a second concurrent `await` is refused with `busy_await`, so a run is deterministic (F11.4) |
+| 17 | Sessions per server | One session over stdio; session ids appear only with the HTTP transport (F11.12) |
+| 18 | Plan input | Inline YAML, or a path that must resolve under `--workspace` (default: the working directory) (F11.7) |
+| 19 | Simulation control priority | P1, not P2: without it an agent cannot test a master it wrote without external hardware (F11.9) |
+| 20 | Agent access endpoint | The settings switch starts a standalone endpoint whose agent builds its own connection; the window session is never shared (F11.13, 2026-12-02, supersedes the earlier "attach to the desktop session") |
+| 21 | Human confirmation of destructive calls | No elicitation in this scope; the gate, the `destructiveHint` annotations and the audit trail carry the safety instead (F11.5, F11.10) |
+| 22 | Tool naming | Bare names (`connect`, `await`), not a server prefix; the server name already scopes them (F11.1) |
+| 23 | Error language | English for `message` and every rendered prompt; the ICU catalogue keeps serving the UI only (F11.6, F11.14) |
+| 24 | Agent access panel | Fixed `127.0.0.1:7700` (a taken port is reported, never replaced by a random one); the switch starts and stops the endpoint; the token is generated on first enable, stored 0600, copyable, and regenerating it drops the clients; "Allow commands" is off by default behind one confirmation (F11.13) |
+
 ## Open questions
 
 None open as of 2026-12-01. Every ambiguity raised during the breakdown was
-resolved in the table above and folded back into section 2; nothing is left `TBD`
+resolved in the tables above and folded back into section 2; nothing is left `TBD`
 except the traceability columns in section 5, which fill in as design and tasks land.

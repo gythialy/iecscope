@@ -158,7 +158,10 @@ func TestLoopbackParameters(t *testing.T) {
 		t.Errorf("refused read recorded as %+v, want the library's reason", last)
 	}
 
-	// A malformed value never reaches the wire: the refusal is in place.
+	// A malformed value never reaches the wire: the refusal is in place. Drain
+	// first, or a row from the call before this one lands inside the window and
+	// is read as a frame this call sent.
+	h.drain()
 	frames := txRows(h)
 	if _, err := h.sess.ParameterCommand(ctx, session.ParameterSpec{
 		Op: session.ParameterSet, IOA: paramIOA, Kind: iec.KindScaled, Text: "99999",
