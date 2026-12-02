@@ -40,11 +40,11 @@ const (
 func (o ParameterOp) String() string {
 	switch o {
 	case ParameterRead:
-		return "参数读"
+		return KindParamRead
 	case ParameterSet:
-		return "参数写"
+		return KindParamWrite
 	case ParameterActivate:
-		return "参数激活"
+		return KindParamActivate
 	default:
 		return "参数?"
 	}

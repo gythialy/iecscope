@@ -18,8 +18,7 @@ import (
 	"github.com/gythialy/iecscope/internal/session"
 )
 
-func (a *App) inspector(c *u.Context, p palette) {
-	rows := a.viewRows()
+func (a *App) inspector(c *u.Context, p palette, rows []ledger.Row) {
 	row, _, ok := a.pickRow(rows)
 	u.Column(c).Width(inspectorWide).Shrink(0).FillHeight().MinHeight(0).
 		Background(p.Panel).BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).
@@ -54,27 +53,23 @@ func inspectorSection(c *u.Context, p palette, title string, body func()) {
 	})
 }
 
+// inspectorReadout is the 58px label column every inspector row uses.
+func inspectorReadout(c *u.Context, p palette, l i18n.Lang, label i18n.Key, value string, size float32, mono bool) {
+	readout(c, p, i18n.T(l, label), value, readoutStyle{
+		LabelWidth: 58, Gap: 8, LabelSize: typeHint, ValueSize: size,
+		Mono: mono, Fill: true,
+	})
+}
+
 func (a *App) inspectorFrame(c *u.Context, p palette, row ledger.Row) {
 	l := a.language()
 	inspectorSection(c, p, i18n.T(l, i18n.InspectorSelected), func() {
-		u.Row(c).FillWidth().Gap(8).AlignItems(u.Baseline).Children(func() {
-			u.Text(c, i18n.T(l, i18n.ColType)).Width(58).Shrink(0).
-				FontSize(typeHint).TextColor(p.TextMuted)
-			u.Text(c, row.Type).Font("monospace").FontSize(typeData).TextColor(p.Text)
-		})
-		kv := func(label i18n.Key, value string) {
-			u.Row(c).FillWidth().Gap(8).AlignItems(u.Baseline).Children(func() {
-				u.Text(c, i18n.T(l, label)).Width(58).Shrink(0).
-					FontSize(typeHint).TextColor(p.TextMuted)
-				u.Text(c, value).Font("monospace").FontSize(typeData).TextColor(p.Text).
-					SingleLine().Ellipsis("…")
-			})
-		}
-		kv(i18n.ColCause, row.Cause)
-		kv(i18n.ColCA, row.CA+" / "+row.IOA)
-		kv(i18n.ColValue, row.Summary)
-		kv(i18n.ColLength, fmt.Sprintf("%d", row.Length))
-		kv(i18n.ColStamp, row.At.UTC().Format("2006-01-02 15:04:05.000"))
+		inspectorReadout(c, p, l, i18n.ColType, row.Type, typeData, true)
+		inspectorReadout(c, p, l, i18n.ColCause, row.Cause, typeData, true)
+		inspectorReadout(c, p, l, i18n.ColCA, row.CA+" / "+row.IOA, typeData, true)
+		inspectorReadout(c, p, l, i18n.ColValue, row.Summary, typeData, true)
+		inspectorReadout(c, p, l, i18n.ColLength, fmt.Sprintf("%d", row.Length), typeData, true)
+		inspectorReadout(c, p, l, i18n.ColStamp, row.At.UTC().Format("2006-01-02 15:04:05.000"), typeData, true)
 		u.Text(c, hexLine(row.Raw)).Font("monospace").FontSize(typeHint).
 			TextColor(p.TextMuted).SingleLine().Ellipsis("…").
 			Padding(8, 9).Radius(7).Background(p.Sunken).Border(1, p.Hairline)
@@ -110,7 +105,7 @@ func (a *App) inspectorResults(c *u.Context, p palette) {
 			}
 			u.Row(c).FillWidth().Gap(7).AlignItems(u.Center).Children(func() {
 				u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(ink)
-				u.Text(c, r.Kind+" · "+r.Target).FontSize(typeHint).TextColor(p.Text).
+				u.Text(c, resultKind(l, r.Kind)+" · "+r.Target).FontSize(typeHint).TextColor(p.Text).
 					SingleLine().Ellipsis("…")
 				u.Row(c).Grow(1).Basis(0)
 				u.Text(c, commandOutcome(l, r.Out)+" · "+r.Took.Round(time.Millisecond).String()).
@@ -136,26 +131,19 @@ func (a *App) inspectorSession(c *u.Context, p palette, rows []ledger.Row) {
 		recording = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
 	}
 	inspectorSection(c, p, i18n.T(l, i18n.InspectorSession), func() {
-		kv := func(label i18n.Key, value string) {
-			u.Row(c).FillWidth().Gap(8).AlignItems(u.Baseline).Children(func() {
-				u.Text(c, i18n.T(l, label)).Width(58).Shrink(0).
-					FontSize(typeHint).TextColor(p.TextMuted)
-				u.Text(c, value).FontSize(typeHint).TextColor(p.Text).SingleLine().Ellipsis("…")
-			})
-		}
-		kv(i18n.FieldChannel, channelLabel(params.Carrier.Kind))
-		kv(i18n.FieldStarted, started)
-		kv(i18n.FieldParamSet, set)
-		kv(i18n.FieldRecording, recording)
+		inspectorReadout(c, p, l, i18n.FieldChannel, channelLabel(l, params.Carrier.Kind), typeHint, false)
+		inspectorReadout(c, p, l, i18n.FieldStarted, started, typeHint, false)
+		inspectorReadout(c, p, l, i18n.FieldParamSet, set, typeHint, false)
+		inspectorReadout(c, p, l, i18n.FieldRecording, recording, typeHint, false)
 	})
 }
 
-func channelLabel(kind session.CarrierKind) string {
+func channelLabel(l i18n.Lang, kind session.CarrierKind) string {
 	switch kind {
 	case session.CarrierTLS:
 		return "TLS"
 	case session.CarrierSerial:
-		return "Serial"
+		return i18n.T(l, i18n.ChannelSerial)
 	default:
 		return "TCP"
 	}

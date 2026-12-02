@@ -29,6 +29,27 @@ func TestClassify(t *testing.T) {
 	}
 }
 
+// The history is bounded; the status bar's counters are not. A refusal or a
+// timeout past the ceiling still counts.
+func TestResultCountsAreCumulative(t *testing.T) {
+	s := New(ledger.New(10))
+	for range maxResults + 5 {
+		s.Record(Result{Out: Refused})
+	}
+	for range 3 {
+		s.Record(Result{Out: TimedOut})
+	}
+	s.Record(Result{Out: Succeeded})
+
+	errors, timeouts := s.ResultCounts()
+	if errors != maxResults+5 || timeouts != 3 {
+		t.Fatalf("counts = %d/%d, want %d/3", errors, timeouts, maxResults+5)
+	}
+	if len(s.Results()) != maxResults {
+		t.Fatalf("history = %d, want the bounded %d", len(s.Results()), maxResults)
+	}
+}
+
 func TestResultHistoryKeepsTheNewest(t *testing.T) {
 	s := New(ledger.New(10))
 	for i := range maxResults + 5 {

@@ -442,7 +442,7 @@ func (a *App) resultRow(c *u.Context, p palette, r session.Result) {
 	u.Row(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 8).
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Children(func() {
 		a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
-		a.cell(c, p, r.Kind, 90, false)
+		a.cell(c, p, resultKind(a.language(), r.Kind), 90, false)
 		a.dataCell(c, p, r.Target, 76)
 		u.Text(c, commandOutcome(a.language(), r.Out)).Width(64).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
 		u.Text(c, r.Detail).FontSize(typeData).TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")

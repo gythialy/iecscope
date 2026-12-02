@@ -217,12 +217,16 @@ func (a *App) view(c *u.Context) {
 				case panelFiles:
 					a.filesPanel(c, p)
 				default:
+					// One snapshot for the table and the inspector: a full copy
+					// of the ring twice a frame is what a 50k-row ledger cannot
+					// afford.
+					rows := a.viewRows()
 					u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
 						u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).Children(func() {
 							a.filterbar(c, p)
-							a.telegrams(c, p)
+							a.telegrams(c, p, rows)
 						})
-						a.inspector(c, p)
+						a.inspector(c, p, rows)
 					})
 				}
 			})
@@ -304,22 +308,16 @@ func (a *App) connectionChip(c *u.Context, p palette, state session.State) {
 	case session.Closed:
 		ink, bg = p.ErrInk, p.ErrBG
 	}
-	u.Row(c).Height(22).Shrink(0).Padding(0, 9).Gap(6).Radius(999).
-		Background(bg).AlignItems(u.Center).Children(func() {
-		u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(ink)
-		u.Text(c, stateLabel(a.language(), state)).FontSize(typeLabel).Bold().TextColor(ink)
+	pill(c, stateLabel(a.language(), state), pillStyle{
+		Ink: ink, BG: bg, Height: 22, PadX: 9, Radius: 999,
+		Font: typeLabel, Dot: true, Bold: true,
 	})
 }
 
 // iconButton is the canvas's 30px topbar control. Label names it for assistive
 // technology and Tooltip says the same thing on hover.
 func (a *App) iconButton(c *u.Context, p palette, icon *u.SVG, name string, fn func()) {
-	b := u.ButtonBase(c).Label(name).Tooltip(name).Width(30).Height(30).Shrink(0).
-		Radius(8).Justify(u.Center).AlignItems(u.Center)
-	b.Children(func() {
-		u.Icon(c, icon).FontSize(17).TextColor(p.TextMuted)
-	})
-	if b.Clicked() {
+	if b := a.toolbarButton(c, p, icon, name); b.Clicked() {
 		fn()
 	}
 }
@@ -329,11 +327,7 @@ func (a *App) iconButton(c *u.Context, p palette, icon *u.SVG, name string, fn f
 // the canvas gives five.
 func (a *App) moreMenu(c *u.Context, p palette) {
 	l := a.language()
-	b := u.ButtonBase(c).Label(i18n.T(l, i18n.ActionMore)).Tooltip(i18n.T(l, i18n.ActionMore)).
-		Width(30).Height(30).Shrink(0).Radius(8).Justify(u.Center).AlignItems(u.Center)
-	b.Children(func() {
-		u.Icon(c, iconMore).FontSize(17).TextColor(p.TextMuted)
-	})
+	b := a.toolbarButton(c, p, iconMore, i18n.T(l, i18n.ActionMore))
 	b.PopoverMenuButton(func(m *u.Menu) {
 		if m.Item(i18n.T(l, i18n.PaneBuilder)).Chosen() {
 			a.panel = panelBuilder
@@ -356,7 +350,7 @@ func (a *App) strip(c *u.Context, p palette) {
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Gap(14).
 		AlignItems(u.Center).Children(func() {
 		u.Text(c, params.Addr).FontSize(typeCaption).Bold().TextColor(p.Text)
-		separator(c, p)
+		separator(c)
 		a.kv(c, p, "CA", fmt.Sprint(params.CA))
 		a.kv(c, p, "K", fmt.Sprint(params.Profile.K))
 		a.kv(c, p, "W", fmt.Sprint(params.Profile.W))
@@ -392,15 +386,15 @@ func (a *App) recordAction(c *u.Context, p palette, l i18n.Lang) {
 }
 
 func (a *App) kv(c *u.Context, p palette, k, v string) {
-	u.Row(c).Shrink(0).Gap(5).AlignItems(u.Baseline).Children(func() {
-		u.Text(c, k).FontSize(typeLabel).Bold().TextColor(p.TextMuted).LetterSpacing(0.04)
-		u.Text(c, v).FontSize(typeData).TextColor(p.Text)
+	readout(c, p, k, v, readoutStyle{
+		LabelSize: typeLabel, ValueSize: typeData, BoldLabel: true,
 	})
 }
 
-// separator is the 1px rule the canvas puts between groups.
-func separator(c *u.Context, p palette) {
-	u.Column(c).Width(1).Height(18).Shrink(0).Background(p.Field)
+// separator is the canvas's 18px rule; the framework's Divider already draws
+// the 1px line from the theme's border.
+func separator(c *u.Context) {
+	u.Divider(c).Height(18)
 }
 
 func (a *App) action(c *u.Context, p palette, label string, fn func()) {
@@ -434,8 +428,7 @@ func (a *App) viewRows() []ledger.Row {
 	return rows[:cut]
 }
 
-func (a *App) telegrams(c *u.Context, p palette) {
-	rows := a.viewRows()
+func (a *App) telegrams(c *u.Context, p palette, rows []ledger.Row) {
 	if len(rows) > visibleRows {
 		rows = rows[len(rows)-visibleRows:]
 	}
@@ -443,8 +436,8 @@ func (a *App) telegrams(c *u.Context, p palette) {
 		a.header(c, p)
 		u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
 			u.Column(c).FillWidth().Children(func() {
-				for _, r := range rows {
-					a.row(c, p, r)
+				for i, r := range rows {
+					a.row(c, p, r, i)
 				}
 			})
 		})
@@ -484,44 +477,59 @@ func (a *App) cell(c *u.Context, p palette, s string, width float32, header bool
 	t.FontSize(typeData).TextColor(p.Text)
 }
 
-func (a *App) row(c *u.Context, p palette, r ledger.Row) {
+func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
 	ink := p.Rx
 	if r.Dir == ledger.Tx {
 		ink = p.Tx
 	}
 	// A row is a button so it can be selected: the inspector opens on the frame
 	// the operator clicked, and the detail page from its button.
-	btn := u.ButtonBase(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 8).
+	selected := a.selSeq == r.Seq
+	pad := float32(8)
+	if selected {
+		// The 2px bar takes the room the padding gives back, so the cells do
+		// not move when the selection changes.
+		pad = 6
+	}
+	btn := u.ButtonBase(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 0).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline)
-	if r.Seq%2 == 0 {
+	// Zebra follows the displayed row, not the sequence: a filter can leave
+	// only odd or only even sequences, and the canvas still alternates.
+	if index%2 == 1 {
 		btn = btn.Background(p.Sunken.Alpha(0.45))
 	}
-	if a.selSeq == r.Seq {
-		btn = btn.Background(p.Selection).BorderWidth(0, 0, 1, 2)
+	if selected {
+		btn = btn.Background(p.Selection)
 	}
 	btn.Children(func() {
-		a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
-		u.Text(c, r.Dir.String()).Width(colDir).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
-		a.dataCell(c, p, pathLabel(r.Path), colPath)
-		a.typeBadge(c, p, r.Type)
-		a.dataCell(c, p, r.Cause, colCause)
-		a.dataCell(c, p, r.CA, colCA)
-		a.dataCell(c, p, r.IOA, colIOA)
-		a.dataCell(c, p, fmt.Sprint(r.Length), colLen)
-		u.Text(c, r.Summary).FontSize(typeData).TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")
+		if selected {
+			u.Column(c).Width(2).Height(rowHeight).Shrink(0).Background(p.Accent)
+		}
+		u.Row(c).Grow(1).Basis(0).Height(rowHeight).Padding(0, pad).Children(func() {
+			a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
+			u.Text(c, r.Dir.String()).Width(colDir).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
+			a.dataCell(c, p, pathLabel(r.Path), colPath)
+			a.typeBadge(c, p, r.Type)
+			a.dataCell(c, p, r.Cause, colCause)
+			a.dataCell(c, p, r.CA, colCA)
+			a.dataCell(c, p, r.IOA, colIOA)
+			a.dataCell(c, p, fmt.Sprint(r.Length), colLen)
+			u.Text(c, r.Summary).FontSize(typeData).TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")
+		})
 	})
 	if btn.Clicked() {
 		a.selSeq = r.Seq
 	}
 }
 
-// typeBadge is the canvas's pill around the ASDU type. A Box draws the fill;
-// ui.Badge only takes the theme colour, which cannot say what this one says.
+// typeBadge is the canvas's pill around the ASDU type. ui.Badge draws its own
+// fill from the theme's text alpha and ignores Background/TextColor, so the
+// shared pill is what keeps this one on surface-3.
 func (a *App) typeBadge(c *u.Context, p palette, name string) {
 	u.Row(c).Width(colType).Shrink(0).AlignItems(u.Center).Children(func() {
-		u.Row(c).Shrink(0).Padding(1, 5).Radius(4).Background(p.Pressed).Children(func() {
-			u.Text(c, name).Font("monospace").FontSize(typeHint).Bold().
-				TextColor(p.Text).SingleLine().Ellipsis("…")
+		pill(c, name, pillStyle{
+			Ink: p.Text, BG: p.Pressed, Height: 18, PadX: 5, Radius: 4,
+			Font: typeHint, Bold: true, Mono: true,
 		})
 	})
 }
@@ -539,11 +547,11 @@ func (a *App) status(c *u.Context, p palette) {
 		} else {
 			a.statusChip(c, p, stateInk(state, p), p.Sunken, stateLabel(l, state))
 		}
-		separator(c, p)
+		separator(c)
 		a.pair(c, p, i18n.T(l, i18n.StatusTxRx), fmt.Sprintf("%d / %d", a.Rows.Tx(), a.Rows.Rx()))
 		a.pair(c, p, i18n.T(l, i18n.StatusErrors), fmt.Sprint(errors))
 		a.pair(c, p, i18n.T(l, i18n.StatusTimeouts), fmt.Sprint(timeouts))
-		separator(c, p)
+		separator(c)
 		// The total is the list's own count, filtered or not, so a filter can
 		// never make the window claim it holds fewer frames than it does.
 		u.Text(c, i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity)).
@@ -560,7 +568,7 @@ func (a *App) status(c *u.Context, p palette) {
 			u.Text(c, msg).FontSize(typeLabel).TextColor(ink).SingleLine().Ellipsis("…")
 		}
 		u.Text(c, i18n.T(l, i18n.StatusUTC)).FontSize(typeLabel).TextColor(p.TextMuted)
-		separator(c, p)
+		separator(c)
 		u.Text(c, fmt.Sprintf("K %d · W %d", params.Profile.K, params.Profile.W)).
 			FontSize(typeLabel).TextColor(p.TextMuted)
 	})
@@ -569,34 +577,24 @@ func (a *App) status(c *u.Context, p palette) {
 // statusChip is the pill the status bar starts with. It takes a label and a
 // pair rather than a state so the paused case can reuse it.
 func (a *App) statusChip(c *u.Context, p palette, ink, bg u.Color, label string) {
-	u.Row(c).Height(18).Shrink(0).Padding(0, 7).Gap(5).Radius(999).
-		Background(bg).AlignItems(u.Center).Children(func() {
-		u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(ink)
-		u.Text(c, label).FontSize(typeLabel).Bold().TextColor(ink)
+	pill(c, label, pillStyle{
+		Ink: ink, BG: bg, Height: 18, PadX: 7, Radius: 999,
+		Font: typeLabel, Dot: true, Bold: true,
 	})
 }
 
 // pair is one "label value" group in the status bar: the label muted, the value
 // in the body colour.
 func (a *App) pair(c *u.Context, p palette, label, value string) {
-	u.Row(c).Shrink(0).Gap(5).AlignItems(u.Baseline).Children(func() {
-		u.Text(c, label).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Text(c, value).FontSize(typeLabel).Bold().TextColor(p.Text)
+	readout(c, p, label, value, readoutStyle{
+		LabelSize: typeLabel, ValueSize: typeLabel, BoldValue: true,
 	})
 }
 
-// resultCounts folds the bounded command history. The canvas counts refusals as
-// errors and timeouts separately; a success moves neither.
-func (a *App) resultCounts() (errors, timeouts int) {
-	for _, r := range a.Sess.Results() {
-		switch r.Out {
-		case session.Refused:
-			errors++
-		case session.TimedOut:
-			timeouts++
-		}
-	}
-	return errors, timeouts
+// resultCounts reads the session's lifetime counters. The history is bounded;
+// the status bar must not fall back to zero when it rolls.
+func (a *App) resultCounts() (errors, timeouts uint64) {
+	return a.Sess.ResultCounts()
 }
 
 // pathLabel renders the connection a frame came through. A single-plane session

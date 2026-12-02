@@ -170,6 +170,7 @@ const (
 	InspectorSession  Key = "inspector.session"
 	InspectorActions  Key = "inspector.actions"
 	FieldChannel      Key = "field.channel"
+	ChannelSerial     Key = "channel.serial"
 	FieldStarted      Key = "field.started"
 	FieldParamSet     Key = "field.paramSet"
 	FieldRecording    Key = "field.recording"
@@ -200,6 +201,17 @@ const (
 	ResultSucceeded Key = "result.succeeded"
 	ResultRefused   Key = "result.refused"
 	ResultTimedOut  Key = "result.timedOut"
+
+	// Result kinds the session names itself. A control command carries the label
+	// the command centre chose; these are the ones the view translates.
+	ResultKindInterrogate   Key = "resultKind.interrogate"
+	ResultKindRead          Key = "resultKind.read"
+	ResultKindClockSync     Key = "resultKind.clockSync"
+	ResultKindBuildSend     Key = "resultKind.buildSend"
+	ResultKindCounter       Key = "resultKind.counter"
+	ResultKindParamRead     Key = "resultKind.paramRead"
+	ResultKindParamWrite    Key = "resultKind.paramWrite"
+	ResultKindParamActivate Key = "resultKind.paramActivate"
 	// The two file-transfer outcomes the command list has no use for: a section
 	// that arrived wrong, and a local failure.
 	ResultChecksumFailed Key = "result.checksumFailed"
@@ -688,6 +700,7 @@ var catalog = map[Key]map[Lang]string{
 	InspectorSession:  {ZH: "本会话", EN: "This session"},
 	InspectorActions:  {ZH: "针对选中对象", EN: "For the selected object"},
 	FieldChannel:      {ZH: "通道", EN: "Channel"},
+	ChannelSerial:     {ZH: "串口", EN: "Serial"},
 	FieldStarted:      {ZH: "启动", EN: "Started"},
 	FieldParamSet:     {ZH: "参数集", EN: "Parameter set"},
 	FieldRecording:    {ZH: "录制", EN: "Recording"},
@@ -711,9 +724,17 @@ var catalog = map[Key]map[Lang]string{
 	EmptyObjectsHint: {ZH: "总召一次会带回站端全部当前值。", EN: "One interrogation brings back every current value."},
 	EmptyResultsHint: {ZH: "总召一次就会有一条结果，可直接跳到账本里那帧。", EN: "One interrogation leaves a result; jump to its frame in the ledger."},
 
-	ResultSucceeded: {ZH: "成功", EN: "OK"},
-	ResultRefused:   {ZH: "否定", EN: "Refused"},
-	ResultTimedOut:  {ZH: "超时", EN: "Timed out"},
+	ResultSucceeded:         {ZH: "成功", EN: "OK"},
+	ResultKindInterrogate:   {ZH: "总召", EN: "Interrogate"},
+	ResultKindRead:          {ZH: "读", EN: "Read"},
+	ResultKindClockSync:     {ZH: "时钟同步", EN: "Clock sync"},
+	ResultKindBuildSend:     {ZH: "构造发送", EN: "Build & send"},
+	ResultKindCounter:       {ZH: "计数", EN: "Counter"},
+	ResultKindParamRead:     {ZH: "参数读", EN: "Parameter read"},
+	ResultKindParamWrite:    {ZH: "参数写", EN: "Parameter write"},
+	ResultKindParamActivate: {ZH: "参数激活", EN: "Parameter activate"},
+	ResultRefused:           {ZH: "否定", EN: "Refused"},
+	ResultTimedOut:          {ZH: "超时", EN: "Timed out"},
 
 	ResultChecksumFailed: {ZH: "校验失败", EN: "Checksum failed"},
 	ResultFailed:         {ZH: "失败", EN: "Failed"},

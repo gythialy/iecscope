@@ -272,19 +272,19 @@ func (s *Session) CounterInterrogateCommand(ctx context.Context, qcc uint8) erro
 	m := s.Master()
 	if m == nil {
 		err := errors.New("session: not connected")
-		s.Record(Result{At: time.Now(), Kind: "计数", Target: target, Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindCounter, Target: target, Out: Refused, Detail: describe(err)})
 		return err
 	}
 	if !q.Valid() {
 		err := fmt.Errorf("QCC 0x%02x 不是合法请求限定词", qcc)
-		s.Record(Result{At: time.Now(), Kind: "计数", Target: target, Out: Refused, Detail: err.Error()})
+		s.Record(Result{At: time.Now(), Kind: KindCounter, Target: target, Out: Refused, Detail: err.Error()})
 		return err
 	}
 
 	start := time.Now()
 	frames, err := m.CounterInterrogate(ctx, qcc)
 	if err != nil {
-		s.Record(Result{At: start, Kind: "计数", Target: target, Out: classify(err), Detail: describe(err), Took: time.Since(start)})
+		s.Record(Result{At: start, Kind: KindCounter, Target: target, Out: classify(err), Detail: describe(err), Took: time.Since(start)})
 		s.set(Degraded, describe(err))
 		return err
 	}
@@ -292,10 +292,10 @@ func (s *Session) CounterInterrogateCommand(ctx context.Context, qcc uint8) erro
 	touched := s.foldCounters(frames, time.Now())
 	for _, ioa := range touched {
 		r, _ := s.Counter(ioa)
-		s.Record(Result{At: start, Kind: "计数", Target: fmt.Sprint(ioa), Out: Succeeded, Detail: r.String()})
+		s.Record(Result{At: start, Kind: KindCounter, Target: fmt.Sprint(ioa), Out: Succeeded, Detail: r.String()})
 	}
 	s.Record(Result{
-		At: start, Kind: "计数", Target: target, Out: Succeeded,
+		At: start, Kind: KindCounter, Target: target, Out: Succeeded,
 		Detail: fmt.Sprintf("%d 个计数 · %d 帧", len(touched), len(frames)), Took: time.Since(start),
 	})
 	s.set(Ready, "")

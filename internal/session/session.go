@@ -73,15 +73,17 @@ type Session struct {
 	rows   *ledger.Buffer
 	points *objects.Store
 
-	mu      sync.Mutex
-	state   State
-	reason  string
-	results []Result
-	profile profile.Profile
-	fl      iec.FieldLengths
-	params  Params
-	master  *sdk.Master
-	cancel  context.CancelFunc
+	mu       sync.Mutex
+	state    State
+	reason   string
+	results  []Result
+	errors   uint64
+	timeouts uint64
+	profile  profile.Profile
+	fl       iec.FieldLengths
+	params   Params
+	master   *sdk.Master
+	cancel   context.CancelFunc
 	// stopper is how Disconnect tears down a master this session did not dial.
 	// It is set by Attach and nil for a master Connect built.
 	stopper func(context.Context) error

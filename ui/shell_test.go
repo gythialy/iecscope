@@ -75,17 +75,27 @@ func TestWorkspaceShellIsTheCanvas(t *testing.T) {
 	}
 }
 
+// Controls take the canvas's 8px, cards set their own 12.
+func TestControlsTakeTheFieldRadius(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		if got := theme(dark).Radius; got != float32(fieldRadius) {
+			t.Errorf("theme(dark=%v).Radius = %v, want %v", dark, got, fieldRadius)
+		}
+	}
+}
+
 func TestWorkspaceLayoutHoldsAtBothWidths(t *testing.T) {
-	for _, width := range []int{1440, 1100} {
+	sizes := []struct{ w, h int }{{1440, 900}, {1100, 700}}
+	for _, size := range sizes {
 		for _, dark := range []bool{false, true} {
 			app := workspaceApp()
 			app.Dark = dark
-			tt := u.NewTester(app.View, width, 900)
+			tt := u.NewTester(app.View, size.w, size.h)
 			tt.Frame()
 			if tt.FramePending() {
-				t.Fatalf("%dx900 dark=%v did not settle", width, dark)
+				t.Fatalf("%dx%d dark=%v did not settle", size.w, size.h, dark)
 			}
-			checkControls(t, tt, width, 900)
+			checkControls(t, tt, size.w, size.h)
 		}
 	}
 }
