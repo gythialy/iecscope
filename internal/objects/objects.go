@@ -56,10 +56,12 @@ type Store struct {
 // New returns an empty table.
 func New() *Store { return &Store{byID: make(map[uint32]Entry)} }
 
-// Observe folds one ASDU into the table: every object it carries becomes the
-// current value for its IOA.
+// Observe folds one monitor ASDU into the table: every object it carries
+// becomes the current value for its IOA. A command or a system ASDU is not a
+// point value — folding one in would blank the address it names, which is how
+// a table lost its state the moment the operator sent a command.
 func (s *Store) Observe(a *iec.ASDU) {
-	if a == nil {
+	if a == nil || a.Type.Category() != iec.CatMonitor {
 		return
 	}
 	s.mu.Lock()

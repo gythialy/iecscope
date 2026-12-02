@@ -89,3 +89,28 @@ func TestCSVHeaderAndRows(t *testing.T) {
 		t.Fatalf("row = %q", out.String())
 	}
 }
+
+// TestCommandDoesNotBlankAPoint pins the regression the reference peer found: a
+// command confirmation names the same address, but it carries no point value,
+// so folding it in emptied the entry the table already held.
+func TestCommandDoesNotBlankAPoint(t *testing.T) {
+	s := New()
+	s.Observe(asdu(t, iec.Cause{Reason: iec.COTInterrogatedStation}, &iec.SinglePoint{IOA: 1001, Val: true}))
+	s.Observe(&iec.ASDU{
+		Type:    iec.CSCNA1,
+		Cause:   iec.Cause{Reason: iec.COTActivationConfirm},
+		CA:      1,
+		Objects: []iec.Object{&iec.SingleCommand{IOA: 1001, On: true}},
+	})
+
+	e, ok := s.Get(1001)
+	if !ok {
+		t.Fatal("the point disappeared after a command confirmation")
+	}
+	if e.Value != "合" {
+		t.Fatalf("value = %q after a command confirmation, want 合", e.Value)
+	}
+	if n := len(s.Snapshot()); n != 1 {
+		t.Fatalf("table has %d entries after one point and one command, want 1", n)
+	}
+}
