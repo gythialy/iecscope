@@ -7,12 +7,16 @@
   "canvas": {
     "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
     "dir": "artifacts/iecscope-mvp-桌面界面/project",
-    "hash": "sha256:e274a29ddb78f7c528e8d2776a9c9316d080ab88cbfcdf88913571142b123746"
+    "hash": "sha256:d4e72c23818a9931e6b65a5194790bff722042ae26d624a9f8fbc534fa423606"
   },
   "emit": {
     "css": "docs/design/tokens.css",
     "goTest": "ui/contract_gen_test.go",
     "goPackage": "ui"
+  },
+  "scan": {
+    "include": ["^ui/.*\\.go$"],
+    "allow": ["^ui/tokens\\.go$", "^ui/contract_gen_test\\.go$"]
   },
   "artboards": [
     { "id": "workspace-light", "size": [1440, 900], "theme": "light" },
@@ -84,14 +88,14 @@
       "light": "#c6d0d5",
       "dark": "#3a444a",
       "go": ["tokenOutlineVarLight", "tokenOutlineVarDark"],
-      "platform": "次要控件描边（未单独进 palette）",
+      "platform": "palette.OutlineVar（激活 tab 描边；只作形状，不作信号）",
       "verify": ["V1"]
     },
     "primary": {
       "light": "#00658e",
       "dark": "#7fd0f0",
       "go": ["tokenPrimaryLight", "tokenPrimaryDark"],
-      "platform": "palette.Accent（强调、选中图标、主按钮）",
+      "platform": "palette.Accent（强调、主按钮、激活图标与 tab 文字、选中指示条）",
       "verify": ["V1", "V2"]
     },
     "on-primary": {
@@ -119,14 +123,14 @@
       "light": "#dbe4e8",
       "dark": "#2a3439",
       "go": ["tokenSecondaryContainerLight", "tokenSecondaryContainerDark"],
-      "platform": "未接入；画布用于选中 rail / tab（Phase 1）",
-      "verify": ["V1", "V5"]
+      "platform": "palette.RailActive（选中 rail / tab 的容器底；对面板仅 1.29:1，不作信号）",
+      "verify": ["V1", "V2", "V12"]
     },
     "on-secondary-container": {
       "light": "#141c20",
       "dark": "#dce5e9",
       "go": ["tokenOnSecondaryContainerLight", "tokenOnSecondaryContainerDark"],
-      "platform": "未接入；画布用于选中 rail / tab 文字（Phase 1）",
+      "platform": "palette.RailInk（容器内的次要文字，如 tab 端口号；激活文字改用 primary）",
       "verify": ["V1", "V2"]
     },
     "ok": {
@@ -210,14 +214,14 @@
       "light": "#dceefb",
       "dark": "#143543",
       "go": ["tokenSelectionLight", "tokenSelectionDark"],
-      "platform": "palette.Selection（选中行）",
-      "verify": ["V1", "V2"]
+      "platform": "palette.Selection（选中行底；对面板仅 1.19:1，选中信号在 3px 主色左条）",
+      "verify": ["V1", "V2", "V12"]
     },
     "row-hover": {
       "light": "#f2f7fa",
       "dark": "#1a2226",
       "go": ["tokenRowHoverLight", "tokenRowHoverDark"],
-      "platform": "未接入（行悬停，Phase 1）",
+      "platform": "未接入；行是 ButtonBase，悬停走 theme.SurfaceHover（现为 surface-2）",
       "verify": ["V1", "V5"]
     },
     "hair": {
@@ -236,6 +240,16 @@
     "rowHeight": { "value": 30, "go": "rowHeight" },
     "headerHeight": { "value": 28, "go": "headerHeight" },
     "railWidth": { "value": 72, "go": "railWidth" },
+    "railBar": { "value": 4, "go": "railBar" },
+    "railBarHeight": { "value": 28, "go": "railBarHeight" },
+    "railBarInset": { "value": 8, "go": "railBarInset" },
+    "rowBar": { "value": 3, "go": "rowBar" },
+    "tabHeight": { "value": 30, "go": "tabHeight" },
+    "segHeight": { "value": 28, "go": "segHeight" },
+    "segPadding": { "value": 3, "go": "segPadding" },
+    "segPadX": { "value": 12, "go": "segPadX" },
+    "segGap": { "value": 2, "go": "segGap" },
+    "segTrackRadius": { "value": 10, "go": "segTrackRadius" },
     "inspectorWide": { "value": 388, "go": "inspectorWide" },
     "cardRadius": { "value": 12, "go": "cardRadius" },
     "fieldRadius": { "value": 8, "go": "fieldRadius" },
@@ -269,12 +283,15 @@
       ["accent-tx", "surface", 4.5],
       ["accent-rx", "surface", 4.5],
       ["on-surface", "select", 4.5],
-      ["on-surface", "surface-2", 4.5]
+      ["on-surface", "surface-2", 4.5],
+      ["primary", "surface", 3],
+      ["primary", "select", 3],
+      ["primary", "secondary-container", 4.5]
     ]
   },
   "exceptions": [
     "E-1", "E-2", "E-3", "E-4", "E-9",
-    "E-10", "E-11", "E-12", "E-13", "E-14", "E-15", "E-16", "E-17", "E-18"
+    "E-10", "E-11", "E-12", "E-13", "E-14", "E-15", "E-16", "E-17", "E-18", "E-19"
   ],
   "why": {
     "tokens": "取自已批准画布 board.css 的 .light/.dark 两块；改值先改画布，再改这里，再 emit。",

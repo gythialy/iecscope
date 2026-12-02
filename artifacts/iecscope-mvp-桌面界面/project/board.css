@@ -116,7 +116,7 @@ body { background: var(--bg); color: var(--on-surface); }
 }
 .tab .tab-port { font-size: 11px; color: var(--on-surface-var); opacity: .75; }
 .tab.is-active {
-  background: var(--secondary-container); color: var(--on-secondary-container);
+  background: var(--secondary-container); color: var(--primary);
   border-color: var(--outline-var); font-weight: 600;
 }
 .tab-add {
@@ -190,10 +190,10 @@ body { background: var(--bg); color: var(--on-surface); }
   border: 0; background: transparent; color: var(--on-surface-var);
   display: grid; place-items: center; position: relative; cursor: default;
 }
-.rail-btn.is-active { background: var(--secondary-container); color: var(--on-secondary-container); }
+.rail-btn.is-active { background: var(--secondary-container); color: var(--primary); }
 .rail-btn.is-active::before {
-  content: ""; position: absolute; left: -12px; top: 12px;
-  width: 3px; height: 20px; border-radius: 0 3px 3px 0; background: var(--primary);
+  content: ""; position: absolute; left: -4px; top: 8px;
+  width: 4px; height: 28px; border-radius: 2px; background: var(--primary);
 }
 .rail-label { font-size: 9.5px; color: var(--on-surface-var); margin-top: 2px; }
 
@@ -234,7 +234,7 @@ table.ledger td {
   font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 table.ledger tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
-table.ledger tr.is-selected { background: var(--select) !important; box-shadow: inset 2px 0 0 var(--primary); }
+table.ledger tr.is-selected { background: var(--select) !important; box-shadow: inset 3px 0 0 var(--primary); }
 .dir { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
 .dir-tx { color: var(--accent-tx); }
 .dir-rx { color: var(--accent-rx); }

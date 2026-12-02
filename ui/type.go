@@ -24,6 +24,21 @@ const (
 	fieldRadius   = 8
 	railWidth     = 72
 	inspectorWide = 388
+	tabHeight     = 30
+
+	// Selection marks. The tints they sit on are 1.2–1.4:1 against their panel,
+	// so the bar and the ink carry the state, not the fill.
+	railBar       = 4
+	railBarHeight = 28
+	railBarInset  = 8
+	rowBar        = 3
+
+	// Segmented control, from the canvas's .seg / .seg-btn.
+	segHeight      = 28
+	segPadding     = 3
+	segPadX        = 12
+	segGap         = 2
+	segTrackRadius = 10
 )
 
 // Column widths of the telegram list, in the order they are drawn.
