@@ -387,9 +387,9 @@ func row(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 func doublePointName(v uint8) string {
 	switch v {
 	case 1:
-		return "通"
-	case 2:
 		return "断"
+	case 2:
+		return "通"
 	case 0:
 		return "中间"
 	default:

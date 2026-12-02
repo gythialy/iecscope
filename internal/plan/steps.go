@@ -579,9 +579,9 @@ func parseDoubleState(text string) (uint8, error) {
 	}
 	switch normalize(text) {
 	case "on":
-		return 1, nil
-	case "off":
 		return 2, nil
+	case "off":
+		return 1, nil
 	case "middle":
 		return 0, nil
 	case "indeterminate":
