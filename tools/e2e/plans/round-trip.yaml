@@ -1,0 +1,41 @@
+# The plan behind direction A of `make e2e`: iecscope's master against the
+# reference outstation in reference_peer.go. __ADDR__ is replaced at run time,
+# so the plan is a fixture, not something `iecscope run` accepts as it stands.
+name: reference outstation round trip
+description: |
+  Interrogate, prove what the answer carried, read one object back, command the
+  switch with select-before-execute, and wait for the spontaneous change.
+steps:
+  - name: dial
+    connect:
+      addr: __ADDR__
+      ca: 1
+      timeout: 5s
+  - name: the single point starts off
+    assert:
+      ioa: 1001
+      value: off
+  - name: the double point came with the interrogation
+    assert:
+      ioa: 1002
+      value: on
+  - name: the float came with the interrogation
+    assert:
+      ioa: 2001
+      value: 12.48
+  - name: read one object back
+    send:
+      read:
+        ioa: 2001
+  - name: close the switch, selecting first
+    send:
+      single:
+        ioa: 1001
+        value: on
+        select_before_execute: true
+  - name: the change arrived
+    wait:
+      ioa: 1001
+      value: on
+      timeout: 5s
+  - disconnect: {}

@@ -43,6 +43,26 @@ result — a state change, a rendered value, or a side effect waited on through 
 channel, never a sleep. Mutation-check a new interaction test by removing its
 handler and watching the test fail.
 
+## Cross-implementation check
+
+Every test above has g60870 at both ends, so a disagreement about the wire is
+invisible. `make e2e` closes that hole with `tools/e2e`, its own module:
+
+- **control** — `iecscope run` against our simulator started through MCP; both
+  ends are g60870, so a failure here is the harness, not the protocol.
+- **A** — `iecscope run` against a reference outstation written from the
+  standard (`reference_peer.go`, lib60870's layout). It also asserts what the
+  master put in `C_IC_NA_1`: the 1-octet QOI, no information object address.
+- **B** — a go-iecp5 master against our simulator.
+
+Each direction has to see a monitor ASDU come back from the interrogation.
+
+Direction A is hand-built on purpose: both Go stacks it could link (go-iecp5 and
+otfabric) write a 3-octet address into `C_IC_NA_1`, so a library peer would
+measure their reading of the frame rather than ours.
+
+It is not part of `make check`: it needs two free ports and a second module.
+
 ## Changing the UI
 
 1. Change the canvas under `artifacts/iecscope-mvp-桌面界面/project/` first.
