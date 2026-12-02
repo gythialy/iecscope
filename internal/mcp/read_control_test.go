@@ -157,6 +157,16 @@ func TestFrameEvictionIsNamed(t *testing.T) {
 	o := startOutstation(t)
 	call(t, cs, "connect", map[string]any{"addr": o.Addr(), "timeout": dialTimeout})
 
+	// The initialisation sequence is not guaranteed to exceed the ceiling:
+	// a fast loopback can finish it in three frames. Interrogate until seq 1
+	// is actually out of the retained range, or the test is about nothing.
+	for i := 0; i < 3 && statusOf(t, cs).Newest <= 3; i++ {
+		call(t, cs, "interrogate", map[string]any{"qoi": 20})
+	}
+	if st := statusOf(t, cs); st.Newest <= 3 {
+		t.Fatalf("only %d frames captured; seq 1 was never evicted", st.Newest)
+	}
+
 	env := call(t, cs, "frame", map[string]any{"seq": 1})
 	if env.OK {
 		t.Fatal("a dropped sequence decoded")

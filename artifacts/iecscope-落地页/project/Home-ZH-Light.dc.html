@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>iecscope · 首页 · 简体中文 · Light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light">
+<x-dc>
+<div class="page">
+
+  <header class="nav">
+    <div class="brand">
+      <div class="mark">is</div>
+      <b>iecscope</b>
+    </div>
+    <nav class="nav-links">
+      <a href="#product">产品</a>
+      <a href="#plans">计划</a>
+      <a href="#docs">文档</a>
+      <a href="#github">GitHub</a>
+    </nav>
+    <div class="nav-right">
+      <span class="lang"><span>🇺🇸 English</span><span>·</span><span class="on">🇨🇳 简体中文</span></span>
+      <span class="icon-btn" aria-label="切换主题">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor" stroke="none"/></svg>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div>
+        <div class="eyebrow">IEC 60870-5-101/104 · 桌面测试客户端</div>
+        <h1>看清每一帧，<br><span class="accent">验证每一个点。</span></h1>
+        <p class="lede">面向调试、验收与协议排障的桌面测试客户端。
+          实时账本、逐字节拆解、命令与计划，支持 macOS、Windows 和 Linux。</p>
+        <div class="actions">
+          <a class="btn primary" href="#download">下载 macOS 版</a>
+          <a class="btn ghost" href="#docs">阅读文档</a>
+        </div>
+        <div class="meta">
+          <span>MIT</span><span class="dot"></span><span>v0.1.0</span><span class="dot"></span>
+          <span>无需账号</span><span class="dot"></span><span>默认离线</span>
+        </div>
+      </div>
+      <figure class="shot">
+        <div class="shot-frame"><img src="/_blob/442b18411a457cf3064b376b79cbe6a9" alt="iecscope 工作区：连接条、报文账本与检查器"></div>
+        <figcaption class="shot-cap"><span>实时账本 · 选中帧 · 检查器</span><span class="mono">1440 × 900</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="facts wrap">
+      <div class="fact"><b>62</b><span>条验收功能，一份契约</span></div>
+      <div class="fact"><b>3</b><span>种载体：TCP、TLS、串口</span></div>
+      <div class="fact"><b>1</b><span>个面向 Agent 的 MCP 端点</span></div>
+    </section>
+
+    <section class="section wrap" id="product">
+      <div class="section-h">
+        <div class="eyebrow">这是工作台，不是仪表盘</div>
+        <h2>每天真正要做的三件事。</h2>
+        <p>其余的都不该挡路。窗口里就是链路、帧和结果。</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="ico-box"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+          <h3>读链路</h3>
+          <p>每一条收发帧都在实时账本里：方向、类型、COT、CA、IOA、长度与摘要。可过滤、暂停、选中。</p>
+        </article>
+        <article class="card">
+          <div class="ico-box"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h7M4 12h16M4 19h7"/><path d="M15 5l5 5-5 5"/></svg></div>
+          <h3>拆一帧</h3>
+          <p>逐字节拆解，给出偏移、原始字节和每个字段的含义；两帧可以并排对比。</p>
+        </article>
+        <article class="card">
+          <div class="ico-box"><svg class="ico" viewBox="0 0 24 24"><path d="M5 7l4 4-4 4"/><path d="M12 16h7"/></svg></div>
+          <h3>放心下发</h3>
+          <p>总召、读、时钟同步、单点与设定值命令，支持选择-执行；每次调用都留下一条结果。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="plans">
+      <div class="split">
+        <div class="copy">
+          <div class="eyebrow">计划与 Agent</div>
+          <h2>把重复的动作<br>写成计划。</h2>
+          <p>YAML 计划负责连接、总召、等待变化、下发与断言。同一套能力也可以通过 MCP 交给 Agent，默认只读。</p>
+          <ul class="list">
+            <li><span class="check">✓</span><span><b>先看退出码。</b>计划是测试，不是报告。</span></li>
+            <li><span class="check">✓</span><span><b>等待，不要 sleep。</b>服务端阻塞等待，返回命中的那一帧。</span></li>
+            <li><span class="check">✓</span><span><b>两端都能模拟。</b>起一个从站，无人值守地巡检。</span></li>
+          </ul>
+        </div>
+        <div class="code">
+          <div class="code-h"><span class="dot"></span><span>acceptance.yaml</span></div>
+          <pre><span class="c"># 一条命令，一个结论</span>
+<span class="k">steps</span>:
+  - <span class="k">connect</span>: { <span class="k">addr</span>: 127.0.0.1:2404, <span class="k">ca</span>: 1 }
+  - <span class="k">interrogate</span>: { <span class="k">qoi</span>: 20 }
+  - <span class="k">await</span>: { <span class="k">ioa</span>: 2001, <span class="k">changed</span>: true, <span class="k">timeout</span>: 5s }
+  - <span class="k">command</span>: { <span class="k">kind</span>: single, <span class="k">ioa</span>: 5001, <span class="k">value</span>: on, <span class="k">sbe</span>: true }
+  - <span class="k">assert</span>: { <span class="k">ioa</span>: 5001, <span class="k">value</span>: on }</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="download">
+      <div class="cta">
+        <div>
+          <h2>带到现场去。</h2>
+          <p>跑一遍 MVP、执行一份计划，或者让 Agent 连上 MCP 端点。</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="#download">下载 macOS 版</a>
+          <a class="btn ghost" href="#github">在 GitHub 查看</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap" id="docs">
+    <div class="brand"><div class="mark">is</div><b>iecscope</b></div>
+    <span>MIT</span>
+    <span class="grow"></span>
+    <a href="#docs">文档</a>
+    <a href="#github">GitHub</a>
+    <a href="#github">更新记录</a>
+    <span class="mono">101 / 104</span>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>
