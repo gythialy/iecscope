@@ -34,6 +34,34 @@ func pill(c *u.Context, label string, s pillStyle) {
 	})
 }
 
+// segmented is the canvas's switch: a sunken track with the chosen segment
+// lifted onto the panel colour. MyGo's Segmented paints the choice in the
+// theme's selection colour, which the canvas keeps for rows, so the look is
+// built on SegmentedBase and the radio semantics stay with the framework. The
+// canvas lifts the segment with a two-stop shadow; a single stop is the closest
+// the border can carry without a colour the contract cannot express.
+func segmented(c *u.Context, p palette, selected *int, label string, labels ...string) u.Element {
+	seg := u.SegmentedBase(c, selected, len(labels))
+	seg.Track.Padding(segPadding).Gap(segGap).Radius(segTrackRadius).
+		Background(p.Sunken).AlignItems(u.Center).Label(label)
+	for i, name := range labels {
+		chosen := i == *selected
+		s := seg.Segment(i).Height(segHeight).Padding(0, segPadX).Radius(fieldRadius)
+		if chosen {
+			s = s.Background(p.Panel).Border(1, p.OutlineVar)
+		}
+		s.Children(func() {
+			t := u.Text(c, name).FontSize(typeCaption)
+			if chosen {
+				t.Bold().TextColor(p.Text)
+			} else {
+				t.TextColor(p.TextMuted)
+			}
+		})
+	}
+	return seg.Track
+}
+
 // readoutStyle is the label/value row in its four uses: the strip's compact
 // pair, the status bar's bold value, and the inspector's two 58px columns.
 type readoutStyle struct {

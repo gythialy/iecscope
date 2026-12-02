@@ -152,8 +152,8 @@ func newConnectForm() connectForm {
 func seconds(d time.Duration) string { return strconv.Itoa(int(d.Seconds())) }
 
 // activeColor is the rail indicator's fill: the accent when the item is the
-// selected one, and the panel's own colour otherwise, so the 3px slot does not
-// move the icon when the selection changes.
+// selected one, and nothing otherwise, so the slot does not move the icon when
+// the selection changes.
 func activeColor(active bool, accent u.Color) u.Color {
 	if active {
 		return accent
@@ -162,21 +162,24 @@ func activeColor(active bool, accent u.Color) u.Color {
 }
 
 // rail is the 72px strip from the boards: five 48x44 buttons, the selected one
-// on the secondary container with a 3px primary bar at the rail's edge.
+// on the secondary container, its icon in the accent, and a 4x28 primary bar
+// that ends where the tile begins.
 func (a *App) rail(c *u.Context, p palette) {
 	l := a.language()
-	u.Column(c).Width(railWidth).Shrink(0).FillHeight().Background(p.Panel).
+	u.Column(c).Role(u.RoleTabList).Width(railWidth).Shrink(0).FillHeight().Background(p.Panel).
 		BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Padding(10, 0).Gap(4).
 		Children(func() {
 			for _, it := range railPrimary {
 				active := a.panel == it.id
 				name := i18n.T(l, it.name)
 				u.Row(c).Width(railWidth).Height(44).Shrink(0).Children(func() {
-					u.Column(c).Width(3).Height(20).Shrink(0).Radius(3).
+					u.Row(c).Width(railBarInset).Shrink(0)
+					u.Column(c).Width(railBar).Height(railBarHeight).Shrink(0).Radius(2).
 						Background(activeColor(active, p.Accent))
-					u.Row(c).Grow(1).Basis(0).Justify(u.Center).AlignItems(u.Center).
+					u.Row(c).Grow(1).Basis(0).Justify(u.Start).AlignItems(u.Center).
 						Children(func() {
-							b := u.ButtonBase(c).Label(name).Tooltip(name).
+							b := u.ButtonBase(c).Role(u.RoleTab).Label(name).Tooltip(name).
+								AccessSelected(active).
 								Width(48).Height(44).Radius(10).Justify(u.Center).AlignItems(u.Center)
 							if active {
 								b = b.Background(p.RailActive)
@@ -184,7 +187,7 @@ func (a *App) rail(c *u.Context, p palette) {
 							b.Children(func() {
 								ink := p.TextMuted
 								if active {
-									ink = p.RailInk
+									ink = p.Accent
 								}
 								// FontSize sets an icon's height; it keeps the SVG's ratio.
 								u.Icon(c, it.icon).FontSize(18).TextColor(ink)

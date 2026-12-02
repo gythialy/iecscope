@@ -12,6 +12,7 @@ type palette struct {
 	Pressed    myui.Color // control under the pointer
 	Hairline   myui.Color // outline-variant: 1px separators
 	Field      myui.Color // outline: control boundary
+	OutlineVar myui.Color // outline-variant: a selected tab's border, shape only
 	Text       myui.Color // on-surface
 	TextMuted  myui.Color // on-surface-variant
 	Accent     myui.Color // primary
@@ -41,6 +42,7 @@ func paletteFor(dark bool) palette {
 			Pressed:    myui.Hex(tokenPressedDark),
 			Hairline:   myui.Hex(tokenHairDark),
 			Field:      myui.Hex(tokenOutlineDark),
+			OutlineVar: myui.Hex(tokenOutlineVarDark),
 			Text:       myui.Hex(tokenTextDark),
 			TextMuted:  myui.Hex(tokenTextMutedDark),
 			Accent:     myui.Hex(tokenPrimaryDark),
@@ -68,6 +70,7 @@ func paletteFor(dark bool) palette {
 		Pressed:    myui.Hex(tokenPressedLight),
 		Hairline:   myui.Hex(tokenHairLight),
 		Field:      myui.Hex(tokenOutlineLight),
+		OutlineVar: myui.Hex(tokenOutlineVarLight),
 		Text:       myui.Hex(tokenTextLight),
 		TextMuted:  myui.Hex(tokenTextMutedLight),
 		Accent:     myui.Hex(tokenPrimaryLight),

@@ -377,6 +377,6 @@ func redField(c *u.Context, p palette, label string, value *string) {
 func segmentedIndex(c *u.Context, p palette, label string, value *int, labels []string) {
 	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
 		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Segmented(c, value, labels...).Shrink(0)
+		segmented(c, p, value, label, labels...).Shrink(0)
 	})
 }
