@@ -80,6 +80,10 @@ run:
 plan:
 	go run . run $(PLAN)
 
+## e2e: cross-check a third-party stack (red until g60870#84 and #85 are fixed)
+e2e: build
+	cd tools/e2e && go run . -iecscope ../../$(BIN)
+
 ## screenshots: render docs/images from the real view
 screenshots:
 	go run ./tools/screenshots
@@ -106,4 +110,4 @@ site:
 clean:
 	rm -rf $(dir $(BIN)) build/
 
-.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan screenshots icons assets site clean
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan e2e screenshots icons assets site clean

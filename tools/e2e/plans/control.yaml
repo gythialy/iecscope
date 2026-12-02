@@ -1,0 +1,18 @@
+# The harness checking itself: our master against our own simulator. If this
+# fails, `make e2e` is broken rather than the two stacks disagreeing.
+name: control run
+steps:
+  - name: dial
+    connect:
+      addr: __ADDR__
+      ca: 1
+      timeout: 5s
+  - name: the simulator's single point
+    assert:
+      ioa: 1001
+      value: on
+  - name: the simulator's float
+    assert:
+      ioa: 2001
+      value: 12.48
+  - disconnect: {}
