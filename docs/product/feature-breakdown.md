@@ -542,12 +542,17 @@ is a gap, and an issue that closes without its F-IDs demonstrated is not done.
 | F9.1, F9.2 | 主窗口 | shell | every action reachable from the menu; counters match rows | #1 |
 | F9.3, F9.4, F9.5 | 设置 | shell, i18n | 5-session limit; missing key fails the build; layout survives restart | #14 |
 | F10.1, F10.2 | 模拟 | simulation | external master against it; 24 h patrol log | #18 |
-| F11.1, F11.6, F11.10 | —（无界面） | `internal/mcp` | stdio contract; stdout purity; code table | TBD |
-| F11.2, F11.5 | —（无界面） | `internal/mcp` | loopback, one case per tool; gate proven by an unchanged tx counter | TBD |
-| F11.3, F11.4 | —（无界面） | `internal/mcp` | cursor paging; deadline and state-change assertions | TBD |
-| F11.7, F11.8, F11.9 | —（无界面） | `internal/mcp` | plan parity; frame-count equality; external master | TBD |
-| F11.11, F11.12, F11.14 | —（无界面） | `internal/mcp` | notification, 401, rendered prompt text | TBD |
-| F11.13 | 设置 · Agent 访问 | settings, `internal/mcp` | the agent ledger fills alone; the window ledger and session stay untouched | TBD |
+| F11.1, F11.6, F11.10 | —（无界面） | `internal/mcp` | stdio contract; stdout purity; code table | #31 |
+| F11.2, F11.5 | —（无界面） | `internal/mcp` | loopback, one case per tool; gate proven by an unchanged tx counter | #31 |
+| F11.3, F11.4 | —（无界面） | `internal/mcp` | cursor paging; deadline and state-change assertions | #31 |
+| F11.7, F11.8, F11.9 | —（无界面） | `internal/mcp` | plan parity; frame-count equality; external master | #31 |
+| F11.11, F11.12, F11.14 | —（无界面） | `internal/mcp` | notification, 401, rendered prompt text | #31 |
+| F11.13 | 设置 · Agent 访问 | settings, `internal/mcp` | the agent ledger fills alone; the window ledger and session stay untouched | #31 |
+
+The F11 rows point at #31, the change that added the MCP server over stdio and
+HTTP; the acceptance behind each row is `internal/mcp/*_test.go` — the stdio
+purity scan, the read-only gate, paging, `plan_run` parity, record/replay, the
+simulator, the HTTP 401 and non-loopback refusals, and the rendered prompts.
 
 The loopback harness itself is #4: it is the acceptance source every row above
 leans on, so it lands before the panels that depend on it.
