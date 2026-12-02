@@ -98,8 +98,12 @@ assets: icons
 	rsvg-convert -w 512 -h 512 tools/banner/mark.svg -o .github/assets/icon.png
 	cp tools/banner/mark.svg .github/assets/mark.svg
 
+## site: serve the GitHub Pages landing page at http://127.0.0.1:8000
+site:
+	python3 -m http.server 8000 --directory docs
+
 ## clean: remove build output
 clean:
 	rm -rf $(dir $(BIN)) build/
 
-.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan screenshots icons assets clean
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan screenshots icons assets site clean

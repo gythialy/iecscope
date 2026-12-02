@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iecscope — IEC 60870-5-101/104 test client</title>
+<meta name="description" content="A desktop test client for IEC 60870-5-101/104 commissioning, acceptance and protocol debugging. Live ledger, byte-level dissection, commands and plans on macOS, Windows and Linux.">
+<link rel="canonical" href="https://gythialy.github.io/iecscope/">
+<link rel="alternate" hreflang="en" href="https://gythialy.github.io/iecscope/">
+<link rel="alternate" hreflang="zh-Hans" href="https://gythialy.github.io/iecscope/zh/">
+<link rel="alternate" hreflang="x-default" href="https://gythialy.github.io/iecscope/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="iecscope — IEC 60870-5-101/104 test client">
+<meta property="og:description" content="See every frame. Prove every point. A desktop test client for commissioning, acceptance and protocol debugging.">
+<meta property="og:url" content="https://gythialy.github.io/iecscope/">
+<meta property="og:image" content="https://gythialy.github.io/iecscope/images/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f4f7f9">
+<link rel="icon" href="images/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>
+(function () {
+  try {
+    var q = new URLSearchParams(location.search).get("theme");
+    var t = (q === "dark" || q === "light") ? q : localStorage.getItem("iecscope-theme");
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+  } catch (err) {
+    document.documentElement.dataset.theme = "light";
+  }
+})();
+</script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="./" aria-label="iecscope home">
+      <span class="mark" aria-hidden="true">is</span><b>iecscope</b>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#product">Product</a>
+      <a href="#plans">Plans</a>
+      <a href="https://github.com/gythialy/iecscope/tree/main/docs">Docs</a>
+      <a href="https://github.com/gythialy/iecscope">GitHub</a>
+    </nav>
+    <div class="nav-right">
+      <div class="lang" aria-label="Language">
+        <span class="on" aria-current="page">🇺🇸 English</span>
+        <span aria-hidden="true">·</span>
+        <a href="zh/" hreflang="zh-Hans" lang="zh-CN" aria-label="Switch to 简体中文">🇨🇳 简体中文</a>
+      </div>
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle
+              data-label-light="Switch to light theme" data-label-dark="Switch to dark theme"
+              aria-label="Switch to dark theme" aria-pressed="false">
+        <svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+        <svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div>
+      <div class="eyebrow">IEC 60870-5-101/104 · desktop test client</div>
+      <h1>See every frame.<br><span class="accent">Prove every point.</span></h1>
+      <p class="lede">A test client for commissioning, acceptance and protocol debugging.
+        Live ledger, byte-level dissection, commands and plans — on macOS, Windows and Linux.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/gythialy/iecscope/releases">Download for macOS</a>
+        <a class="btn ghost" href="https://github.com/gythialy/iecscope/tree/main/docs">Read the docs</a>
+      </div>
+      <div class="meta">
+        <span>MIT</span><span class="dot"></span><span>v0.1.0</span><span class="dot"></span>
+        <span>No account</span><span class="dot"></span><span>Offline by default</span>
+      </div>
+    </div>
+    <figure class="shot">
+      <div class="shot-frame">
+        <img class="shot-light" src="images/workspace-light.png" width="1440" height="900"
+             alt="The iecscope workspace: connection strip, telegram ledger and inspector">
+        <img class="shot-dark" src="images/workspace-dark.png" width="1440" height="900"
+             alt="The iecscope workspace in dark mode">
+      </div>
+      <figcaption class="shot-cap"><span>Live ledger · selected frame · inspector</span><span class="mono">1440 × 900</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="facts wrap" aria-label="At a glance">
+    <div class="fact"><b>62</b><span>acceptance features, one contract</span></div>
+    <div class="fact"><b>3</b><span>carriers: TCP, TLS, serial</span></div>
+    <div class="fact"><b>1</b><span>MCP endpoint for an agent</span></div>
+  </section>
+
+  <section class="section wrap" id="product">
+    <div class="section-h">
+      <div class="eyebrow">The bench, not a dashboard</div>
+      <h2>Three things you do all day.</h2>
+      <p>Everything else is in the way. The window is the wire, the frame and the result.</p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <div class="ico-box"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+        <h3>Read the wire</h3>
+        <p>A live ledger of every sent and received frame: direction, type, COT, CA, IOA, length and a summary. Filter, pause, select.</p>
+      </article>
+      <article class="card">
+        <div class="ico-box"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7M4 12h16M4 19h7"/><path d="M15 5l5 5-5 5"/></svg></div>
+        <h3>Open a frame</h3>
+        <p>Byte-level dissection with offsets, raw bytes and the meaning of each field. Compare two frames side by side.</p>
+      </article>
+      <article class="card">
+        <div class="ico-box"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l4 4-4 4"/><path d="M12 16h7"/></svg></div>
+        <h3>Send with confidence</h3>
+        <p>Interrogation, read, clock sync, single and setpoint commands with select-before-execute; one result line per call.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section wrap" id="plans">
+    <div class="split">
+      <div class="copy">
+        <div class="eyebrow">Plans and agents</div>
+        <h2>Script the run,<br>not the clicks.</h2>
+        <p>A YAML plan connects, interrogates, waits for a change, sends and asserts. The same capabilities are available over MCP, read-only by default.</p>
+        <ul class="list">
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Exit code first.</b> A plan is a test, not a report.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Await, don't sleep.</b> The server holds the wait and returns the frame that matched.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Simulate both ends.</b> Run an outstation and patrol it unattended.</span></li>
+        </ul>
+      </div>
+      <div class="code">
+        <div class="code-h"><span class="dot" aria-hidden="true"></span><span>acceptance.yaml</span></div>
+        <pre><span class="c"># one command, one verdict</span>
+<span class="k">steps</span>:
+  - <span class="k">connect</span>: { <span class="k">addr</span>: 127.0.0.1:2404, <span class="k">ca</span>: 1 }
+  - <span class="k">interrogate</span>: { <span class="k">qoi</span>: 20 }
+  - <span class="k">await</span>: { <span class="k">ioa</span>: 2001, <span class="k">changed</span>: true, <span class="k">timeout</span>: 5s }
+  - <span class="k">command</span>: { <span class="k">kind</span>: single, <span class="k">ioa</span>: 5001, <span class="k">value</span>: on, <span class="k">sbe</span>: true }
+  - <span class="k">assert</span>: { <span class="k">ioa</span>: 5001, <span class="k">value</span>: on }</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="download">
+    <div class="cta">
+      <div>
+        <h2>Bring it to the bench.</h2>
+        <p>Build the MVP, run a plan, or point an agent at the MCP endpoint.</p>
+      </div>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/gythialy/iecscope/releases">Download for macOS</a>
+        <a class="btn ghost" href="https://github.com/gythialy/iecscope" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer wrap">
+  <a class="brand" href="./" aria-label="iecscope home"><span class="mark" aria-hidden="true">is</span><b>iecscope</b></a>
+  <span>MIT</span>
+  <span class="grow"></span>
+  <a href="https://github.com/gythialy/iecscope/tree/main/docs">Docs</a>
+  <a href="https://github.com/gythialy/iecscope">GitHub</a>
+  <a class="changelog" href="https://github.com/gythialy/iecscope/releases">Changelog</a>
+  <span class="mono">101 / 104</span>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

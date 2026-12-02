@@ -76,6 +76,22 @@ make assets        # icons plus .github/assets/banner.png, social-preview.png, m
 Sources live in `tools/banner/`; both targets need `rsvg-convert`. The social
 preview is uploaded by hand in the repository settings (GitHub has no API for it).
 
+## Landing page
+
+```bash
+make site          # http://127.0.0.1:8000
+```
+
+The page is static: `docs/index.html` (English), `docs/zh/index.html` (Chinese),
+`docs/styles.css`, `docs/app.js` and `docs/images/`. `docs/.nojekyll` keeps the
+folder from being processed by Jekyll. GitHub Pages serves the `main` branch,
+`/docs`; the design canvas is `artifacts/iecscope-落地页/project/`.
+
+The language switch is two real pages with `hreflang`, not a client-side swap.
+The theme toggle stores its choice in `localStorage`; without one the page
+follows `prefers-color-scheme`. Both pages use the same stylesheet and the same
+tokens as the app; do not introduce a second palette for the site.
+
 ## Conventions
 
 - Commits: `scope: what changed`, English, imperative, no trailing period; see

@@ -9,6 +9,8 @@ A cross-platform IEC 60870-5-101/104 test client for macOS, Windows and Linux,
 built on [g60870](https://github.com/gythialy/g60870) and
 [MyGo](https://github.com/egoist/mygo).
 
+**Website:** [English](https://gythialy.github.io/iecscope/) · [简体中文](https://gythialy.github.io/iecscope/zh/)
+
 **Status: working MVP.** The protocol, ledger, command centre, file transfer,
 redundancy, simulation, YAML plans, MCP access and the main window are
 implemented. The remaining work is UI alignment with the approved canvas

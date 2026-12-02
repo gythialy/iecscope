@@ -25,3 +25,7 @@ When two documents disagree, the more specific one wins:
 The design canvas lives in `artifacts/iecscope-mvp-桌面界面/project/`; it is the
 visual source, and `DIRECTION.md` / `CONTRAST.md` are its evidence. A screen that
 is not on the canvas is not implemented — draw it first.
+
+The GitHub Pages landing page lives in `index.html` (English) and `zh/index.html`
+(Chinese). Its design canvas is `artifacts/iecscope-落地页/project/`; `make site`
+serves the page locally at `http://127.0.0.1:8000`.
