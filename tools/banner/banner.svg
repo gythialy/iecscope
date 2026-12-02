@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <rect width="1280" height="640" fill="#0d1215"/>
+  <g stroke="#1b2226" stroke-width="1">
+    <path d="M0 96h1280M0 160h1280M0 224h1280M0 288h1280M0 352h1280M0 416h1280M0 480h1280M0 544h1280"/>
+  </g>
+
+  <g transform="translate(96 92)">
+    <rect width="120" height="120" rx="28" fill="#00658e"/>
+    <text x="60" y="64" text-anchor="middle" dominant-baseline="central"
+          font-family="-apple-system, 'SF Pro Display', 'Segoe UI', Inter, sans-serif"
+          font-size="60" font-weight="700" fill="#ffffff" letter-spacing="-2">is</text>
+  </g>
+
+  <text x="96" y="306" font-family="-apple-system, 'SF Pro Display', 'Segoe UI', Inter, sans-serif"
+        font-size="88" font-weight="700" fill="#e2e8ea" letter-spacing="-3">iecscope</text>
+  <text x="96" y="360" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Inter, sans-serif"
+        font-size="28" fill="#aeb9be">IEC 60870-5-101/104 test client</text>
+  <text x="96" y="398" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Inter, sans-serif"
+        font-size="22" fill="#aeb9be">macOS · Windows · Linux</text>
+  <text x="96" y="438" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Inter, sans-serif"
+        font-size="22" fill="#7fd0f0">live ledger · byte-level dissection · commands · MCP</text>
+
+  <g font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="20" fill="#e2e8ea">
+    <rect x="96" y="492" width="176" height="48" rx="24" fill="#1b2226" stroke="#2b353b"/>
+    <text x="184" y="516" text-anchor="middle" dominant-baseline="central">live ledger</text>
+    <rect x="288" y="492" width="196" height="48" rx="24" fill="#1b2226" stroke="#2b353b"/>
+    <text x="386" y="516" text-anchor="middle" dominant-baseline="central">byte-level view</text>
+    <rect x="500" y="492" width="214" height="48" rx="24" fill="#1b2226" stroke="#2b353b"/>
+    <text x="607" y="516" text-anchor="middle" dominant-baseline="central">MCP for agents</text>
+  </g>
+
+  <g transform="translate(790 132)">
+    <rect width="394" height="376" rx="18" fill="#141a1e" stroke="#2b353b"/>
+    <rect x="0" y="0" width="394" height="44" rx="18" fill="#1b2226"/>
+    <rect x="0" y="26" width="394" height="18" fill="#1b2226"/>
+    <circle cx="24" cy="22" r="5" fill="#7fd79e"/>
+    <text x="40" y="22" dominant-baseline="central" font-family="-apple-system, 'SF Pro Text', sans-serif"
+          font-size="15" font-weight="600" fill="#e2e8ea">RTU-1 · 104</text>
+    <text x="352" y="22" dominant-baseline="central" text-anchor="end"
+          font-family="-apple-system, 'SF Pro Text', sans-serif" font-size="14" fill="#aeb9be">ready</text>
+
+    <g font-family="'SF Mono', ui-monospace, Menlo, monospace" font-size="14">
+      <text x="24" y="78" fill="#aeb9be">10:24:31.482</text>
+      <text x="150" y="78" fill="#8ad3f2" font-weight="700">TX</text>
+      <text x="196" y="78" fill="#e2e8ea">C_SC_NA_1</text>
+      <text x="330" y="78" fill="#aeb9be">合</text>
+
+      <text x="24" y="114" fill="#aeb9be">10:24:31.486</text>
+      <text x="150" y="114" fill="#8ad3f2" font-weight="700">RX</text>
+      <text x="196" y="114" fill="#e2e8ea">C_SC_NA_1</text>
+      <text x="330" y="114" fill="#aeb9be">确认</text>
+
+      <text x="24" y="150" fill="#aeb9be">10:24:31.501</text>
+      <text x="150" y="150" fill="#8ad3f2" font-weight="700">TX</text>
+      <text x="196" y="150" fill="#e2e8ea">C_IC_NA_1</text>
+      <text x="330" y="150" fill="#aeb9be">总召</text>
+
+      <text x="24" y="186" fill="#aeb9be">10:24:31.512</text>
+      <text x="150" y="186" fill="#aeb9be" font-weight="700">RX</text>
+      <text x="196" y="186" fill="#e2e8ea">M_SP_NA_1</text>
+      <text x="330" y="186" fill="#aeb9be">合</text>
+
+      <text x="24" y="222" fill="#aeb9be">10:24:31.513</text>
+      <text x="150" y="222" fill="#aeb9be" font-weight="700">RX</text>
+      <text x="196" y="222" fill="#e2e8ea">M_ME_TF_1</text>
+      <text x="330" y="222" fill="#e2e8ea">12.48</text>
+
+      <text x="24" y="258" fill="#aeb9be">10:24:31.517</text>
+      <text x="150" y="258" fill="#aeb9be" font-weight="700">RX</text>
+      <text x="196" y="258" fill="#e2e8ea">C_IC_NA_1</text>
+      <text x="330" y="258" fill="#aeb9be">结束</text>
+
+      <text x="24" y="294" fill="#aeb9be">10:24:38.204</text>
+      <text x="150" y="294" fill="#8ad3f2" font-weight="700">TX</text>
+      <text x="196" y="294" fill="#e2e8ea">C_SC_NA_1</text>
+      <text x="330" y="294" fill="#aeb9be">选中</text>
+
+      <text x="24" y="330" fill="#aeb9be">10:24:38.412</text>
+      <text x="150" y="330" fill="#8ad3f2" font-weight="700">TX</text>
+      <text x="196" y="330" fill="#e2e8ea">C_SC_NA_1</text>
+      <text x="330" y="330" fill="#aeb9be">执行</text>
+    </g>
+
+    <rect x="0" y="348" width="394" height="1" fill="#2b353b"/>
+    <text x="24" y="362" dominant-baseline="central" font-family="-apple-system, 'SF Pro Text', sans-serif"
+          font-size="13" fill="#aeb9be">4 812 frames · 0 dropped</text>
+  </g>
+</svg>

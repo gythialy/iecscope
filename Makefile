@@ -80,8 +80,26 @@ run:
 plan:
 	go run . run $(PLAN)
 
+## screenshots: render docs/images from the real view
+screenshots:
+	go run ./tools/screenshots
+
+## icons: render resources/icon.png, the app icon mygo build turns into .icns/.ico
+icons:
+	@command -v rsvg-convert >/dev/null || { echo "rsvg-convert not found; install librsvg"; exit 1; }
+	@mkdir -p resources
+	rsvg-convert -w 1024 -h 1024 tools/banner/mark.svg -o resources/icon.png
+
+## assets: regenerate .github/assets and the app icon (requires rsvg-convert)
+assets: icons
+	@mkdir -p .github/assets
+	rsvg-convert -w 2560 -h 1280 tools/banner/banner.svg -o .github/assets/banner.png
+	rsvg-convert -w 1280 -h 640 tools/banner/banner.svg -o .github/assets/social-preview.png
+	rsvg-convert -w 512 -h 512 tools/banner/mark.svg -o .github/assets/icon.png
+	cp tools/banner/mark.svg .github/assets/mark.svg
+
 ## clean: remove build output
 clean:
 	rm -rf $(dir $(BIN)) build/
 
-.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan clean
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan screenshots icons assets clean
