@@ -1,7 +1,7 @@
 package ui
 
-// Type scale from the canvas: a notebook-density engineering tool, so body is
-// 13 and data is 12 rather than M3's 14/16 default ladder.
+// Type scale from the canvas: a notebook-density engineering tool. The values
+// are the project's own (docs/design/contract.json), not a platform default.
 const (
 	typeTitle   = 15   // window title, panel heading
 	typeBody    = 13   // rows, buttons, body copy

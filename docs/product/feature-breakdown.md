@@ -445,7 +445,7 @@ wrong one, and its tests are flaky by construction.
 
 ## 3. UI handoff → design-router
 
-| Screen/flow | Feature IDs | States to cover | M3 semantic roles (candidate) |
+| Screen/flow | Feature IDs | States to cover | Semantic roles (project tokens) |
 | ----------- | ----------- | --------------- | ----------------------------- |
 | Main window (connection bar + ledger + status bar) | F2.1–F2.4, F9.1, F9.2, F9.4 | disconnected / connecting / ready / degraded / paused / empty ledger / 5 tabs | surface, outline, status |
 | Connection panel | F1.1–F1.4, F1.6 | empty / invalid / device busy / no permission / device hot-plugged / connect failed | input, error, supporting-text |

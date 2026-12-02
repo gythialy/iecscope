@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "track": "ui",
+  "stack": "mygo",
+  "stackSkills": ["mygo-usage", "mygo-components"],
+  "baseline": "none",
+  "canvas": {
+    "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
+    "dir": "artifacts/iecscope-mvp-桌面界面/project",
+    "hash": "sha256:e274a29ddb78f7c528e8d2776a9c9316d080ab88cbfcdf88913571142b123746"
+  },
+  "emit": {
+    "css": "docs/design/tokens.css",
+    "goTest": "ui/contract_gen_test.go",
+    "goPackage": "ui"
+  },
+  "artboards": [
+    { "id": "workspace-light", "size": [1440, 900], "theme": "light" },
+    { "id": "connect-light", "size": [1440, 900], "theme": "light" },
+    { "id": "detail-light", "size": [1440, 900], "theme": "light" },
+    { "id": "commands-light", "size": [1440, 900], "theme": "light" },
+    { "id": "objects-light", "size": [1440, 900], "theme": "light" },
+    { "id": "states-light", "size": [1440, 900], "theme": "light" },
+    { "id": "settings-light", "size": [1440, 900], "theme": "light" },
+    { "id": "workspace-dark", "size": [1440, 900], "theme": "dark" },
+    { "id": "connect-dark", "size": [1440, 900], "theme": "dark" },
+    { "id": "detail-dark", "size": [1440, 900], "theme": "dark" },
+    { "id": "commands-dark", "size": [1440, 900], "theme": "dark" },
+    { "id": "objects-dark", "size": [1440, 900], "theme": "dark" },
+    { "id": "states-dark", "size": [1440, 900], "theme": "dark" },
+    { "id": "settings-dark", "size": [1440, 900], "theme": "dark" }
+  ],
+  "tokens": {
+    "bg": {
+      "light": "#f4f7f9",
+      "dark": "#0d1215",
+      "go": ["tokenPageLight", "tokenPageDark"],
+      "platform": "palette.Surface（页面底）",
+      "verify": ["V1", "V2"]
+    },
+    "surface": {
+      "light": "#ffffff",
+      "dark": "#141a1e",
+      "go": ["tokenSurfaceLight", "tokenSurfaceDark"],
+      "platform": "palette.Panel（面板、表格面、卡片）",
+      "verify": ["V1", "V2"]
+    },
+    "surface-2": {
+      "light": "#eef2f5",
+      "dark": "#1b2226",
+      "go": ["tokenSunkenLight", "tokenSunkenDark"],
+      "platform": "palette.Sunken（连接条、表头、状态栏）",
+      "verify": ["V1", "V2"]
+    },
+    "surface-3": {
+      "light": "#e3eaee",
+      "dark": "#232b31",
+      "go": ["tokenPressedLight", "tokenPressedDark"],
+      "platform": "palette.Pressed（按压态；E-1 暂未使用）",
+      "verify": ["V1"]
+    },
+    "on-surface": {
+      "light": "#0f1518",
+      "dark": "#e2e8ea",
+      "go": ["tokenTextLight", "tokenTextDark"],
+      "platform": "palette.Text",
+      "verify": ["V1", "V2"]
+    },
+    "on-surface-var": {
+      "light": "#475258",
+      "dark": "#aeb9be",
+      "go": ["tokenTextMutedLight", "tokenTextMutedDark"],
+      "platform": "palette.TextMuted（说明、次要文字）",
+      "verify": ["V1", "V2"]
+    },
+    "outline": {
+      "light": "#6a757b",
+      "dark": "#88939a",
+      "go": ["tokenOutlineLight", "tokenOutlineDark"],
+      "platform": "palette.Field；theme.Border",
+      "verify": ["V1", "V2"]
+    },
+    "outline-var": {
+      "light": "#c6d0d5",
+      "dark": "#3a444a",
+      "go": ["tokenOutlineVarLight", "tokenOutlineVarDark"],
+      "platform": "次要控件描边（未单独进 palette）",
+      "verify": ["V1"]
+    },
+    "primary": {
+      "light": "#00658e",
+      "dark": "#7fd0f0",
+      "go": ["tokenPrimaryLight", "tokenPrimaryDark"],
+      "platform": "palette.Accent（强调、选中图标、主按钮）",
+      "verify": ["V1", "V2"]
+    },
+    "on-primary": {
+      "light": "#ffffff",
+      "dark": "#00344a",
+      "go": ["tokenOnPrimaryLight", "tokenOnPrimaryDark"],
+      "platform": "palette.OnAccent",
+      "verify": ["V1", "V2"]
+    },
+    "primary-container": {
+      "light": "#c6e7fa",
+      "dark": "#004c6b",
+      "go": ["tokenPrimaryContainerLight", "tokenPrimaryContainerDark"],
+      "platform": "未接入（E-2）",
+      "verify": ["V1"]
+    },
+    "on-primary-container": {
+      "light": "#001e2c",
+      "dark": "#c6e7fa",
+      "go": ["tokenOnPrimaryContainerLight", "tokenOnPrimaryContainerDark"],
+      "platform": "未接入（E-2）",
+      "verify": ["V1"]
+    },
+    "secondary-container": {
+      "light": "#dbe4e8",
+      "dark": "#2a3439",
+      "go": ["tokenSecondaryContainerLight", "tokenSecondaryContainerDark"],
+      "platform": "未接入；画布用于选中 rail / tab（Phase 1）",
+      "verify": ["V1", "V5"]
+    },
+    "on-secondary-container": {
+      "light": "#141c20",
+      "dark": "#dce5e9",
+      "go": ["tokenOnSecondaryContainerLight", "tokenOnSecondaryContainerDark"],
+      "platform": "未接入；画布用于选中 rail / tab 文字（Phase 1）",
+      "verify": ["V1", "V2"]
+    },
+    "ok": {
+      "light": "#17653a",
+      "dark": "#7fd79e",
+      "go": ["tokenOkLight", "tokenOkDark"],
+      "platform": "palette.Success",
+      "verify": ["V1", "V2"]
+    },
+    "ok-container": {
+      "light": "#c4efd6",
+      "dark": "#0d3a23",
+      "go": ["tokenOkContainerLight", "tokenOkContainerDark"],
+      "platform": "palette.OkBG（状态 chip 底）",
+      "verify": ["V1", "V2"]
+    },
+    "on-ok-container": {
+      "light": "#063a1c",
+      "dark": "#b6f0cc",
+      "go": ["tokenOnOkContainerLight", "tokenOnOkContainerDark"],
+      "platform": "palette.OkInk（状态 chip 字）",
+      "verify": ["V1", "V2"]
+    },
+    "warn": {
+      "light": "#7a4d00",
+      "dark": "#f3c06b",
+      "go": ["tokenWarnLight", "tokenWarnDark"],
+      "platform": "palette.Warning",
+      "verify": ["V1", "V2"]
+    },
+    "warn-container": {
+      "light": "#ffe6b5",
+      "dark": "#3f2a00",
+      "go": ["tokenWarnContainerLight", "tokenWarnContainerDark"],
+      "platform": "palette.WarnBG",
+      "verify": ["V1", "V2"]
+    },
+    "on-warn-container": {
+      "light": "#3f2800",
+      "dark": "#ffe0a8",
+      "go": ["tokenOnWarnContainerLight", "tokenOnWarnContainerDark"],
+      "platform": "palette.WarnInk",
+      "verify": ["V1", "V2"]
+    },
+    "err": {
+      "light": "#b3261e",
+      "dark": "#ffb4ab",
+      "go": ["tokenErrLight", "tokenErrDark"],
+      "platform": "palette.Danger",
+      "verify": ["V1", "V2"]
+    },
+    "err-container": {
+      "light": "#f9dedc",
+      "dark": "#5f120d",
+      "go": ["tokenErrContainerLight", "tokenErrContainerDark"],
+      "platform": "palette.ErrBG",
+      "verify": ["V1", "V2"]
+    },
+    "on-err-container": {
+      "light": "#5f120d",
+      "dark": "#ffdad6",
+      "go": ["tokenOnErrContainerLight", "tokenOnErrContainerDark"],
+      "platform": "palette.ErrInk",
+      "verify": ["V1", "V2"]
+    },
+    "accent-tx": {
+      "light": "#00527a",
+      "dark": "#8ad3f2",
+      "go": ["tokenTxLight", "tokenTxDark"],
+      "platform": "palette.Tx（发送方向）",
+      "verify": ["V1", "V2"]
+    },
+    "accent-rx": {
+      "light": "#475258",
+      "dark": "#aeb9be",
+      "go": ["tokenRxLight", "tokenRxDark"],
+      "platform": "palette.Rx（接收方向）",
+      "verify": ["V1", "V2"]
+    },
+    "select": {
+      "light": "#dceefb",
+      "dark": "#143543",
+      "go": ["tokenSelectionLight", "tokenSelectionDark"],
+      "platform": "palette.Selection（选中行）",
+      "verify": ["V1", "V2"]
+    },
+    "row-hover": {
+      "light": "#f2f7fa",
+      "dark": "#1a2226",
+      "go": ["tokenRowHoverLight", "tokenRowHoverDark"],
+      "platform": "未接入（行悬停，Phase 1）",
+      "verify": ["V1", "V5"]
+    },
+    "hair": {
+      "light": "#dbe3e8",
+      "dark": "#2b353b",
+      "go": ["tokenHairLight", "tokenHairDark"],
+      "platform": "palette.Hairline（1px 分隔线）",
+      "verify": ["V1"]
+    }
+  },
+  "geometry": {
+    "topbarHeight": { "value": 48, "go": "topbarHeight" },
+    "stripHeight": { "value": 44, "go": "stripHeight" },
+    "filterHeight": { "value": 42, "go": "filterHeight" },
+    "statusHeight": { "value": 28, "go": "statusHeight" },
+    "rowHeight": { "value": 30, "go": "rowHeight" },
+    "headerHeight": { "value": 28, "go": "headerHeight" },
+    "railWidth": { "value": 72, "go": "railWidth" },
+    "inspectorWide": { "value": 388, "go": "inspectorWide" },
+    "cardRadius": { "value": 12, "go": "cardRadius" },
+    "fieldRadius": { "value": 8, "go": "fieldRadius" },
+    "settingsCardWidth": { "value": 900, "go": "settingsCardWidth" },
+    "settingsLabelWidth": { "value": 210, "go": "settingsLabelWidth" },
+    "asideMinWidth": { "value": 1280, "go": "asideMinWidth" }
+  },
+  "typography": {
+    "title": { "size": 15, "weight": 650, "lineHeight": 20 },
+    "body": { "size": 13, "weight": 400, "lineHeight": 19 },
+    "data": { "size": 12, "weight": 400, "lineHeight": 17 },
+    "caption": { "size": 12.5, "weight": 600, "lineHeight": 18 },
+    "hint": { "size": 11.5, "weight": 400, "lineHeight": 16 },
+    "label": { "size": 11, "weight": 600, "lineHeight": 15 }
+  },
+  "states": ["idle", "connecting", "ready", "degraded", "closed", "paused"],
+  "contrast": {
+    "pairs": [
+      ["on-surface", "surface", 4.5],
+      ["on-surface-var", "surface", 4.5],
+      ["on-surface-var", "surface-2", 4.5],
+      ["on-surface", "bg", 4.5],
+      ["on-surface-var", "bg", 4.5],
+      ["primary", "surface", 4.5],
+      ["on-primary", "primary", 4.5],
+      ["on-primary-container", "primary-container", 4.5],
+      ["on-secondary-container", "secondary-container", 4.5],
+      ["on-ok-container", "ok-container", 4.5],
+      ["on-warn-container", "warn-container", 4.5],
+      ["on-err-container", "err-container", 4.5],
+      ["accent-tx", "surface", 4.5],
+      ["accent-rx", "surface", 4.5],
+      ["on-surface", "select", 4.5],
+      ["on-surface", "surface-2", 4.5]
+    ]
+  },
+  "exceptions": [
+    "E-1", "E-2", "E-3", "E-4", "E-9",
+    "E-10", "E-11", "E-12", "E-13", "E-14", "E-15", "E-16", "E-17", "E-18"
+  ],
+  "why": {
+    "tokens": "取自已批准画布 board.css 的 .light/.dark 两块；改值先改画布，再改这里，再 emit。",
+    "geometry": "画布固定值加实现自定值（表头 28 为 E-3）；只收整数。",
+    "baseline": "none：项目自有 token，不引用 M3/HIG 或其他设计系统。"
+  }
+}

@@ -1,6 +1,6 @@
 /* iecscope — MVP 桌面界面画板
-   M3 基线（surface/outline/state 语义），密度按工程工具收紧：
-   行高 30、表格 12px mono、顶栏 48、状态栏 28。 */
+   自有 token 体系（surface/outline/state 语义），不引用外部设计系统；
+   密度按工程工具收紧：行高 30、表格 12px mono、顶栏 48、状态栏 28。 */
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }

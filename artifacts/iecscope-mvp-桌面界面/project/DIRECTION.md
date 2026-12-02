@@ -5,27 +5,28 @@
 `docs/product/feature-breakdown.md` 里 MVP 那一批（22 个 F-ID）的界面设计稿。
 7 屏 × 明暗 = 14 块画板，全部按 1440×820 的桌面窗口排布，窗口以外的东西不画。
 
-## 基线
+## 视觉体系
 
-- **Material Design 3 语义**：surface / surface-container / outline / primary / error
-  五层角色，状态色用 container + on-container 成对取，不自己造第三套颜色。
-- **密度按工程工具收紧**：M3 默认的行高与间距对报文表太松。
-  顶栏 48、连接条 44、状态栏 28、表格行 30、字段高 30。
+- **自有 token 体系**：颜色只用 `board.css` 的 `.light` / `.dark` 两套取值，
+  角色名是项目自己的（page / panel / sunken / outline / text / primary / error …）。
+  不引用外部设计系统，也不存在「偏离某规范」的例外。
+- **密度按工程工具定**：顶栏 48、连接条 44、状态栏 28、表格行 30、字段高 30。
 - **字体**：UI 用系统无衬线（SF Pro / Segoe UI / Inter），数据一律等宽
   （SF Mono / JetBrains Mono）。协议类型、IOA、hex、时标必须是等宽，
   对不齐就没法逐字节核对。
-- **不引入第三方设计系统**：没有可借的品牌，直接建一套 24 个 token 的最小系统，
-  写在 `board.css` 的 `.light` / `.dark` 两个块里。
+- **一套最小系统**：27 个颜色 token + 13 个尺寸 token + 6 档字号，
+  写在 `board.css` 的 `.light` / `.dark` 两个块里；实现侧唯一真源是
+  `docs/design/contract.json`。
 
-## 与 M3 的偏离（项目级例外，逐条给理由）
+## 密度与取舍（项目决定）
 
-| 偏离 | 理由 |
+| 决定 | 理由 |
 | --- | --- |
-| 导航栏宽 72px（M3 navigation rail 80px） | 桌面端每 8px 都是表格宽度；图标仍是 48×44 命中区，未缩小可点面积 |
-| 表格行高 30px（M3 list item 最小 56px） | 报文账本要一屏看 20+ 帧；行不是列表项，是数据网格，M3 data table 允许紧凑 |
-| 正文 13px（M3 body 14px） | 同为密度取舍；等宽数据用 12px，仍 ≥11px 下限 |
+| 导航栏宽 72px | 桌面端每 8px 都是表格宽度；图标仍是 48×44 命中区，未缩小可点面积 |
+| 表格行高 30px | 报文账本要一屏看 20+ 帧；行是数据网格，不是列表项 |
+| 正文 13px、等宽数据 12px | 工程工具密度；最小字号 11px |
 | 无浮动操作按钮（FAB） | 主操作是「连接」与「执行命令」，都在固定工具条上，FAB 会遮挡账本 |
-| 状态色自带 success 组 | M3 只有 error 语义；成功/警告是协议工具的判断刚需，按同一套 container 规则补两组 |
+| 状态色自带 success / warn 两组 | 成功与警告是协议判断的刚需，错误不是唯一需要表达的状态 |
 
 ## 每屏对应哪些功能
 
