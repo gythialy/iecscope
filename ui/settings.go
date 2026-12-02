@@ -124,12 +124,12 @@ func (a *App) short(c *u.Context, p palette, caption i18n.Key, value *string, ke
 
 func (a *App) protocolRows(c *u.Context, p palette, l i18n.Lang) {
 	settingsRow(c, p, i18n.T(l, i18n.FieldProtocol), i18n.T(l, i18n.DescProtocol), func() {
-		u.Segmented(c, &a.form.proto, "IEC 104", "IEC 101").
-			Label(i18n.T(l, i18n.FieldProtocol)).Shrink(0)
+		segmented(c, p, &a.form.proto, i18n.T(l, i18n.FieldProtocol), "IEC 104", "IEC 101").
+			Shrink(0)
 	})
 	settingsRow(c, p, i18n.T(l, i18n.FieldCarrier), i18n.T(l, i18n.DescCarrier), func() {
-		u.Segmented(c, &a.form.carrier, carrierLabels(l, a.form.proto)...).
-			Label(i18n.T(l, i18n.FieldCarrier)).Shrink(0)
+		segmented(c, p, &a.form.carrier, i18n.T(l, i18n.FieldCarrier),
+			carrierLabels(l, a.form.proto)...).Shrink(0)
 	})
 	if a.form.proto == proto104 && a.form.carrier == carrierSpecial {
 		a.tlsRows(c, p, l)
@@ -209,9 +209,8 @@ func (a *App) tlsRows(c *u.Context, p palette, l i18n.Lang) {
 		if a.form.skipVerify {
 			verify = 1
 		}
-		seg := u.Segmented(c, &verify,
-			i18n.T(l, i18n.VerifyStrict), i18n.T(l, i18n.VerifySkip)).
-			Label(i18n.T(l, i18n.FieldVerify)).Shrink(0)
+		seg := segmented(c, p, &verify, i18n.T(l, i18n.FieldVerify),
+			i18n.T(l, i18n.VerifyStrict), i18n.T(l, i18n.VerifySkip)).Shrink(0)
 		if seg.Changed() {
 			a.form.skipVerify = verify == 1
 		}
@@ -266,7 +265,7 @@ func segTextRow(c *u.Context, p palette, lang i18n.Lang, title, desc i18n.Key, v
 				break
 			}
 		}
-		seg := u.Segmented(c, &chosen, labels...).Shrink(0)
+		seg := segmented(c, p, &chosen, i18n.T(lang, title), labels...).Shrink(0)
 		if seg.Changed() && chosen >= 0 && chosen < len(labels) {
 			*value = labels[chosen]
 		}
@@ -275,7 +274,7 @@ func segTextRow(c *u.Context, p palette, lang i18n.Lang, title, desc i18n.Key, v
 
 func segIndexRow(c *u.Context, p palette, l i18n.Lang, title, desc i18n.Key, value *int, labels []string) {
 	settingsRow(c, p, i18n.T(l, title), i18n.T(l, desc), func() {
-		u.Segmented(c, value, labels...).Shrink(0)
+		segmented(c, p, value, i18n.T(l, title), labels...).Shrink(0)
 	})
 }
 

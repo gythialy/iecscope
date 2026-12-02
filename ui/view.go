@@ -273,9 +273,10 @@ func (a *App) brand(c *u.Context, p palette) {
 // sessionTab is the one session this build opens. The canvas draws five tabs;
 // multi-session is F9.4, still P2, so the tab area shows the one that exists.
 func (a *App) sessionTab(c *u.Context, p palette) {
-	u.Row(c).Height(30).Shrink(0).Padding(0, 10).Gap(7).Radius(8).
-		Background(p.RailActive).Border(1, p.Hairline).AlignItems(u.Center).Children(func() {
-		u.Text(c, "RTU-1").FontSize(typeCaption).Bold().TextColor(p.RailInk)
+	u.Row(c).Role(u.RoleTab).AccessSelected(true).
+		Height(tabHeight).Shrink(0).Padding(0, 10).Gap(7).Radius(8).
+		Background(p.RailActive).Border(1, p.OutlineVar).AlignItems(u.Center).Children(func() {
+		u.Text(c, "RTU-1").FontSize(typeCaption).Bold().TextColor(p.Accent)
 		u.Text(c, protocolPort(a.Sess.Proto())).FontSize(typeLabel).TextColor(p.RailInk)
 	})
 }
@@ -435,7 +436,7 @@ func (a *App) telegrams(c *u.Context, p palette, rows []ledger.Row) {
 	if len(rows) > visibleRows {
 		rows = rows[len(rows)-visibleRows:]
 	}
-	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
+	u.Column(c).Role(u.RoleTable).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
 		ObserveInput(func(ev u.InputEvent) { a.ledgerKey(ev, rows) }).Children(func() {
 		a.header(c, p)
 		u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
@@ -539,11 +540,12 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
 	selected := a.selSeq == r.Seq
 	pad := float32(8)
 	if selected {
-		// The 2px bar takes the room the padding gives back, so the cells do
-		// not move when the selection changes.
-		pad = 6
+		// The bar takes the room the padding gives back, so the cells do not
+		// move when the selection changes.
+		pad = 8 - rowBar
 	}
-	btn := u.ButtonBase(c).Key(r.Seq).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 0).
+	btn := u.ButtonBase(c).Key(r.Seq).Role(u.RoleRow).AccessSelected(selected).
+		Height(rowHeight).Shrink(0).FillWidth().Padding(0, 0).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline)
 	// Zebra follows the displayed row, not the sequence: a filter can leave
 	// only odd or only even sequences, and the canvas still alternates.
@@ -558,7 +560,7 @@ func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
 	}
 	btn.Children(func() {
 		if selected {
-			u.Column(c).Width(2).Height(rowHeight).Shrink(0).Background(p.Accent)
+			u.Column(c).Width(rowBar).Height(rowHeight).Shrink(0).Background(p.Accent)
 		}
 		u.Row(c).Grow(1).Basis(0).Height(rowHeight).Padding(0, pad).Children(func() {
 			a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)

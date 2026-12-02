@@ -66,8 +66,8 @@ func TestWorkspaceShellIsTheCanvas(t *testing.T) {
 	// The canvas gives the rail five items; the extra screens live in the
 	// topbar's menu instead of adding four more icons.
 	for _, name := range []string{"账本", "命令", "对象", "文件", "模拟"} {
-		if _, ok := tt.AccessByRole(u.RoleButton, name); !ok {
-			t.Errorf("rail has no button %q", name)
+		if _, ok := tt.AccessByRole(u.RoleTab, name); !ok {
+			t.Errorf("rail has no tab %q", name)
 		}
 	}
 
@@ -81,8 +81,8 @@ func TestWorkspaceShellIsTheCanvas(t *testing.T) {
 	}
 
 	// The rail is 48x44 inside a 72px strip.
-	if b, ok := tt.AccessByRole(u.RoleButton, "账本"); !ok || b.Bounds.W < 48 || b.Bounds.H < 44 {
-		t.Errorf("rail button = %+v, want at least 48x44", b.Bounds)
+	if b, ok := tt.AccessByRole(u.RoleTab, "账本"); !ok || b.Bounds.W < 48 || b.Bounds.H < 44 {
+		t.Errorf("rail tab = %+v, want at least 48x44", b.Bounds)
 	}
 }
 
