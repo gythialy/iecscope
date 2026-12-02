@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	u "github.com/egoist/mygo/ui"
 
@@ -12,51 +13,120 @@ import (
 	"github.com/gythialy/iecscope/internal/i18n"
 )
 
-// setsSection is F1.5: named parameter sets plus the two built-in templates.
-// An overwrite takes two presses — the second one names what it replaces — so a
-// stray click cannot destroy a set the operator tuned on site.
-func (a *App) setsSection(c *u.Context, p palette) {
-	l := a.language()
+// setsRow is F1.5: named parameter sets plus the two built-in templates. The
+// canvas gives it a select and nothing else, so choosing a set applies it; a new
+// name goes through the Save-as dialog, and an overwrite takes a second press
+// there — a stray click cannot destroy a set the operator tuned on site.
+func (a *App) setsRow(c *u.Context, p palette, l i18n.Lang) {
 	items := a.items()
+	names := make([]string, 0, len(items))
+	for _, it := range items {
+		names = append(names, it.Name)
+	}
+	if a.setName == "" && len(names) > 0 {
+		a.setName = names[0]
+	}
 
-	u.Row(c).Height(10).Shrink(0)
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.SetsTitle)).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, &a.setName).Width(200).Height(28)
-		if b := u.Button(c, a.saveLabel(l)).Shrink(0); b.Clicked() {
-			a.saveSet()
-		}
-		if b := u.Button(c, i18n.T(l, i18n.ActionLoad)).Shrink(0); b.Clicked() {
-			a.loadSet()
+	settingsRow(c, p, i18n.T(l, i18n.SetsTitle), i18n.T(l, i18n.DescSets), func() {
+		chosen := a.setName
+		u.Select(c, &chosen, names).Width(240).
+			Label(i18n.T(l, i18n.SetsTitle)).
+			OnChange(func() {
+				a.setName = chosen
+				a.loadSet()
+			})
+		if b := u.Button(c, i18n.T(l, i18n.ActionSaveAs)).Shrink(0); b.Clicked() {
+			// Save-as names a new file, so the draft starts empty: prefilling the
+			// selected set would overwrite it on one press.
+			a.saveName = ""
+			a.saveArm = ""
+			a.saveOpen = true
 		}
 		if b := u.Button(c, i18n.T(l, i18n.ActionDelete)).Shrink(0); b.Clicked() {
 			a.deleteSet()
 		}
+		grow(c)
+		hint(c, p, i18n.T(l, i18n.HintSets))
 	})
 
 	for _, it := range items {
-		item := it
-		label := item.Name
-		if item.Err != nil {
-			// A file this version cannot read stays listed and says why; hiding
-			// it would look like the set vanished.
-			u.Row(c).Height(26).Shrink(0).FillWidth().Children(func() {
-				u.Text(c, label).Width(300).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
-				u.Text(c, i18n.Tf(l, i18n.SetUnavailable, item.Err.Error())).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
-			})
+		if it.Err == nil {
 			continue
 		}
-		if b := u.Button(c, label).Shrink(0); b.Clicked() {
-			a.applySet(item.Set)
-			a.setName = item.Name
-			a.setMsg = i18n.Tf(l, i18n.SetLoaded, item.Name)
-			a.armed = ""
-		}
+		// A file this version cannot read stays listed and says why; hiding it
+		// would look like the set vanished.
+		u.Row(c).FillWidth().Padding(6, 16).Gap(8).Children(func() {
+			u.Text(c, it.Name).FontSize(typeHint).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+			u.Text(c, i18n.Tf(l, i18n.SetUnavailable, it.Err.Error())).
+				FontSize(typeHint).TextColor(p.Danger).SingleLine().Ellipsis("…")
+		})
 	}
 
 	if a.setMsg != "" {
-		u.Text(c, a.setMsg).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
+		u.Row(c).FillWidth().Padding(6, 16).Children(func() {
+			u.Text(c, a.setMsg).FontSize(typeHint).TextColor(p.Warning).SingleLine().Ellipsis("…")
+		})
 	}
+}
+
+// saveSetDialog names the new set before it is written. The name is the file
+// name, so it is trimmed here and validated by saveSet under the same rules the
+// form has: an existing name asks for a second press, which this dialog shows.
+func (a *App) saveSetDialog(c *u.Context, p palette, l i18n.Lang) {
+	if !a.saveOpen {
+		return
+	}
+	open := true
+	u.DialogBase(c, &open, func(backdrop, panel u.Element) {
+		backdrop.Background(u.RGBA(15, 21, 24, 0.42))
+		panel.Width(460).Padding(18, 20).Radius(14).Background(p.Panel).
+			Border(1, p.Hairline).Gap(10).Children(func() {
+			u.Text(c, i18n.T(l, i18n.SetSaveTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
+			u.Text(c, i18n.T(l, i18n.SetSaveHint)).FontSize(typeHint).TextColor(p.TextMuted)
+			u.TextInput(c, &a.saveName).Height(28).Label(i18n.T(l, i18n.SetSaveName))
+			if a.saveArm != "" && a.saveArm == a.saveName {
+				u.Text(c, i18n.Tf(l, i18n.SetOverwrite, a.saveName)).
+					FontSize(typeHint).TextColor(p.Danger)
+			}
+			u.Row(c).Justify(u.End).Gap(8).Padding(8, 0, 0, 0).Children(func() {
+				if u.Button(c, i18n.T(l, i18n.ActionCancel)).Clicked() {
+					a.saveOpen = false
+					a.saveArm = ""
+				}
+				label := i18n.ActionSave
+				if a.saveArm != "" && a.saveArm == a.saveName {
+					label = i18n.ActionOverwrite
+				}
+				if u.PrimaryButton(c, i18n.T(l, label)).Clicked() {
+					a.commitSaveAs()
+				}
+			})
+		})
+	})
+	if !open {
+		a.saveOpen = false
+		a.saveArm = ""
+	}
+}
+
+// commitSaveAs writes the draft name. A name that already exists arms the
+// button instead of saving; the second press is the confirmation.
+func (a *App) commitSaveAs() {
+	name := strings.TrimSpace(a.saveName)
+	if name == "" {
+		a.setMsg = i18n.T(a.language(), i18n.ErrNameFirst)
+		return
+	}
+	if a.Sets != nil && a.Sets.Exists(name) && a.saveArm != name {
+		a.saveArm = name
+		return
+	}
+	if !a.saveSet(name) {
+		return
+	}
+	a.setName = name
+	a.saveOpen = false
+	a.saveArm = ""
 }
 
 // items is the stored list followed by the templates, which are always present
@@ -69,54 +139,47 @@ func (a *App) items() []config.Item {
 	return append(out, config.Templates()...)
 }
 
-// refreshSets re-reads the directory after a write.
+// refreshSets re-reads the directory after a write. A name that no longer
+// exists is dropped, so the select never shows a set that was deleted.
 func (a *App) refreshSets() {
 	if a.Sets == nil {
 		return
 	}
 	a.setItems = a.Sets.List()
-}
-
-func (a *App) saveLabel(l i18n.Lang) string {
-	if a.armed != "" && a.armed == a.setName {
-		return i18n.T(l, i18n.ActionOverwrite)
+	if a.setName == "" {
+		return
 	}
-	return i18n.T(l, i18n.ActionSave)
+	for _, it := range a.items() {
+		if it.Name == a.setName {
+			return
+		}
+	}
+	a.setName = ""
 }
 
 // saveSet validates first: a set is a promise that these parameters work, so it
-// must not be possible to store a form the connect button would reject.
-func (a *App) saveSet() {
+// must not be possible to store a form the connect button would reject. It
+// reports whether the file was written, which is what closes the dialog.
+func (a *App) saveSet(name string) bool {
 	l := a.language()
 	if a.Sets == nil {
 		a.setMsg = i18n.T(l, i18n.ErrNoConfigDir)
-		return
-	}
-	name := a.setName
-	if name == "" {
-		a.setMsg = i18n.T(l, i18n.ErrNameFirst)
-		return
+		return false
 	}
 	host, port, sp, ok := a.validate()
 	if !ok {
 		a.setMsg = i18n.T(l, i18n.ErrParamsSave)
-		a.armed = ""
-		return
-	}
-	if a.Sets.Exists(name) && a.armed != name {
-		a.armed = name
-		a.setMsg = i18n.Tf(l, i18n.SetOverwrite, name)
-		return
+		return false
 	}
 
 	sp.Addr = fmt.Sprintf("%s:%d", host, port)
 	if err := a.Sets.Save(name, config.Set{Addr: sp.Addr, CA: sp.CA, Profile: sp.Profile}); err != nil {
 		a.setMsg = err.Error()
-		return
+		return false
 	}
-	a.armed = ""
 	a.refreshSets()
 	a.setMsg = i18n.Tf(l, i18n.SetSaved, name)
+	return true
 }
 
 func (a *App) loadSet() {
@@ -129,7 +192,6 @@ func (a *App) loadSet() {
 		}
 		a.applySet(it.Set)
 		a.setMsg = i18n.Tf(a.language(), i18n.SetLoaded, it.Name)
-		a.armed = ""
 		return
 	}
 	a.setMsg = i18n.Tf(a.language(), i18n.SetMissing, a.setName)
@@ -145,13 +207,13 @@ func (a *App) deleteSet() {
 		a.setMsg = i18n.T(a.language(), i18n.ErrSetInUse)
 		return
 	}
-	if err := a.Sets.Delete(a.setName); err != nil {
+	name := a.setName
+	if err := a.Sets.Delete(name); err != nil {
 		a.setMsg = err.Error()
 		return
 	}
 	a.refreshSets()
-	a.setMsg = i18n.Tf(a.language(), i18n.SetDeleted, a.setName)
-	a.armed = ""
+	a.setMsg = i18n.Tf(a.language(), i18n.SetDeleted, name)
 }
 
 // applySet fills the form from a stored or built-in set.

@@ -370,3 +370,13 @@ func redField(c *u.Context, p palette, label string, value *string) {
 		u.TextInput(c, value).Grow(1).Basis(0).Height(28)
 	})
 }
+
+// segmentedIndex is a labelled segmented control whose value is its index, in
+// the 30px rows this pane uses. The settings sheet has its own row shape; this
+// one stays with the pane that still draws a flat form.
+func segmentedIndex(c *u.Context, p palette, label string, value *int, labels []string) {
+	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Segmented(c, value, labels...).Shrink(0)
+	})
+}

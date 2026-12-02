@@ -84,6 +84,13 @@ func TestPaletteIsTheCanvas(t *testing.T) {
 		{"Success", "ok", func(p palette) u.Color { return p.Success }},
 		{"Tx", "accent-tx", func(p palette) u.Color { return p.Tx }},
 		{"Rx", "accent-rx", func(p palette) u.Color { return p.Rx }},
+		// State containers (F11.13's chips): fill and its own ink, per scheme.
+		{"OkBG", "ok-container", func(p palette) u.Color { return p.OkBG }},
+		{"OkInk", "on-ok-container", func(p palette) u.Color { return p.OkInk }},
+		{"WarnBG", "warn-container", func(p palette) u.Color { return p.WarnBG }},
+		{"WarnInk", "on-warn-container", func(p palette) u.Color { return p.WarnInk }},
+		{"ErrBG", "err-container", func(p palette) u.Color { return p.ErrBG }},
+		{"ErrInk", "on-err-container", func(p palette) u.Color { return p.ErrInk }},
 	}
 
 	for _, scheme := range []struct {
@@ -130,6 +137,9 @@ func TestTextPairsStayAboveAA(t *testing.T) {
 		{"rx on panel", func(p palette) u.Color { return p.Rx }, func(p palette) u.Color { return p.Panel }},
 		{"text on selection", func(p palette) u.Color { return p.OnSelection }, func(p palette) u.Color { return p.Selection }},
 		{"accent on selection", func(p palette) u.Color { return p.Accent }, func(p palette) u.Color { return p.Selection }},
+		{"ok ink on ok container", func(p palette) u.Color { return p.OkInk }, func(p palette) u.Color { return p.OkBG }},
+		{"warn ink on warn container", func(p palette) u.Color { return p.WarnInk }, func(p palette) u.Color { return p.WarnBG }},
+		{"err ink on err container", func(p palette) u.Color { return p.ErrInk }, func(p palette) u.Color { return p.ErrBG }},
 	}
 
 	for _, scheme := range []struct {

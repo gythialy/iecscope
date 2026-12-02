@@ -20,3 +20,4 @@ coverage.html
 .idea/
 .vscode/
 *.swp
+.alma-snapshots
