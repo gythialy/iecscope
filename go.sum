@@ -20,6 +20,14 @@ github.com/google/jsonschema-go v0.4.3 h1:/DBOLZTfDow7pe2GmaJNhltueGTtDKICi8V8p+
 github.com/google/jsonschema-go v0.4.3/go.mod h1:r5quNTdLOYEz95Ru18zA0ydNbBuYoo9tgaYcxEYhJVE=
 github.com/gythialy/g60870 v0.2.0 h1:dY3Q2dMtx+vIn3gY3Petrva75OsVcYkbU0umAu5BwKg=
 github.com/gythialy/g60870 v0.2.0/go.mod h1:FweUQU0TySXyIX3zrasWC6sk/45BSPMfH9bP+yxAB0A=
+github.com/gythialy/g60870 v0.2.1-0.20261202090241-9c19cf2a4990 h1:56bDyLOT6NUsTJza6ePhM/y5MmljFmNIdgJpZvXOPh4=
+github.com/gythialy/g60870 v0.2.1-0.20261202090241-9c19cf2a4990/go.mod h1:FweUQU0TySXyIX3zrasWC6sk/45BSPMfH9bP+yxAB0A=
+github.com/gythialy/g60870 v0.2.1-0.20261202093055-87a9e6ca627d h1:RVvPXEVagCknGjrlAvH1r+3601Q89Eejm/yAtlmaoDw=
+github.com/gythialy/g60870 v0.2.1-0.20261202093055-87a9e6ca627d/go.mod h1:lYDqwuB1bXBNp9rdP1BrgpQuTA9/MLkYjmMCgCdZNQc=
+github.com/gythialy/g60870 v0.2.1-0.20261202093706-fed535904aa9 h1:w/Hh9H26cFzPxJev/CFS/yATJNi/ODd/l/cF3M7X9v8=
+github.com/gythialy/g60870 v0.2.1-0.20261202093706-fed535904aa9/go.mod h1:lYDqwuB1bXBNp9rdP1BrgpQuTA9/MLkYjmMCgCdZNQc=
+github.com/gythialy/g60870 v0.2.1 h1:hrzTmw8uDxccO6yXaMTgGNe9AacQcjuBz2hhPvy6nEA=
+github.com/gythialy/g60870 v0.2.1/go.mod h1:lYDqwuB1bXBNp9rdP1BrgpQuTA9/MLkYjmMCgCdZNQc=
 github.com/klauspost/compress v1.18.7 h1:aUyZsS4kH3QTKurYhAOwAHxllVPnOthb3vPfnF1Ehjw=
 github.com/klauspost/compress v1.18.7/go.mod h1:cwPg85FWrGar70rWktvGQj8/hthj3wpl0PGDogxkrSQ=
 github.com/modelcontextprotocol/go-sdk v1.9.0 h1:XVjBrIMg82x7ff2bqwSPgRThLp4TC1lGTX74Ofaie1g=
