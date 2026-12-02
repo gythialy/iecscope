@@ -135,7 +135,7 @@ func TestTextPairsStayAboveAA(t *testing.T) {
 		{"success on panel", func(p palette) u.Color { return p.Success }, func(p palette) u.Color { return p.Panel }},
 		{"tx on panel", func(p palette) u.Color { return p.Tx }, func(p palette) u.Color { return p.Panel }},
 		{"rx on panel", func(p palette) u.Color { return p.Rx }, func(p palette) u.Color { return p.Panel }},
-		{"text on selection", func(p palette) u.Color { return p.OnSelection }, func(p palette) u.Color { return p.Selection }},
+		{"text on selection", func(p palette) u.Color { return p.Text }, func(p palette) u.Color { return p.Selection }},
 		{"accent on selection", func(p palette) u.Color { return p.Accent }, func(p palette) u.Color { return p.Selection }},
 		{"ok ink on ok container", func(p palette) u.Color { return p.OkInk }, func(p palette) u.Color { return p.OkBG }},
 		{"warn ink on warn container", func(p palette) u.Color { return p.WarnInk }, func(p palette) u.Color { return p.WarnBG }},

@@ -23,6 +23,31 @@ func commandOutcome(l i18n.Lang, o session.Outcome) string {
 	return i18n.T(l, i18n.ResultFailed)
 }
 
+// resultKind names a session result. Kinds the session does not name itself —
+// the control commands — already arrive in the window's language and pass
+// through.
+func resultKind(l i18n.Lang, kind string) string {
+	switch kind {
+	case session.KindInterrogate:
+		return i18n.T(l, i18n.ResultKindInterrogate)
+	case session.KindRead:
+		return i18n.T(l, i18n.ResultKindRead)
+	case session.KindClockSync:
+		return i18n.T(l, i18n.ResultKindClockSync)
+	case session.KindBuildSend:
+		return i18n.T(l, i18n.ResultKindBuildSend)
+	case session.KindCounter:
+		return i18n.T(l, i18n.ResultKindCounter)
+	case session.KindParamRead:
+		return i18n.T(l, i18n.ResultKindParamRead)
+	case session.KindParamWrite:
+		return i18n.T(l, i18n.ResultKindParamWrite)
+	case session.KindParamActivate:
+		return i18n.T(l, i18n.ResultKindParamActivate)
+	}
+	return kind
+}
+
 // fileOutcome names what a transfer did.
 func fileOutcome(l i18n.Lang, o filetransfer.Outcome) string {
 	switch o {

@@ -275,7 +275,7 @@ func (s *Session) ComposeHex(text string) (Frame, error) {
 func (s *Session) SendHex(ctx context.Context, text string) (Frame, error) {
 	f, err := s.ComposeHex(text)
 	if err != nil {
-		s.Record(Result{At: time.Now(), Kind: "构造发送", Target: "—", Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindBuildSend, Target: "—", Out: Refused, Detail: describe(err)})
 		return Frame{}, err
 	}
 	return f, s.SendFrame(ctx, f)
@@ -289,23 +289,23 @@ func (s *Session) SendFrame(ctx context.Context, f Frame) error {
 	m := s.Master()
 	if m == nil {
 		err := errors.New("session: not connected")
-		s.Record(Result{At: time.Now(), Kind: "构造发送", Target: f.Target(), Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindBuildSend, Target: f.Target(), Out: Refused, Detail: describe(err)})
 		return err
 	}
 	if len(f.Bytes) == 0 {
 		err := errors.New("没有可发送的字节")
-		s.Record(Result{At: time.Now(), Kind: "构造发送", Target: f.Target(), Out: Refused, Detail: err.Error()})
+		s.Record(Result{At: time.Now(), Kind: KindBuildSend, Target: f.Target(), Out: Refused, Detail: err.Error()})
 		return err
 	}
 	if len(f.Bytes) > apci.MaxASDU {
 		err := fmt.Errorf("%d 字节超过一个 104 帧的 %d 字节上限", len(f.Bytes), apci.MaxASDU)
-		s.Record(Result{At: time.Now(), Kind: "构造发送", Target: f.Target(), Out: Refused, Detail: err.Error()})
+		s.Record(Result{At: time.Now(), Kind: KindBuildSend, Target: f.Target(), Out: Refused, Detail: err.Error()})
 		return err
 	}
 	conn := m.Conn()
 	if conn == nil {
 		err := errors.New("session: 链路还没有建立")
-		s.Record(Result{At: time.Now(), Kind: "构造发送", Target: f.Target(), Out: Refused, Detail: err.Error()})
+		s.Record(Result{At: time.Now(), Kind: KindBuildSend, Target: f.Target(), Out: Refused, Detail: err.Error()})
 		return err
 	}
 
@@ -315,7 +315,7 @@ func (s *Session) SendFrame(ctx context.Context, f Frame) error {
 	if err != nil {
 		detail = describe(err)
 	}
-	s.Record(Result{At: start, Kind: "构造发送", Target: f.Target(), Out: classify(err), Detail: detail, Took: time.Since(start)})
+	s.Record(Result{At: start, Kind: KindBuildSend, Target: f.Target(), Out: classify(err), Detail: detail, Took: time.Since(start)})
 	if err != nil {
 		s.set(Degraded, describe(err))
 		return err
@@ -500,7 +500,7 @@ func (s *Session) ComposeMonitoring(spec MonitoringSpec, now time.Time) (Frame, 
 func (s *Session) SendMonitoring(ctx context.Context, spec MonitoringSpec) (Frame, error) {
 	f, err := s.ComposeMonitoring(spec, time.Now())
 	if err != nil {
-		s.Record(Result{At: time.Now(), Kind: "构造发送", Target: spec.Type.String(), Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindBuildSend, Target: spec.Type.String(), Out: Refused, Detail: describe(err)})
 		return Frame{}, err
 	}
 	return f, s.SendFrame(ctx, f)

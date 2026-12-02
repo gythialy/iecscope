@@ -39,22 +39,22 @@ const (
 	panelRedundancy
 	panelSimulation
 	panelLogs
+	panelFiles
 )
 
-var panelLabels = []struct {
+// railPrimary is the canvas's five: ledger, commands, objects, files and
+// simulation. The rest of the screens are reachable from the topbar, so the
+// rail stays the width and count the canvas drew.
+var railPrimary = []struct {
 	id   panel
 	name i18n.Key
 	icon *u.SVG
 }{
 	{panelLedger, i18n.PaneLedger, iconLedger},
-	{panelConnect, i18n.PaneConnect, iconConnect},
 	{panelCommands, i18n.PaneCommands, iconCommands},
-	{panelBuilder, i18n.PaneBuilder, iconBuilder},
-	{panelDetail, i18n.PaneDetail, iconDetail},
 	{panelObjects, i18n.PaneObjects, iconObjects},
-	{panelRedundancy, i18n.PaneRedundancy, iconRedundancy},
+	{panelFiles, i18n.PaneFiles, iconFiles},
 	{panelSimulation, i18n.PaneSimulation, iconSimulation},
-	{panelLogs, i18n.PaneLogs, iconLogs},
 }
 
 // The transmission switches. Index 0 is the plain carrier of its protocol;
@@ -151,36 +151,51 @@ func newConnectForm() connectForm {
 
 func seconds(d time.Duration) string { return strconv.Itoa(int(d.Seconds())) }
 
-// rail is the 72px strip from the boards.
+// activeColor is the rail indicator's fill: the accent when the item is the
+// selected one, and the panel's own colour otherwise, so the 3px slot does not
+// move the icon when the selection changes.
+func activeColor(active bool, accent u.Color) u.Color {
+	if active {
+		return accent
+	}
+	return accent.Alpha(0)
+}
+
+// rail is the 72px strip from the boards: five 48x44 buttons, the selected one
+// on the secondary container with a 3px primary bar at the rail's edge.
 func (a *App) rail(c *u.Context, p palette) {
 	l := a.language()
 	u.Column(c).Width(railWidth).Shrink(0).FillHeight().Background(p.Panel).
-		BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Padding(10, 0).Children(func() {
-		for _, it := range panelLabels {
-			active := a.panel == it.id
-			bg := p.Panel
-			if active {
-				// The selected surface is the only thing the board's rail paints
-				// differently, so it carries the whole state here.
-				bg = p.Selection
+		BorderWidth(0, 1, 0, 0).BorderColor(p.Hairline).Padding(10, 0).Gap(4).
+		Children(func() {
+			for _, it := range railPrimary {
+				active := a.panel == it.id
+				name := i18n.T(l, it.name)
+				u.Row(c).Width(railWidth).Height(44).Shrink(0).Children(func() {
+					u.Column(c).Width(3).Height(20).Shrink(0).Radius(3).
+						Background(activeColor(active, p.Accent))
+					u.Row(c).Grow(1).Basis(0).Justify(u.Center).AlignItems(u.Center).
+						Children(func() {
+							b := u.ButtonBase(c).Label(name).Tooltip(name).
+								Width(48).Height(44).Radius(10).Justify(u.Center).AlignItems(u.Center)
+							if active {
+								b = b.Background(p.RailActive)
+							}
+							b.Children(func() {
+								ink := p.TextMuted
+								if active {
+									ink = p.RailInk
+								}
+								// FontSize sets an icon's height; it keeps the SVG's ratio.
+								u.Icon(c, it.icon).FontSize(18).TextColor(ink)
+							})
+							if b.Clicked() {
+								a.panel = it.id
+							}
+						})
+				})
 			}
-			ink := p.TextMuted
-			if active {
-				ink = p.Accent
-			}
-			b := u.Button(c, "").Shrink(0).Background(bg).Tooltip(i18n.T(l, it.name))
-			b.Children(func() {
-				// FontSize sets an icon's height; it keeps the SVG's ratio.
-				u.Icon(c, it.icon).FontSize(18).TextColor(ink)
-			})
-			if b.Clicked() {
-				a.panel = it.id
-				if it.id == panelLogs {
-					a.loadAudit()
-				}
-			}
-		}
-	})
+		})
 }
 
 // carrierLabels names the two carriers of one protocol. The second one is the
@@ -468,17 +483,12 @@ func (a *App) checkTLS(bad func(string, string)) {
 	}
 }
 
-// objectsPanel is the information object table from F5.1, with the CSV export
-// from F5.3 and the file transfer of F6.1-F6.3 beside it. Times are UTC; the
-// switch to local is a later slice.
-//
-// The two belong together: a file transfer starts from the object that names the
-// station's storage, so the address the table shows is the address the transfer
-// selects.
+// objectsPanel is the information object table from F5.1 and the CSV export
+// from F5.3. The file transfer of F6.1-F6.3 has its own rail page, as the
+// canvas draws it; the table keeps the width.
 func (a *App) objectsPanel(c *u.Context, p palette) {
 	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
 		a.objectsTable(c, p)
-		a.fileSection(c, p)
 	})
 }
 

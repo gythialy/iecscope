@@ -36,6 +36,20 @@ func (o Outcome) String() string {
 	}
 }
 
+// Result kinds the session records itself. A control command carries the label
+// the command centre chose, which is already in the window's language; these
+// are the kinds the session names, and the view translates them.
+const (
+	KindInterrogate   = "总召"
+	KindRead          = "读"
+	KindClockSync     = "时钟同步"
+	KindBuildSend     = "构造发送"
+	KindCounter       = "计数"
+	KindParamRead     = "参数读"
+	KindParamWrite    = "参数写"
+	KindParamActivate = "参数激活"
+)
+
 // Result is one line of the command history.
 type Result struct {
 	At     time.Time
@@ -62,8 +76,23 @@ func (s *Session) Record(r Result) {
 	} else {
 		s.results = append(s.results, r)
 	}
+	switch r.Out {
+	case Refused:
+		s.errors++
+	case TimedOut:
+		s.timeouts++
+	}
 	s.mu.Unlock()
 	s.ping()
+}
+
+// ResultCounts returns how many refusals and timeouts this session has recorded.
+// The history is bounded; these counters are not, which is what the status bar
+// shows.
+func (s *Session) ResultCounts() (errors, timeouts uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.errors, s.timeouts
 }
 
 // Results returns a copy of the command history, oldest first.
@@ -113,11 +142,11 @@ func (s *Session) ReadCommand(ctx context.Context, ioa uint32) (string, error) {
 	m := s.Master()
 	if m == nil {
 		err := errors.New("session: not connected")
-		s.Record(Result{At: time.Now(), Kind: "读", Target: fmt.Sprint(ioa), Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindRead, Target: fmt.Sprint(ioa), Out: Refused, Detail: describe(err)})
 		return "", err
 	}
 	var value string
-	err := s.run("读", fmt.Sprint(ioa), func(ctx context.Context) error {
+	err := s.run(KindRead, fmt.Sprint(ioa), func(ctx context.Context) error {
 		a, err := m.Read(ctx, ioa)
 		if err != nil {
 			return err
@@ -152,18 +181,18 @@ func (s *Session) InterrogateCommand(ctx context.Context, qoi uint8) error {
 	m := s.Master()
 	if m == nil {
 		err := errors.New("session: not connected")
-		s.Record(Result{At: time.Now(), Kind: "总召", Target: "站", Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindInterrogate, Target: "站", Out: Refused, Detail: describe(err)})
 		return err
 	}
 	start := time.Now()
-	err := s.run("总召", "站", func(ctx context.Context) error {
+	err := s.run(KindInterrogate, "站", func(ctx context.Context) error {
 		return m.Interrogate(ctx, qoi)
 	}, ctx)
 	if err == nil {
 		// Interrogation also wants the elapsed time and the object count, which
 		// the answer carries rather than the error.
 		s.Record(Result{
-			At: start, Kind: "总召", Target: "站", Out: Succeeded,
+			At: start, Kind: KindInterrogate, Target: "站", Out: Succeeded,
 			Detail: fmt.Sprintf("%d 个对象", s.points.Len()), Took: time.Since(start),
 		})
 	}
@@ -175,10 +204,10 @@ func (s *Session) ClockSyncCommand(ctx context.Context) error {
 	m := s.Master()
 	if m == nil {
 		err := errors.New("session: not connected")
-		s.Record(Result{At: time.Now(), Kind: "时钟同步", Target: "站", Out: Refused, Detail: describe(err)})
+		s.Record(Result{At: time.Now(), Kind: KindClockSync, Target: "站", Out: Refused, Detail: describe(err)})
 		return err
 	}
-	return s.run("时钟同步", "站", func(ctx context.Context) error {
+	return s.run(KindClockSync, "站", func(ctx context.Context) error {
 		return m.ClockSync(ctx, time.Now())
 	}, ctx)
 }

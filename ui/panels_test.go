@@ -109,16 +109,22 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// TestObjectsPaneHasFileTransfer is F6's entry point: the transfer lives in the
-// information-object pane, and it says what it has before anything is connected.
-func TestObjectsPaneHasFileTransfer(t *testing.T) {
+// TestObjectsAndFilesPanes is F5/F6's split: the object table keeps its width
+// and the transfer has the rail page the canvas gives it.
+func TestObjectsAndFilesPanes(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.objectsPanel(c, p) }))
+	obj := settle(t, a, paneFrame(a, func(c *u.Context) { a.objectsPanel(c, p) }))
+	for _, want := range []string{"信息对象", "导出 CSV", "还没有信息对象"} {
+		if !obj.HasText(want) {
+			t.Fatalf("the object pane does not show %q:\n%s", want, strings.Join(obj.Texts(), "\n"))
+		}
+	}
 
-	for _, want := range []string{"信息对象", "文件传输", "列目录", "下载", "上传", "重试"} {
+	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.filesPanel(c, p) }))
+	for _, want := range []string{"文件传输", "列目录", "下载", "上传", "重试"} {
 		if !tt.HasText(want) {
-			t.Fatalf("the pane does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
+			t.Fatalf("the file pane does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 		}
 	}
 	if !tt.HasText("还没有目录：先按 IOA 列一次。") {

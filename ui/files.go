@@ -67,13 +67,13 @@ func (a *App) fileClient() *filetransfer.Client {
 	return a.files
 }
 
-// fileSection is the information-object pane's inspector: the directory the
-// station answers, the file to move, and one result line per operation.
+// fileSection is the file-transfer page: the directory the station answers, the
+// file to move, and one result line per operation.
 func (a *App) fileSection(c *u.Context, p palette) {
 	l := a.language()
-	u.Column(c).Width(inspectorWide).Shrink(0).FillHeight().MinHeight(0).
-		Background(p.Panel).BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).
-		Padding(12, 12).Gap(6).Children(func() {
+	col := u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).Background(p.Panel).
+		Padding(12, 12).Gap(6)
+	col.Children(func() {
 		u.Text(c, i18n.T(l, i18n.FilesTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
 		u.Text(c, "F6.1–F6.3 · F_SC/SR/LS_NA_1").FontSize(typeLabel).TextColor(p.TextMuted)
 
@@ -341,4 +341,23 @@ func (a *App) retryFile() {
 		return
 	}
 	a.fileNoticef(i18n.NoticeRetried)
+}
+
+// filesPanel is the rail's file-transfer page: the section fills the pane, and
+// the replay controls sit beside it. Replay used to live on the ledger's filter
+// bar, which the canvas keeps for CA/IOA and the pause.
+func (a *App) filesPanel(c *u.Context, p palette) {
+	l := a.language()
+	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
+		a.fileSection(c, p)
+		u.Column(c).Width(inspectorWide).Shrink(0).FillHeight().
+			Background(p.Panel).BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).
+			Padding(12, 12).Gap(8).Children(func() {
+			u.Text(c, i18n.T(l, i18n.ReplayTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
+			a.replayControls(c, p)
+			if a.replay.msg != "" {
+				u.Text(c, a.replay.msg).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
+			}
+		})
+	})
 }
