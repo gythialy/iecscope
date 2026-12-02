@@ -19,15 +19,15 @@
 | 按压态 | `surface-3` | `#e3eaee` | `#232b31` | `palette.Pressed`（E-1 暂未使用） | V1 |
 | 发丝分隔线 | `hair` | `#dbe3e8` | `#2b353b` | `palette.Hairline` | V1 |
 | 控件边界 | `outline` | `#6a757b` | `#88939a` | `palette.Field`；`theme.Border` | V1 + V2 |
-| 次要描边 | `outline-var` | `#c6d0d5` | `#3a444a` | 次要按钮/控件描边（未单独进 palette） | V1 |
+| 次要描边 | `outline-var` | `#c6d0d5` | `#3a444a` | `palette.OutlineVar`：激活 tab 描边、分段控件选中块描边（只作形状） | V1 |
 | 正文 | `on-surface` | `#0f1518` | `#e2e8ea` | `palette.Text` | V1 + V2 |
 | 次要文字 | `on-surface-var` | `#475258` | `#aeb9be` | `palette.TextMuted` | V1 + V2 |
 | 强调 | `primary` | `#00658e` | `#7fd0f0` | `palette.Accent`：选中图标、ASDU 层名、主按钮 | V1 + V2 |
 | 强调前景 | `on-primary` | `#ffffff` | `#00344a` | `palette.OnAccent` | V1 + V2 |
 | 强调容器 | `primary-container` | `#c6e7fa` | `#004c6b` | 未接入（E-2） | V1 |
 | 强调容器字 | `on-primary-container` | `#001e2c` | `#c6e7fa` | 未接入（E-2） | V1 |
-| 次级容器 | `secondary-container` | `#dbe4e8` | `#2a3439` | 未接入；画布用于选中 rail / tab（Phase 1） | V1 + V2 |
-| 次级容器字 | `on-secondary-container` | `#141c20` | `#dce5e9` | 未接入；同上（Phase 1） | V1 + V2 |
+| 次级容器 | `secondary-container` | `#dbe4e8` | `#2a3439` | `palette.RailActive`：选中 rail / tab 的容器底 | V1 + V2 + V12 |
+| 次级容器字 | `on-secondary-container` | `#141c20` | `#dce5e9` | `palette.RailInk`：容器内次要文字（tab 端口号）；激活文字改用 `primary` | V1 + V2 |
 | 成功 | `ok` | `#17653a` | `#7fd79e` | `palette.Success` | V1 + V2 |
 | 成功底 | `ok-container` | `#c4efd6` | `#0d3a23` | `palette.OkBG` | V1 + V2 |
 | 成功字 | `on-ok-container` | `#063a1c` | `#b6f0cc` | `palette.OkInk` | V1 + V2 |
@@ -39,8 +39,30 @@
 | 错误字 | `on-err-container` | `#5f120d` | `#ffdad6` | `palette.ErrInk` | V1 + V2 |
 | 发送帧 | `accent-tx` | `#00527a` | `#8ad3f2` | `palette.Tx`：方向列 TX | V1 + V2 |
 | 接收帧 | `accent-rx` | `#475258` | `#aeb9be` | `palette.Rx`：方向列 RX | V1 + V2 |
-| 选中行 | `select` | `#dceefb` | `#143543` | `palette.Selection` | V1 + V2 |
-| 行悬停 | `row-hover` | `#f2f7fa` | `#1a2226` | 未接入（Phase 1） | V1 + V5 |
+| 选中行 | `select` | `#dceefb` | `#143543` | `palette.Selection`：行底，选中信号在 3px 主色左条 | V1 + V2 + V12 |
+| 行悬停 | `row-hover` | `#f2f7fa` | `#1a2226` | 未接入：行是 `ButtonBase`，悬停走 `theme.SurfaceHover`（现为 `surface-2`） | V1 + V5 |
+
+## 1.1 选择态（2026-12-02 加权）
+
+底色 tint 对面板只有 1.19–1.38:1，肉眼分不出，所以**选中由指示条与主色文字承担，
+底色只作容器**。这条规则适用于 rail、会话 tab、账本选中行、分段控件。
+
+| 角色 | token | 平台表达（MyGo v0.10.0） | 验证 |
+| --- | --- | --- | --- |
+| 选中容器底 | `secondary-container` | `ButtonBase.Background(p.RailActive)` | V1 + V12 |
+| 选中墨（次要） | `on-secondary-container` | `p.RailInk`：tab 里的端口号 | V1 + V2 |
+| 选中墨（主） | `primary` | `p.Accent`：激活图标、tab 名 | V1 + V2（5.00 / 7.39）|
+| 导航指示条 | `primary` | 4×28 圆角 2 的 `Column`，缩进 8px 结束于色块左缘 | V3 + V2（6.46 / 10.18）|
+| 行指示条 | `primary` | 3px 宽的 `Column`，与行等高 | V3 + V2（5.43 / 7.52）|
+| 选中行底 | `select` | `ButtonBase.Background(p.Selection)` | V1 + V12 |
+| tab 描边 | `outline-var` | `Border(1, p.OutlineVar)`，只作形状 | V1 |
+| 分段轨道 | `surface-2` | `SegmentedBase` 的 `Track`：`Sunken` | V3 |
+| 分段选中块 | `surface` + `outline-var` | 选中段 `Background(p.Panel).Border(1, p.OutlineVar)`，600 字重 | V3 + V12（E-19）|
+| 分段未选文字 | `on-surface-var` | `p.TextMuted` | V2 |
+| 选中语义 | — | `AccessSelected(true)`；`RoleTab`（rail、会话 tab）、`RoleRow`（账本行）、分段用 radio 的 `Checked` | V12 |
+
+`Selected(true)` 不在这里用：它会把底色刷成 accent，与画布的浅容器冲突；
+这里只用 `AccessSelected`，外观由 token 画，状态另外告诉辅助技术。
 
 ## 2. 尺寸
 
@@ -53,7 +75,17 @@
 | 表格行高 | `rowHeight` | 30 | `rowHeight` | V3 |
 | 表头高 | `headerHeight` | 28 | `headerHeight`（实现自定，E-3） | V3 |
 | 导航栏宽 | `railWidth` | 72 | `railWidth` | V3 |
-| 检查器宽 | `inspectorWide` | 388 | `inspectorWide`（Phase 1 接入） | V3 |
+| 导航指示条宽 | `railBar` | 4 | `railBar` | V3 |
+| 导航指示条高 | `railBarHeight` | 28 | `railBarHeight` | V3 |
+| 导航指示条缩进 | `railBarInset` | 8 | `railBarInset`：条结束时正好贴住 48px 色块左缘 | V3 |
+| 行选中条宽 | `rowBar` | 3 | `rowBar`；选中行左侧内边距让出同宽 | V3 |
+| 会话 tab 高 | `tabHeight` | 30 | `tabHeight` | V3 |
+| 分段控件高 | `segHeight` | 28 | `segHeight` | V3 |
+| 分段轨道内边距 | `segPadding` | 3 | `segPadding` | V3 |
+| 分段水平内边距 | `segPadX` | 12 | `segPadX` | V3 |
+| 分段间距 | `segGap` | 2 | `segGap` | V3 |
+| 分段轨道圆角 | `segTrackRadius` | 10 | `segTrackRadius` | V3 |
+| 检查器宽 | `inspectorWide` | 388 | `inspectorWide` | V3 |
 | 卡片圆角 | `cardRadius` | 12 | `cardRadius`；`Theme.Radius` | V3 |
 | 控件圆角 | `fieldRadius` | 8 | 控件 `.Radius()` | V3 |
 | 设置卡片宽 | `settingsCardWidth` | 900 | `settingsCardWidth` | V3 + V9 |
@@ -95,6 +127,9 @@
 | `accent-tx` / `surface` | 8.44 | 10.60 |
 | `accent-rx` / `surface` | 8.03 | 8.76 |
 | `on-surface` / `select` | 15.49 | 10.47 |
+| `primary` / `surface`（指示条） | 6.46 | 10.18 |
+| `primary` / `select`（行指示条） | 5.43 | 7.52 |
+| `primary` / `secondary-container`（激活图标与 tab 文字） | 5.00 | 7.39 |
 | `on-surface` / `surface-2` | 16.35 | 13.02 |
 
 ## 5. 验证方法
@@ -113,6 +148,7 @@
 | V9 | `ui/settings_test.go` | 设置页骨架、1100 收侧栏、另存为覆盖、日志页 | ✅ 已建（4 条） |
 | V10 | `internal/mcp/audit_read_test.go` | 审计尾读、半行跳过、缺文件非错误 | ✅ 已建（3 条） |
 | V11 | `contract.mjs verify` | emit 幂等、画布 hash、schema、引用 | ✅ 已建 |
+| V12 | `ui/selection_test.go` | rail / tab 报 `Selected`，账本只有一行报 `Selected`，分段控件报 `Checked`；亮暗各一次 | ✅ 已建（3 条） |
 
 V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，所以它们同时是设计系统漂移的自动化检查。
 
@@ -123,7 +159,7 @@ V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，
 | 编号 | 例外 | 原因 | 现状 |
 | --- | --- | --- | --- |
 | E-1 | `surface-3`（按压态）已映射，视图未使用 | 目前没有需要按压反馈的控件；MyGo 的 `Button` 自带悬停态 | 保留槽位，用到再取 |
-| E-2 | 容器 token 部分映射 | 6 个状态容器对已进 `palette`；`primary-container` / `secondary-container` 仍未用 | 用到时同样进 `palette`，不改 Theme |
+| E-2 | 容器 token 部分映射 | 状态容器与 `secondary-container` 已进 `palette`；`primary-container` 仍未用 | 用到时同样进 `palette`，不改 Theme |
 | E-3 | 表头高 28 | 画布只定“表格行 30”，没有表头 token；28 是实现自定 | 记在契约里，不伪造画布值 |
 | E-4 ✅ | ~~数据列不是等宽~~ | `Font("monospace")` 可用，此前未接入 | 已按画板接入并关闭，范围见下 |
 | E-9 | 状态 chip 用 `Box + Text`，不是 `ui.Badge` | `Badge` 不接受颜色，只有主题色；chip 必须区分 ok/warn/err | 收进 `ui/chip.go` 一个包装 |
@@ -136,6 +172,7 @@ V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，
 | E-16 | “源地址 OA”是画布外的第 11 行 | 画布为 Agent 分组而画；`validate()` 会解析 OA | 行为优先 |
 | E-17 | 参数集行多一个“删除”按钮 | 画布只画 select + 另存为；删除是 F1.5 的既有能力 | 行为优先 |
 | E-18 | 状态行“已运行 mm:ss”不自动走字 | 没有为它开每秒一帧的定时器；下一次重绘时更新 | 不为此加帧 |
+| E-19 | 分段控件选中块用 1px `outline-var` 描边，画布是两段阴影 | 契约的 token 只收 `#rrggbb`，带 alpha 的阴影色无处存放；`Shadow` 只吃单个色标 | 形状仍可辨；要还原就先把带 alpha 的阴影色加进契约 |
 
 ### E-4 的接入范围
 
