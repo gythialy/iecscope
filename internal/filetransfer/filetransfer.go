@@ -38,6 +38,15 @@ import (
 	"github.com/gythialy/g60870/station"
 )
 
+// The operation words a result line carries. They are the direction the pane
+// filters on, so they are named once here rather than spelled in two packages.
+const (
+	OpDirectory = "目录"
+	OpDownload  = "下载"
+	OpUpload    = "上传"
+	OpRetry     = "重试"
+)
+
 // DefaultLimit bounds one transfer's payload. It exists because the master API
 // is whole-file: a station offering a large file has to be refused before the
 // process allocates it, not after.
@@ -308,6 +317,14 @@ func (c *Client) Results() []Result {
 	return out
 }
 
+// Clear drops the result history. The pane's 清空 is this: what happened is
+// still in the log file if it was recorded, and the table starts empty.
+func (c *Client) Clear() {
+	c.mu.Lock()
+	c.results = nil
+	c.mu.Unlock()
+}
+
 // Progress returns where the last or current operation is.
 func (c *Client) Progress() Progress {
 	c.mu.Lock()
@@ -319,11 +336,11 @@ func (c *Client) Progress() Progress {
 func (c *Client) Directory(ctx context.Context, ioa uint32) ([]Entry, error) {
 	m, err := c.connected()
 	if err != nil {
-		c.note("目录", fmt.Sprint(ioa), err)
+		c.note(OpDirectory, fmt.Sprint(ioa), err)
 		return nil, err
 	}
 	var entries []Entry
-	err = c.do(ctx, "目录", fmt.Sprint(ioa), func(ctx context.Context) (string, error) {
+	err = c.do(ctx, OpDirectory, fmt.Sprint(ioa), func(ctx context.Context) (string, error) {
 		c.set(PhaseListing, 0, 0, fmt.Sprintf("IOA %d", ioa))
 		files, err := m.FileDirectory(ctx, ioa)
 		if err != nil {
@@ -345,7 +362,7 @@ func (c *Client) Directory(ctx context.Context, ioa uint32) ([]Entry, error) {
 func (c *Client) Download(ctx context.Context, req DownloadRequest) (Saved, error) {
 	m, err := c.connected()
 	if err != nil {
-		c.note("下载", fmt.Sprint(req.IOA), err)
+		c.note(OpDownload, fmt.Sprint(req.IOA), err)
 		return Saved{}, err
 	}
 	name := strings.TrimSpace(req.Name)
@@ -359,7 +376,7 @@ func (c *Client) Download(ctx context.Context, req DownloadRequest) (Saved, erro
 	path := filepath.Join(dir, name)
 
 	var saved Saved
-	err = c.do(ctx, "下载", name, func(ctx context.Context) (string, error) {
+	err = c.do(ctx, OpDownload, name, func(ctx context.Context) (string, error) {
 		c.set(PhaseDownloading, 0, 0, path)
 		start := time.Now()
 		// A part file keeps a failed transfer from looking like a finished one:
@@ -401,14 +418,14 @@ func (c *Client) Download(ctx context.Context, req DownloadRequest) (Saved, erro
 func (c *Client) Upload(ctx context.Context, req UploadRequest) error {
 	m, err := c.connected()
 	if err != nil {
-		c.note("上传", req.Path, err)
+		c.note(OpUpload, req.Path, err)
 		return err
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = filepath.Base(req.Path)
 	}
-	return c.do(ctx, "上传", name, func(ctx context.Context) (string, error) {
+	return c.do(ctx, OpUpload, name, func(ctx context.Context) (string, error) {
 		c.set(PhaseUploading, 0, 0, req.Path)
 		f, err := os.Open(req.Path)
 		if err != nil {
@@ -444,10 +461,10 @@ func (c *Client) Retry(ctx context.Context) error {
 	c.mu.Unlock()
 	if run == nil {
 		err := ErrNothingToRetry
-		c.note("重试", "—", err)
+		c.note(OpRetry, "—", err)
 		return err
 	}
-	return c.do(ctx, "重试", "—", run)
+	return c.do(ctx, OpRetry, "—", run)
 }
 
 // do runs one operation, records its result line and keeps the operation for

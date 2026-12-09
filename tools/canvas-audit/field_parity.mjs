@@ -58,6 +58,8 @@ const META = new Set([
   // board's labels, and a board writes a fixture where the window writes a live
   // number.
   '开启', '关闭', '状态', '失败', '成功', '完成', '超时', '否定', '校验失败',
+  // A control's resting value: the direction picker says 全部方向 until it is changed.
+  '全部方向',
   // Values and fixtures: a board writes 2 016 where the window writes 0, so any
   // line that is only a number, a ratio or an address is data, not a field name.
   '—', '...', '×', '上传', '下载', '列目录', '暂停', '清空', '命中 0 / 0',
@@ -72,6 +74,7 @@ function isData(t) {
   if (META.has(t)) return true;
   if (/^[\d\s.,:/-]+$/.test(t)) return true;          // 0 / 0, 1 284 / 2 016, 104
   if (/^\d+(\.\d+){3}(:\d+)?$/.test(t)) return true; // 0.0.0.0:64341
+  if (/^\/\S*$/.test(t)) return true;                 // a filesystem path, /Users/gythialy
   if (/^(K|W|T0|T1)\b/.test(t)) return true;           // parameter shorthand
   if (/^(RTU|SITE)-?\d*$/.test(t)) return true;         // fixture station names
   if (/^主站 ?\d+$/.test(t)) return true;                // a station's link rows

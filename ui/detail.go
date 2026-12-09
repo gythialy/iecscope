@@ -248,6 +248,11 @@ func (a *App) parsedCard(p palette, l i18n.Lang, row ledger.Row, fields []trace.
 		// decoder does not produce — that would be a card that looks fuller and
 		// says less.
 		{i18n.ParsedValue, value("information element")},
+		// The board's card carries all seven readings. Quality is the element's
+		// last byte (the same one the inspector shows); the time tag is a named
+		// field only when the type has one, and an em dash otherwise.
+		{i18n.ParsedQuality, qualityOf(row)},
+		{i18n.ParsedTime, value("time tag")},
 		{i18n.ParsedLength, i18n.Tf(l, i18n.ParsedBytes, row.Length)},
 	}
 

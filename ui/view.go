@@ -149,6 +149,9 @@ type App struct {
 	// objCat is the points table's category filter: 0 is every row, 1–4 are
 	// AI/DI/AO/DO as the board's category list names them.
 	objCat int
+	// fileDir is the file page's direction filter: "" is every operation, else
+	// the operation word the result carries (下载/上传/目录).
+	fileDir string
 
 	// filterCells are the filter bar's seven inputs, keyed by their label. v1
 	// binds a TextInput to a signal rather than to a *string, and the bar and

@@ -142,6 +142,19 @@ func (a *App) fileSection(p palette) {
 			})
 			exp := u.Button(i18n.T(l, i18n.FilesExport)).Style(s.NoShrink(true))
 			exp.OnClick(func() { a.exportFileResults() })
+			// The board's direction filter and its 清空. One button cycles the
+			// four states rather than a dropdown this toolkit does not have; the
+			// resting label is the board's 全部方向.
+			dir := u.Button(fileDirLabel(l, a.fileDir)).Style(s.NoShrink(true))
+			dir.OnClick(func() {
+				a.fileDir = nextFileDir(a.fileDir)
+				a.redraw()
+			})
+			clr := u.Button(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
+			clr.OnClick(func() {
+				a.files.Clear()
+				a.redraw()
+			})
 		})
 		u.Text(i18n.T(l, i18n.FilesUsage)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
@@ -206,7 +219,17 @@ func (a *App) fileListing(p palette) {
 // fileResults draws the client's result lines, newest last.
 func (a *App) fileResults(p palette) {
 	l := a.language()
-	rows := a.files.Results()
+	all := a.files.Results()
+	rows := all
+	if a.fileDir != "" {
+		rows = nil
+		for _, r := range all {
+			// Op is the direction: the client records 目录/下载/上传 for it.
+			if r.Op == a.fileDir {
+				rows = append(rows, r)
+			}
+		}
+	}
 	// No early return on an empty list: the board draws the table's header and the
 	// 传输参数 block whether or not a transfer has run, and an empty screen is a
 	// screen with no columns — the operator cannot tell "nothing yet" from "this
@@ -250,6 +273,27 @@ func (a *App) fileResults(p palette) {
 		for _, r := range rows {
 			a.fileResultRow(p, l, r)
 		}
+
+		// The board's summary: how many transfers the history holds, how many
+		// finished and how many did not. 排队 is not modelled (the client has no
+		// queue), so it is not invented; 传输中 is the one in flight.
+		done, failed := 0, 0
+		for _, r := range all {
+			if r.Out == filetransfer.OK {
+				done++
+			} else {
+				failed++
+			}
+		}
+		line := i18n.Tf(l, i18n.FilesSummary, len(all), done, failed)
+		if _, ok := lastFailed(all); ok {
+			line += i18n.T(l, i18n.FilesRetryable)
+		}
+		if a.file.busy {
+			line += i18n.Tf(l, i18n.FilesTransferring, 1)
+		}
+		u.Text(line).Style(s.Padding(6, 8), s.FontSize(typeLabel),
+			s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 	})
 
 	// 当前失败: the board draws the one transfer that failed and why, with the
@@ -276,6 +320,16 @@ func (a *App) fileResults(p palette) {
 	u.Column().Style(s.NoShrink(true), s.Gap(4), s.Padding(12, 8)).Children(func() {
 		u.Text(i18n.T(l, i18n.FilesParams)).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+		// 目录 is the one the operator set: in this window a transfer addresses a
+		// file by IOA, and the directory is where a download lands.
+		u.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			u.Text(i18n.T(l, i18n.FieldDirectory)).Style(
+				s.Width(72), s.NoShrink(true),
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.Text(a.file.dir).Style(
+				s.FontSize(typeData), s.TextColor(p.Text),
+				s.SingleLine(true), s.Ellipsis("…"))
+		})
 		u.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 			u.Text(i18n.T(l, i18n.FilesColSize)).Style(
 				s.Width(72), s.NoShrink(true),
@@ -284,6 +338,33 @@ func (a *App) fileResults(p palette) {
 				s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
 		})
 	})
+}
+
+// fileDirOrder is the cycle of the direction filter: every operation, then each
+// one the client records. The empty string is 全部方向.
+var fileDirOrder = []string{"", filetransfer.OpDownload, filetransfer.OpUpload, filetransfer.OpDirectory}
+
+// nextFileDir is the next state of the filter.
+func nextFileDir(dir string) string {
+	for i, d := range fileDirOrder {
+		if d == dir {
+			return fileDirOrder[(i+1)%len(fileDirOrder)]
+		}
+	}
+	return ""
+}
+
+// fileDirLabel names a filter state, the board's 全部方向 for the resting one.
+func fileDirLabel(l i18n.Lang, dir string) string {
+	switch dir {
+	case filetransfer.OpDownload:
+		return i18n.T(l, i18n.ActionDownload)
+	case filetransfer.OpUpload:
+		return i18n.T(l, i18n.ActionUpload)
+	case filetransfer.OpDirectory:
+		return i18n.T(l, i18n.ActionListDir)
+	}
+	return i18n.T(l, i18n.FilesDirAll)
 }
 
 // lastFailed is the newest result that did not succeed, and whether there was
