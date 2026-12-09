@@ -351,6 +351,11 @@ func TestToolbarOverflowAtNarrowWidth(t *testing.T) {
 // sending state before the answer can arrive.
 func TestSendShowsProgress(t *testing.T) {
 	a := s16SBEApp(t)
+	a.mu.Lock()
+	// The send-state transitions are the same in both modes; this drives the
+	// direct one, where the button is 发送.
+	a.cmd.sbe = false
+	a.mu.Unlock()
 	tt := u.NewTester(a.View, 1440, 900)
 	tt.Frame()
 
@@ -371,6 +376,11 @@ func TestSendSucceedsTurnsToDone(t *testing.T) {
 	// flows already assert; what S14.16 adds is the button saying so, which is
 	// endCommand's job and nothing else's.
 	a := s16SBEApp(t)
+	a.mu.Lock()
+	// The send-state transitions are the same in both modes; this drives the
+	// direct one, where the button is 发送.
+	a.cmd.sbe = false
+	a.mu.Unlock()
 	a.mu.Lock()
 	a.cmd.sendState = sendBusy
 	a.mu.Unlock()
@@ -395,6 +405,11 @@ func TestSendTimeoutTurnsToRetry(t *testing.T) {
 	// turns the button into 重试. The wire's own timeout is the session package's
 	// to prove; what this step adds is the button, and the button reads this field.
 	a := s16SBEApp(t)
+	a.mu.Lock()
+	// The send-state transitions are the same in both modes; this drives the
+	// direct one, where the button is 发送.
+	a.cmd.sbe = false
+	a.mu.Unlock()
 	a.mu.Lock()
 	a.cmd.sendState = sendBusy
 	a.setCmdErr("timeout")

@@ -156,7 +156,8 @@ func newCommandForm() commandForm {
 	return commandForm{
 		// The lowest type code, which is 单点命令 C_SC_NA_1 (45): the family the
 		// canvas draws, with IOA 5001 as its sample.
-		kind: defaultCommandKind(), ioa: "5001", value: i18n.T(i18n.Default, i18n.ValueOn), on: true,
+		// SBE on: the board draws 选中 and 执行, which only exist in that mode.
+		kind: defaultCommandKind(), ioa: "5001", value: i18n.T(i18n.Default, i18n.ValueOn), on: true, sbe: true,
 		counterGroup:  1,
 		paramOpCell:   u.NewSignal(int(session.ParameterRead)),
 		paramKindCell: u.NewSignal(int(iec.KindNormalized)),

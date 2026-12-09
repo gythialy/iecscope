@@ -56,7 +56,7 @@ func (a *App) instancesView() {
 		})
 		a.instancesStatus(p, l)
 	})
-	a.wizardDialog(p, l)
+
 	// The drawer mounts on its own cell: it is opened from a row, which is after
 	// this body ran.
 	u.Show(func() bool {

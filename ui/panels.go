@@ -595,6 +595,14 @@ func (a *App) objectsTable(p palette) {
 			exp := u.Button(i18n.T(l, i18n.ActionExport)).Style(s.NoShrink(true))
 			exp.OnClick(func() { a.exportCSV() })
 		})
+		// The board prints what the two buttons need to know before they are
+		// pressed: an empty table cannot be saved, and the CSV's shape is fixed.
+		u.Row().Style(s.Height(18), s.NoShrink(true), s.Width(s.Percent(100)),
+			s.Padding(0, 14)).Children(func() {
+			u.Text(i18n.T(l, i18n.PointsExportHint)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+		})
 
 		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
 			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).
@@ -811,6 +819,15 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 		inspectorReadout(p, l, i18n.ColValue, sel.Value, typeData, true)
 		inspectorReadout(p, l, i18n.ColSource, src, typeData, false)
 		inspectorReadout(p, l, i18n.ColCause, sel.COT.String(), typeData, true)
+		// The board's inspector reads the whole row, not just its identity:
+		// quality, how often it changed, and when it last did.
+		inspectorReadout(p, l, i18n.ColQuality, sel.QualityString(), typeData, true)
+		inspectorReadout(p, l, i18n.ColUpdates, fmt.Sprint(sel.Updates), typeData, true)
+		stamp := "—"
+		if !sel.Time.IsZero() {
+			stamp = sel.Time.UTC().Format("2006-01-02 15:04:05.000")
+		}
+		inspectorReadout(p, l, i18n.ColStamp, stamp, typeData, true)
 
 		if !station {
 			return
@@ -852,10 +869,17 @@ func (a *App) blockHeader(p palette, l i18n.Lang, b pointBlock, unknown int) {
 		id = ObsPointsUnknownGroup
 	}
 	u.Row().Style(s.Height(22), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Sunken), s.Padding(0, 8), s.Align(s.Center)).Children(func() {
+		s.Background(p.Sunken), s.Padding(0, 8), s.Gap(8), s.Align(s.Center)).Children(func() {
 		u.Text(line).Style(
 			s.Font("monospace"), s.FontSize(typeLabel), s.FontWeight(s.Bold),
 			s.TextColor(p.TextMuted)).Tooltip(observableText(l, id))
+		// The board's second line: why the block exists at all. Only on the
+		// unknown block, because a normal type block is explained by its range.
+		if b.Unknown {
+			u.Text(i18n.T(l, i18n.PointsUnknownHint)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+		}
 	})
 }
 

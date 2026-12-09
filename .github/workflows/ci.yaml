@@ -33,3 +33,13 @@ jobs:
           fi
       - name: go test -race
         run: go test -race ./...
+      # The design face of the build: every screen's fields against the board it
+      # was drawn on, and the four shared regions against the frame board. Both
+      # read files only — no browser, no server — which is what lets them run on
+      # every push instead of going stale like a screenshot folder.
+      #
+      # A red here is a finding, not a flake: on 2026-12-08 it is five screens
+      # whose fields drifted from the canvas and one toolbar action the window
+      # cannot draw at all (see docs/verification/).
+      - name: design parity
+        run: make design-check

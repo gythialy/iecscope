@@ -658,6 +658,10 @@ const (
 	// The file-transfer section.
 	FilesExport         Key = "files.export"
 	FilesCurrentFailure Key = "files.currentFailure"
+	FilesSummary        Key = "files.summary"
+	FilesRetryable      Key = "files.retryable"
+	FilesDirAll         Key = "files.dirAll"
+	FilesTransferring   Key = "files.transferring"
 	FilesRetryAdvice    Key = "files.retryAdvice"
 	FilesRetrySegment   Key = "files.retrySegment"
 	FilesTitle          Key = "files.title"
@@ -869,6 +873,8 @@ const (
 	DatasetDirty         Key = "dataset.dirty"
 	// The points pane's type blocks (S8.1, S8.4).
 	PointsUnknownGroup    Key = "points.unknownGroup"
+	PointsUnknownHint     Key = "points.unknownHint"
+	PointsExportHint      Key = "points.exportHint"
 	ActionSavePointTable  Key = "action.savePointTable"
 	ActionImportCSV       Key = "action.importCSV"
 	CsvNoPath             Key = "csv.noPath"
@@ -1326,7 +1332,7 @@ var catalog = map[Key]map[Lang]string{
 	ComparePickOne:   {ZH: "已选 %d 帧，再选一帧开始对比", EN: "%d frame(s) picked; pick one more to compare"},
 	ActionCompare:    {ZH: "对比…", EN: "Compare…"},
 	CompareTitle:     {ZH: "字段对比", EN: "Field comparison"},
-	DetailStampNote:  {ZH: "时标 UTC · 转换只改显示", EN: "Time stamp UTC · conversion is display only"},
+	DetailStampNote:  {ZH: "时标为 7 字节 CP56Time2a，含毫秒、分、时、日、月、年（低两位）。", EN: "The tag is a 7-byte CP56Time2a: milliseconds, minute, hour, day, month, year (two digits)."},
 
 	FilterTitle:         {ZH: "报文账本", EN: "Frame ledger"},
 	FilterCAHint:        {ZH: "1–65535，逗号分隔多个", EN: "1–65535, comma separated"},
@@ -1545,6 +1551,10 @@ var catalog = map[Key]map[Lang]string{
 
 	FilesExport:         {ZH: "导出", EN: "Export"},
 	FilesCurrentFailure: {ZH: "当前失败", EN: "Current failure"},
+	FilesSummary:        {ZH: "共 %d 个文件 · 完成 %d · 失败 %d", EN: "%d file(s) · %d done · %d failed"},
+	FilesRetryable:      {ZH: "（可续传）", EN: " (resumable)"},
+	FilesDirAll:         {ZH: "全部方向", EN: "All directions"},
+	FilesTransferring:   {ZH: " · 传输中 %d", EN: " · %d in flight"},
 	FilesRetryAdvice:    {ZH: "可点该行重试，不必重传整个文件。", EN: "Retry that row; the whole file need not be sent again."},
 	FilesRetrySegment:   {ZH: "重试该段", EN: "Retry segment"},
 	FilesTitle:          {ZH: "文件传输", EN: "File transfer"},
@@ -1729,6 +1739,8 @@ var catalog = map[Key]map[Lang]string{
 	DatasetErrExists:      {ZH: "%s 已存在，再按一次覆盖", EN: "%s exists; press again to overwrite"},
 	DatasetDirty:          {ZH: "未保存", EN: "Unsaved"},
 	PointsUnknownGroup:    {ZH: "未在点表中 %d", EN: "%d not in the point table"},
+	PointsUnknownHint:     {ZH: "站上有、点表里没有", EN: "The station has them; the table does not"},
+	PointsExportHint:      {ZH: "点表为空时无法保存。CSV 含固定表头与 RFC 3339 时标。", EN: "An empty table cannot be saved. The CSV has a fixed header and RFC 3339 tags."},
 	ActionSavePointTable:  {ZH: "保存为点表", EN: "Save as a point table"},
 	ActionImportCSV:       {ZH: "导入 CSV", EN: "Import a CSV"},
 	CsvNoPath:             {ZH: "先填 CSV 文件的路径", EN: "Type the CSV file's path first"},

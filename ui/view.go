@@ -143,12 +143,18 @@ type App struct {
 	form   connectForm
 	cmd    commandForm
 	selSeq uint64
+	// ledgerScroll keeps the ledger's sideways offset when the window is
+	// narrower than the table's columns.
+	ledgerScroll *u.ScrollState
 	// pointSel is the points row the inspector reads: the last row pressed.
 	// Zero means none, which is what an empty table shows.
 	pointSel uint32
 	// objCat is the points table's category filter: 0 is every row, 1–4 are
 	// AI/DI/AO/DO as the board's category list names them.
 	objCat int
+	// fileDir is the file page's direction filter: "" is every operation, else
+	// the operation word the result carries (下载/上传/目录).
+	fileDir string
 
 	// filterCells are the filter bar's seven inputs, keyed by their label. v1
 	// binds a TextInput to a signal rather than to a *string, and the bar and
@@ -395,9 +401,10 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		// The canvas makes 命令 the view an instance opens on (viewNotes'
 		// default), and telegrams its resident half.
 		screen: u.NewSignal(screenBootstrap), panel: u.NewSignal(panelCommands),
-		openID: u.NewSignal(""),
-		lives:  make(map[string]*session.Session),
-		form:   newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+		openID:       u.NewSignal(""),
+		lives:        make(map[string]*session.Session),
+		ledgerScroll: u.NewScrollState(),
+		form:         newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
 		files: filetransfer.New(nil), file: newFileForm(),
 		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 		agent: newAgentPanel(),
@@ -961,6 +968,11 @@ func (a *App) viewScreens() {
 	// Inside a Dynamic because the dialog appears after the tree was built: the
 	// body reads the cell that asks for it, and reading it is what subscribes.
 	u.Dynamic(func() { a.deleteDialog(p) })
+	// The wizard is opened from the sidebar's plus on every workspace screen,
+	// so it is mounted globally for the same reason the delete confirmation is:
+	// a dialog that only exists on one screen is a dialog that cannot be used
+	// where the control actually is.
+	u.Dynamic(func() { a.wizardDialog(p, a.language()) })
 }
 
 // workspace is the ledger screen the canvas draws: the connection strip, the
@@ -1073,7 +1085,11 @@ func (a *App) ledgerPanel(p palette) {
 				a.interrogateLine(p, a.language())
 				a.filterbar(p)
 			})
-			a.telegrams(p, rows)
+			u.Box().TrackScroll(a.ledgerScroll).Style(
+				s.Grow(1), s.Basis(0), s.MinHeight(0), s.Overflow(s.ScrollX),
+			).Children(func() {
+				a.telegrams(p, rows)
+			})
 		})
 		a.inspector(p, rows)
 	})
@@ -1638,7 +1654,10 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 		func(r ledger.Row, col int) {
 			a.ledgerCell(p, r, col)
 		})
-	tbl.Style(s.Grow(1), s.Basis(0))
+	// The fixed columns have a floor: below it the table scrolls sideways
+	// instead of squeezing a column into an ellipsis.
+	const ledgerMinW = colTime + colDir + colPath + colType + colCause + colCA + colIOA + colLen + 80
+	tbl.Style(s.Grow(1), s.Basis(0), s.MinWidth(ledgerMinW))
 	// The table's choice is the window's: bound to one signal, the row a press
 	// chooses is the row the inspector, the detail page and the firmware view
 	// read, and the table draws the selection from the same value.
