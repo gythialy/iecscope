@@ -27,10 +27,34 @@ import (
 const Version = 1
 
 // Set is one saved connection parameter set.
+// The two protocols and the two sides, as a profile records them.
+const (
+	Proto104 = "104"
+	Proto101 = "101"
+
+	RoleMaster = "master"
+	RoleSlave  = "slave"
+)
+
+// Set is one saved connection profile: everything that describes how a link is
+// opened, and nothing about what is behind it.
+//
+// The point table and the dataset are deliberately absent: applying a profile
+// replaces the connection and leaves the device alone (F14.1). A profile that
+// carried a table would overwrite an instance's device with whatever the other
+// machine happened to have.
 type Set struct {
-	Addr    string
-	CA      uint16
+	Addr string
+	CA   uint16
+	// OA is the originator address a master puts in its frames. Zero is the
+	// default and means "not set", which is what a station's profile carries.
+	OA      int
 	Profile profile.Profile
+	// Proto and Role say what the link speaks and which side opens it: a profile
+	// saved from a station applies to a station, and an operator who tries it on
+	// the other side is told rather than silently given a wrong dial.
+	Proto string
+	Role  string
 }
 
 // Item is one entry of the list, with the reason it cannot be used when it
@@ -75,6 +99,11 @@ type file struct {
 	Addr    string     `json:"addr"`
 	CA      uint16     `json:"ca"`
 	Profile profileDoc `json:"profile"`
+	// OA, Proto and Role were added with F14.1: a profile that cannot say which
+	// side it was taken from is a profile applied to the wrong side.
+	OA    int    `json:"oa,omitempty"`
+	Proto string `json:"proto,omitempty"`
+	Role  string `json:"role,omitempty"`
 }
 
 type profileDoc struct {
@@ -145,7 +174,11 @@ func (s *Store) Save(name string, set Set) error {
 	if strings.TrimSpace(name) == "" {
 		return errors.New("config: a set needs a name")
 	}
-	doc := file{Version: Version, Name: name, Addr: set.Addr, CA: set.CA, Profile: fromProfile(set.Profile)}
+	doc := file{
+		Version: Version, Name: name, Addr: set.Addr, CA: set.CA,
+		Profile: fromProfile(set.Profile),
+		OA:      set.OA, Proto: set.Proto, Role: set.Role,
+	}
 
 	buf, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -248,7 +281,10 @@ func (s *Store) List() []Item {
 		if item.Name == "" {
 			item.Name = strings.TrimSuffix(e.Name(), ".json")
 		}
-		item.Set = Set{Addr: doc.Addr, CA: doc.CA, Profile: doc.Profile.toProfile()}
+		item.Set = Set{
+			Addr: doc.Addr, CA: doc.CA, Profile: doc.Profile.toProfile(),
+			OA: doc.OA, Proto: doc.Proto, Role: doc.Role,
+		}
 		items = append(items, item)
 	}
 	slices.SortFunc(items, func(a, b Item) int { return cmp.Compare(a.Name, b.Name) })

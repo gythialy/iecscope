@@ -151,14 +151,54 @@ func (s *Session) ReadCommand(ctx context.Context, ioa uint32) (string, error) {
 		if err != nil {
 			return err
 		}
+		// The read answers, so the value is the station's on-demand answer —
+		// stated here rather than inferred from the frame's cause, because a
+		// read's answer carries COT 5 and a late interrogation answer would
+		// otherwise stamp the same point right after and win.
+		s.setSource(ioa, SourceRead)
 		value = summarize(a)
 		return nil
 	}, ctx)
 	return value, err
 }
 
+// Select sends only the selection half of a select-before-execute command.
+//
+// SBE is two operations with a station verdict between them: the operator asks
+// the station to reserve the object, the station confirms, and only then may the
+// command go out. Folding the two into one call hides that gate, and a window
+// that cannot show "selected, waiting" cannot tell an operator why the execute
+// button is still dead.
+func (s *Session) Select(ctx context.Context, kind, target string, obj iec.Object) error {
+	m := s.Master()
+	if m == nil {
+		err := errors.New("session: not connected")
+		s.Record(Result{At: time.Now(), Kind: kind, Target: target, Out: Refused, Detail: describe(err)})
+		return err
+	}
+	return s.run(kind, target, func(ctx context.Context) error {
+		return m.Select(ctx, obj)
+	}, ctx)
+}
+
+// Execute sends only the execute half. On its own it is a direct execute; after
+// Select it is the second step of SBE, and the station refused it if the
+// selection expired.
+func (s *Session) Execute(ctx context.Context, kind, target string, obj iec.Object) error {
+	m := s.Master()
+	if m == nil {
+		err := errors.New("session: not connected")
+		s.Record(Result{At: time.Now(), Kind: kind, Target: target, Out: Refused, Detail: describe(err)})
+		return err
+	}
+	return s.run(kind, target, func(ctx context.Context) error {
+		return m.Execute(ctx, obj)
+	}, ctx)
+}
+
 // Command sends a control object, selecting first when sbe is set. The target
-// string is what the result line names.
+// string is what the result line names. A window that has to show the gate
+// between the two steps calls Select and Execute instead.
 func (s *Session) Command(ctx context.Context, kind, target string, obj iec.Object, sbe bool) error {
 	m := s.Master()
 	if m == nil {

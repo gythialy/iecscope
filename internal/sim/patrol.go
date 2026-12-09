@@ -328,8 +328,14 @@ func (p *patrol) drop() {
 }
 
 // collect records every object address the station answered with.
+//
+// Only the monitor direction counts. A system ASDU carries no information object
+// address, but a decoder still hands one back — C_IC_NA_1's activation
+// confirmation arrives with an object at address 0 — and counting that puts a
+// point in the report that no station has. The report is an operator's count of
+// what came back, so it has to be the count of points, not of ASDUs.
 func (p *patrol) collect(a *iec.ASDU) {
-	if a == nil {
+	if a == nil || a.Type.Category() != iec.CatMonitor {
 		return
 	}
 	p.mu.Lock()

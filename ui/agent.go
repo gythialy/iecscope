@@ -13,6 +13,8 @@ import (
 	"os"
 	"time"
 
+	s "github.com/egoist/mygo/style"
+
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/config"
@@ -32,10 +34,24 @@ const (
 
 // agentPanel is the group's state. It is written by handlers on the frame
 // goroutine and read by the frame, so it lives under App.mu with everything else.
+// newAgentPanel makes the three cells the group's controls bind to. The App
+// holds them from construction: loadAgent writes them before the first frame,
+// and a nil cell there is a panic rather than a default.
+func newAgentPanel() agentPanel {
+	return agentPanel{
+		on:      u.NewSignal(false),
+		addr:    u.NewSignal("127.0.0.1:18221"),
+		control: u.NewSignal(false),
+	}
+}
+
 type agentPanel struct {
-	on      bool
-	addr    string
-	control bool
+	// on, addr and control are signals because v1 binds Switch and TextInput to
+	// one: the control reads and writes the same cell, so the panel's copy and
+	// the control's cannot drift apart.
+	on      *u.Signal[bool]
+	addr    *u.Signal[string]
+	control *u.Signal[bool]
 	token   string
 	rt      *mcp.Runtime
 	// started is when the endpoint came up, which the status row reports as an
@@ -67,11 +83,11 @@ func (a *App) loadAgent() {
 	if err != nil {
 		a.agent.fail, a.agent.err = agentTokenFailed, err.Error()
 	}
-	a.agent.addr = s.MCPAddr
-	a.agent.control = s.MCPControl
-	a.agent.on = s.MCPEnabled
+	a.agent.addr.Set(s.MCPAddr)
+	a.agent.control.Set(s.MCPControl)
+	a.agent.on.Set(s.MCPEnabled)
 	a.agent.loaded = true
-	if a.agent.on {
+	if a.agent.on.Get() {
 		a.startAgent()
 	}
 }
@@ -89,27 +105,27 @@ func (a *App) agentRoot() (string, bool) {
 func (a *App) startAgent() {
 	root, ok := a.agentRoot()
 	if !ok {
-		a.agent.on = false
+		a.agent.on.Set(false)
 		a.agent.fail, a.agent.err = agentTokenFailed, ""
 		return
 	}
 	token, err := config.EnsureToken(root)
 	if err != nil {
-		a.agent.on = false
+		a.agent.on.Set(false)
 		a.agent.fail, a.agent.err = agentTokenFailed, err.Error()
 		return
 	}
 	rt, err := mcp.StartRuntime(mcp.RuntimeOptions{
-		Addr:      a.agent.addr,
+		Addr:      a.agent.addr.Get(),
 		Token:     token,
-		Control:   a.agent.control,
+		Control:   a.agent.control.Get(),
 		Workspace: workdir(),
 		// The trail is what the log pane reads: opening it here is what makes
 		// the endpoint's calls visible at all.
 		AuditPath: mcp.AuditPath(root),
 	})
 	if err != nil {
-		a.agent.on = false
+		a.agent.on.Set(false)
 		a.agent.fail, a.agent.err = agentListenFailed, err.Error()
 		return
 	}
@@ -131,15 +147,15 @@ func (a *App) stopAgent() {
 // setting is written, so a port that is taken does not come back as "on" on the
 // next launch.
 func (a *App) setAgentEnabled(on bool) {
-	if on == a.agent.on {
+	if on == a.agent.on.Get() {
 		return
 	}
 	a.agent.armed = false
 	if on {
-		a.agent.on = true
+		a.agent.on.Set(true)
 		a.startAgent()
 	} else {
-		a.agent.on = false
+		a.agent.on.Set(false)
 		a.stopAgent()
 	}
 	a.saveAgent()
@@ -148,11 +164,11 @@ func (a *App) setAgentEnabled(on bool) {
 // setAgentControl restarts the endpoint when the gate changes: the server reads
 // the policy when it is built, so the only way to apply it is a new one.
 func (a *App) setAgentControl(on bool) {
-	if on == a.agent.control {
+	if on == a.agent.control.Get() {
 		return
 	}
-	a.agent.control = on
-	if a.agent.on {
+	a.agent.control.Set(on)
+	if a.agent.on.Get() {
 		a.stopAgent()
 		a.startAgent()
 	}
@@ -172,7 +188,7 @@ func (a *App) regenerateToken() {
 		return
 	}
 	a.agent.token = token
-	if a.agent.on {
+	if a.agent.on.Get() {
 		a.stopAgent()
 		a.startAgent()
 	}
@@ -186,9 +202,9 @@ func (a *App) saveAgent() {
 		return
 	}
 	err := config.SaveSettings(root, config.Settings{
-		MCPEnabled: a.agent.on,
-		MCPAddr:    a.agent.addr,
-		MCPControl: a.agent.control,
+		MCPEnabled: a.agent.on.Get(),
+		MCPAddr:    a.agent.addr.Get(),
+		MCPControl: a.agent.control.Get(),
 	})
 	if err != nil {
 		a.agent.fail, a.agent.err = agentTokenFailed, err.Error()
@@ -198,62 +214,67 @@ func (a *App) saveAgent() {
 // agentSection draws the group. The address row stays visible when the switch is
 // off — it is the only moment it can be edited — and becomes read-only text once
 // the endpoint is listening.
-func (a *App) agentSection(c *u.Context, p palette) {
+func (a *App) agentSection(p palette) {
 	l := a.language()
 
-	settingsRow(c, p, i18n.T(l, i18n.AgentAccess), i18n.T(l, i18n.AgentDesc), func() {
-		on := a.agent.on
-		sw := u.Switch(c, &on).Label(i18n.T(l, i18n.AgentAccess))
-		if sw.Changed() {
-			a.setAgentEnabled(on)
-		}
-		u.Text(c, switchWord(l, a.agent.on)).FontSize(typeCaption).TextColor(p.Text)
-		grow(c)
-		word := i18n.AgentHintOff
-		if a.agent.on {
-			word = i18n.AgentHintOn
-		}
-		hint(c, p, i18n.T(l, word))
+	settingsRow(p, i18n.T(l, i18n.AgentAccess), i18n.T(l, i18n.AgentDesc), func() {
+		// v1 binds the switch to the signal: the control writes the cell and the
+		// handler starts or stops the endpoint, so a press is one path.
+		sw := u.Switch(a.agent.on, i18n.T(l, i18n.AgentAccess))
+		sw.OnChange(func() { a.setAgentEnabled(a.agent.on.Peek()) })
+		// The word and the hint follow the switch: a Get in this body would be
+		// read once, as the page was made, and a press would change nothing on
+		// screen.
+		u.Dynamic(func() {
+			on := a.agent.on.Get()
+			u.Text(switchWord(l, on)).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
+			grow()
+			word := i18n.AgentHintOff
+			if on {
+				word = i18n.AgentHintOn
+			}
+			hint(p, i18n.T(l, word))
+		})
 	})
 
 	// The row explains the endpoint itself; MCPAddrHint is the trailing line that
 	// only makes sense while it is listening and the field is read-only.
-	settingsRow(c, p, i18n.T(l, i18n.FieldMCPAddr), i18n.Tf(l, i18n.MCPEndpoint, a.agent.addr), func() {
-		if a.agent.on {
-			shown := a.agent.addr
+	settingsRow(p, i18n.T(l, i18n.FieldMCPAddr), i18n.Tf(l, i18n.MCPEndpoint, a.agent.addr.Peek()), func() {
+		if a.agent.on.Peek() {
+			shown := a.agent.addr.Peek()
 			if a.agent.rt != nil {
 				shown = a.agent.rt.Addr()
 			}
-			u.Text(c, shown).FontSize(typeCaption).TextColor(p.Text)
-			grow(c)
-			hint(c, p, i18n.T(l, i18n.MCPAddrHint))
+			u.Text(shown).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
+			grow()
+			hint(p, i18n.T(l, i18n.MCPAddrHint))
 			return
 		}
-		field := u.TextInput(c, &a.agent.addr).Width(200).Height(28).
-			Label(i18n.T(l, i18n.FieldMCPAddr))
-		if field.Submitted() {
-			a.saveAgent()
-		}
-		grow(c)
+		// OnSubmit returns the input itself, so it is called before Style: a
+		// style returns a plain Element and the method is gone after it.
+		field := u.TextInput(a.agent.addr).OnSubmit(func() { a.saveAgent() }).
+			Style(s.Width(200), s.Height(28))
+		field.Label(i18n.T(l, i18n.FieldMCPAddr))
+		grow()
 	})
 
-	if a.agent.on {
-		a.agentTokenRow(c, p, l)
-		a.agentControlRow(c, p, l)
-	}
-	if a.agent.on || a.agent.fail != agentOK {
-		a.agentStatusRow(c, p, l)
-	}
+	// Two Shows rather than two ifs: the switch is pressed after this body ran,
+	// and a plain read here would decide once, while it was off.
+	u.Show(func() bool { return a.agent.on.Get() }, func() {
+		a.agentTokenRow(p, l)
+		a.agentControlRow(p, l)
+	})
+	u.Show(func() bool { return a.agent.on.Get() || a.agent.fail != agentOK }, func() {
+		a.agentStatusRow(p, l)
+	})
 
 	if msg := a.agentMessage(l); msg != "" {
-		u.Row(c).FillWidth().Padding(6, 16).Children(func() {
-			u.Text(c, msg).FontSize(typeHint).TextColor(p.Danger).SingleLine().Ellipsis("…")
-		})
+		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16))
 	}
 
 	// The confirmation is an overlay, so it covers the card it was opened from.
 	if a.agent.confirm {
-		a.agentDialog(c, p, l)
+		a.agentDialog(p, l)
 	}
 }
 
@@ -267,14 +288,16 @@ func (a *App) agentMessage(l i18n.Lang) string {
 }
 
 // agentTokenRow shows the token masked, with the two actions that touch it.
-func (a *App) agentTokenRow(c *u.Context, p palette, l i18n.Lang) {
-	settingsRow(c, p, i18n.T(l, i18n.FieldMCPToken), i18n.T(l, i18n.TokenDesc), func() {
-		u.Text(c, maskToken(a.agent.token)).FontSize(typeCaption).TextColor(p.Text)
-		if u.Button(c, i18n.T(l, i18n.ActionCopy)).Shrink(0).Clicked() {
-			c.Services().WriteClipboard(a.agent.token)
+func (a *App) agentTokenRow(p palette, l i18n.Lang) {
+	settingsRow(p, i18n.T(l, i18n.FieldMCPToken), i18n.T(l, i18n.TokenDesc), func() {
+		u.Text(maskToken(a.agent.token)).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
+		copy := u.Button(i18n.T(l, i18n.ActionCopy)).Style(s.NoShrink(true))
+		copy.OnClick(func() {
+			u.Current().Clipboard().SetText(a.agent.token)
 			a.notice = i18n.T(l, i18n.MCPCopied)
-		}
-		if u.Button(c, i18n.T(l, i18n.ActionRegen)).Shrink(0).Clicked() {
+		})
+		regen := u.Button(i18n.T(l, i18n.ActionRegen)).Style(s.NoShrink(true))
+		regen.OnClick(func() {
 			if a.agent.armed {
 				a.agent.armed = false
 				a.regenerateToken()
@@ -282,48 +305,55 @@ func (a *App) agentTokenRow(c *u.Context, p palette, l i18n.Lang) {
 				a.agent.armed = true
 				a.notice = i18n.T(l, i18n.MCPRegenArm)
 			}
-		}
-		grow(c)
-		hint(c, p, i18n.T(l, i18n.MCPRegenHint))
+		})
+		grow()
+		hint(p, i18n.T(l, i18n.MCPRegenHint))
 	})
 }
 
 // agentControlRow is the gate: off shows read-only, on shows the warning word.
 // Turning it on opens the dialog first; the switch itself only reflects the
 // committed value, so cancelling leaves it off.
-func (a *App) agentControlRow(c *u.Context, p palette, l i18n.Lang) {
-	settingsRow(c, p, i18n.T(l, i18n.FieldMCPCtrl), i18n.T(l, i18n.ControlDesc), func() {
-		want := a.agent.control
-		sw := u.Switch(c, &want).Label(i18n.T(l, i18n.FieldMCPCtrl))
-		if sw.Changed() {
-			if want {
+func (a *App) agentControlRow(p palette, l i18n.Lang) {
+	settingsRow(p, i18n.T(l, i18n.FieldMCPCtrl), i18n.T(l, i18n.ControlDesc), func() {
+		// The switch writes the signal; the handler opens the dialog or clears
+		// the gate. A local copy would be written and then discarded, which is
+		// what the old Changed() shape did here.
+		sw := u.Switch(a.agent.control, i18n.T(l, i18n.FieldMCPCtrl))
+		sw.OnChange(func() {
+			if a.agent.control.Get() {
 				a.agent.confirm = true
+				// The dialog is mounted by its cell, so arming the gate opens it.
+				a.dialogCell("agent").Set(true)
 			} else {
 				a.setAgentControl(false)
 			}
-		}
-		word, ink := i18n.MCPReadOnly, p.TextMuted
-		if a.agent.control {
-			word, ink = i18n.MCPControlOn, p.Warning
-		}
-		u.Text(c, i18n.T(l, word)).FontSize(typeCaption).TextColor(ink)
-		grow(c)
+		})
+		// The word follows the control: it is toggled after this row was made.
+		u.Dynamic(func() {
+			word, ink := i18n.MCPReadOnly, p.TextMuted
+			if a.agent.control.Get() {
+				word, ink = i18n.MCPControlOn, p.Warning
+			}
+			u.Text(i18n.T(l, word)).Style(s.FontSize(typeCaption), s.TextColor(ink))
+			grow()
+		})
 	})
 }
 
 // agentStatusRow reports the endpoint: listening and how many clients, or the
 // failure that kept it down. The pill carries a word, not only a colour.
-func (a *App) agentStatusRow(c *u.Context, p palette, l i18n.Lang) {
-	settingsRow(c, p, i18n.T(l, i18n.MCPStatus), i18n.T(l, i18n.StatusDesc), func() {
+func (a *App) agentStatusRow(p palette, l i18n.Lang) {
+	settingsRow(p, i18n.T(l, i18n.MCPStatus), i18n.T(l, i18n.StatusDesc), func() {
 		switch a.agent.fail {
 		case agentListenFailed:
-			statusChip(c, i18n.T(l, i18n.MCPPortTaken), p.ErrBG, p.ErrInk, false)
+			statusChip(i18n.T(l, i18n.MCPPortTaken), p.ErrBG, p.ErrInk, false)
 		case agentTokenFailed:
-			statusChip(c, i18n.T(l, i18n.MCPTokenBad), p.ErrBG, p.ErrInk, false)
+			statusChip(i18n.T(l, i18n.MCPTokenBad), p.ErrBG, p.ErrInk, false)
 		default:
-			statusChip(c, i18n.T(l, i18n.MCPListening), p.OkBG, p.OkInk, true)
+			statusChip(i18n.T(l, i18n.MCPListening), p.OkBG, p.OkInk, true)
 		}
-		if a.agent.on && a.agent.rt != nil {
+		if a.agent.on.Peek() && a.agent.rt != nil {
 			clients := a.agent.rt.Clients()
 			word := i18n.T(l, i18n.MCPNoClients)
 			if clients > 0 {
@@ -335,43 +365,75 @@ func (a *App) agentStatusRow(c *u.Context, p palette, l i18n.Lang) {
 			if !a.agent.started.IsZero() {
 				line = word + " · " + i18n.Tf(l, i18n.MCPUptime, uptime(time.Since(a.agent.started)))
 			}
-			u.Text(c, line).FontSize(typeHint).TextColor(p.TextMuted)
+			u.Text(line).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		}
-		grow(c)
-		if b := u.Button(c, i18n.T(l, i18n.ActionViewAudit)).Shrink(0); b.Clicked() {
-			a.panel = panelLogs
+		grow()
+		audit := u.Button(i18n.T(l, i18n.ActionViewAudit)).Style(s.NoShrink(true))
+		audit.OnClick(func() {
+			a.panel.Set(panelLogs)
+			a.viewCellSync()
 			a.loadAudit()
-		}
+		})
 	})
+}
+
+// agentDialogCell is the gate's dialog state, made once with the window along
+// with the watch that clears the gate as it closes. Registered here, never in
+// the paint that draws it: a watch in a painter is added again every frame.
+func (a *App) agentDialogCell() *u.Signal[bool] {
+	if a.agentDialogSig == nil {
+		a.agentDialogSig = a.dialogCell("agent")
+		// The gate is what the dialog is *about*: the dialog shows while it is
+		// armed, and arming it opens the dialog.
+		u.Watch(func() bool { return a.agent.confirm }, func(v, prev bool) {
+			if v != prev {
+				a.agentDialogSig.Set(v)
+			}
+		})
+		u.Watch(func() bool { return a.agentDialogSig.Get() }, func(v, prev bool) {
+			if v == prev {
+				return
+			}
+			if !v {
+				a.agent.confirm = false
+			}
+		})
+	}
+	return a.agentDialogSig
 }
 
 // agentDialog is the canvas's confirmation card: title, what will happen, and
 // two buttons with the destructive one named. DialogBase is the official
 // no-look dialog, so focus, Escape and the dialog role come with it.
-func (a *App) agentDialog(c *u.Context, p palette, l i18n.Lang) {
-	open := true
-	u.DialogBase(c, &open, func(backdrop, panel u.Element) {
-		backdrop.Background(u.RGBA(15, 21, 24, 0.42))
-		panel.Width(520).Padding(18, 20).Radius(14).Background(p.Panel).
-			Border(1, p.Hairline).Gap(10).Children(func() {
-			u.Text(c, i18n.T(l, i18n.MCPConfirm)).FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, i18n.T(l, i18n.MCPConfirmBody)).FontSize(typeCaption).TextColor(p.TextMuted)
-			u.Row(c).Justify(u.End).Gap(8).Padding(8, 0).Children(func() {
-				if u.Button(c, i18n.T(l, i18n.ActionCancel)).Clicked() {
+func (a *App) agentDialog(p palette, l i18n.Lang) {
+	// The dialog owns its own open cell, and its handler clears the gate on the
+	// panel: reading the cell after DialogBase returned always read true,
+	// because the overlay's backdrop writes it on the next press.
+	// The dialog is mounted by its cell, and the press that arms the gate sets
+	// it: a write here would be a write in a body, which v1 reports.
+	open := a.agentDialogCell()
+	u.DialogBase(open, func(backdrop, panel u.Element) {
+		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
+		panel.Style(s.Width(520), s.Padding(18, 20), s.Radius(14),
+			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Gap(10)).Children(func() {
+			u.Text(i18n.T(l, i18n.MCPConfirm)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			u.Text(i18n.T(l, i18n.MCPConfirmBody)).Style(s.FontSize(typeCaption), s.TextColor(p.TextMuted))
+			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0)).Children(func() {
+				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel.OnClick(func() {
 					a.agent.confirm = false
-				}
-				allow := u.Button(c, i18n.T(l, i18n.ActionAllow)).Shrink(0)
-				allow.BorderColor(p.Danger).TextColor(p.Danger)
-				if allow.Clicked() {
-					a.agent.confirm = false
+					open.Set(false)
+				})
+				on := u.Button(i18n.T(l, i18n.MCPControlOn)).Style(s.NoShrink(true), s.BorderWidth(1), s.BorderColor(p.Danger),
+					s.TextColor(p.Danger))
+				on.OnClick(func() {
 					a.setAgentControl(true)
-				}
+					open.Set(false)
+				})
 			})
 		})
 	})
-	if !open {
-		a.agent.confirm = false
-	}
 }
 
 // workdir is the root a plan path is resolved against.

@@ -185,6 +185,11 @@ func (b *Buffer) Clear() {
 
 // Tx and Rx return how many retained rows went each way. They follow the rows
 // the list holds, so Clear zeroes them and a dropped row leaves its count.
+// Cap is how many rows the buffer holds before the oldest is dropped. The
+// overview reads it as the denominator of 账本 4 812 / 50 000, so it is a reading
+// of the buffer's configuration rather than of its contents.
+func (b *Buffer) Cap() int { return b.cap }
+
 func (b *Buffer) Tx() uint64 {
 	b.mu.RLock()
 	defer b.mu.RUnlock()

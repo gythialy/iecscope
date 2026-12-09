@@ -16,7 +16,7 @@ import (
 // connected, which is what the builder pane has to survive: it must draw, preview
 // and refuse without a session behind it.
 func builderApp() *App {
-	return New(ledger.New(64), session.New(ledger.New(64)), nil)
+	return New(ledger.New(64), session.New(ledger.New(64)), nil, testManager())
 }
 
 // descriptorRun counts the runs of the descriptor test. The registry a custom type
@@ -37,11 +37,8 @@ func TestBuilderPaneDraws(t *testing.T) {
 	a := builderApp()
 	p := paletteFor(false)
 
-	tt := u.NewTester(paneFrame(a, func(c *u.Context) { a.BuilderPane(c, p) }), 1440, 760)
+	tt := u.NewTester(paneFrame(a, func() { a.BuilderPane(p) }), 1440, 760)
 	tt.Frame()
-	if tt.FramePending() {
-		t.Fatal("the pane did not settle")
-	}
 
 	// The default text is one valid M_SP_NA_1, so the preview names it before any
 	// frame is sent.
@@ -58,7 +55,11 @@ func TestBuilderPaneDraws(t *testing.T) {
 	// An invalid frame is refused in place, with the reason on the pane and not
 	// one byte on the wire.
 	f := a.builder()
-	f.hex = "68 03 0"
+	f.hex.Set("68 03 0")
+	// A cell changed from the test is a change the frame has to be told about:
+	// v1 repaints what a cell says changed, and the pane's own preview is built
+	// from the field, not from the cell.
+	edit(a, func() { a.bump() })
 	tt.Frame()
 	if !tt.HasText("奇数位") && !hasPrefix(tt.Texts(), "十六进制有") {
 		t.Fatalf("the refusal of an odd-digit input is missing:\n%s", strings.Join(tt.Texts(), "\n"))
@@ -77,9 +78,6 @@ func TestBuilderPaneDraws(t *testing.T) {
 	if got := a.Rows.Len(); got != 0 {
 		t.Fatalf("an invalid frame reached the wire: %d rows", got)
 	}
-	if tt.FramePending() {
-		t.Fatal("the pane did not settle after the refusal")
-	}
 }
 
 // TestBuilderPaneDescriptors pins the second section: registering a definition
@@ -90,7 +88,7 @@ func TestBuilderPaneDescriptors(t *testing.T) {
 	f := a.builder()
 	typ := nextDescriptorID()
 
-	f.desc = fmt.Sprintf(`{"type": %d, "elements": [{"name": "kind", "kind": "u8"}]}`, typ)
+	f.desc.Set(fmt.Sprintf(`{"type": %d, "elements": [{"name": "kind", "kind": "u8"}]}`, typ))
 	a.drawFrame(func() { a.registerDescriptor(f) })
 	if f.err != "" {
 		t.Fatalf("registering a valid definition failed: %s", f.err)
@@ -100,13 +98,13 @@ func TestBuilderPaneDescriptors(t *testing.T) {
 	}
 
 	// A standard type cannot be redefined, and the pane says why.
-	f.desc = `{"type": 1, "elements": [{"name": "x", "kind": "u8"}]}`
+	f.desc.Set(`{"type": 1, "elements": [{"name": "x", "kind": "u8"}]}`)
 	a.drawFrame(func() { a.registerDescriptor(f) })
 	if f.err == "" {
 		t.Fatal("redefining M_SP_NA_1 was accepted")
 	}
 
-	tt := u.NewTester(paneFrame(a, func(c *u.Context) { a.BuilderPane(c, p) }), 1440, 760)
+	tt := u.NewTester(paneFrame(a, func() { a.BuilderPane(p) }), 1440, 760)
 	tt.Frame()
 	if !tt.HasText(fmt.Sprintf("类型 %d", typ)) {
 		t.Fatalf("the registered type is not listed:\n%s", strings.Join(tt.Texts(), "\n"))

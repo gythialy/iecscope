@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gythialy/g60870/apci"
@@ -30,6 +31,12 @@ var (
 	// path asks for an explicit empty answer rather than silence, so the
 	// simulator refuses to start rather than serve nothing.
 	ErrNoPointTable = errors.New("sim: the point table is empty")
+	// ErrBadRule reports a rule that cannot move its point (S5).
+	ErrBadRule = errors.New("sim: the rule cannot run")
+	// ErrNoPoint reports a rule naming an address the table does not hold. It is
+	// separate from ErrBadRule so the runner can skip that one rule and keep the
+	// others going.
+	ErrNoPoint = errors.New("sim: the rule names no point")
 	// ErrPointValue reports a value that does not match its kind.
 	ErrPointValue = errors.New("sim: the value does not match the point kind")
 	// ErrClosed reports an edit after Close.
@@ -50,13 +57,18 @@ type Point struct {
 	Value any
 	// Group is the interrogation group, 1..16.
 	Group int
+	// Forced means an operator pinned this value (F5.4, S11). A forced point
+	// keeps what it was given and its rule does not run: a 2s flip would
+	// otherwise overwrite the value the operator is trying to observe, which is
+	// the whole reason a force exists.
+	Forced bool
 }
 
 // Clone returns a copy of the row whose value the caller owns, so the model and
 // the station never share one.
 func (p Point) Clone() Point {
 	q := station.Point{IOA: p.IOA, Kind: p.Kind, Value: p.Value, Group: p.Group}.Clone()
-	return Point{IOA: q.IOA, Kind: q.Kind, Value: q.Value, Group: q.Group}
+	return Point{IOA: q.IOA, Kind: q.Kind, Value: q.Value, Group: q.Group, Forced: p.Forced}
 }
 
 // String renders one row as the pane lists it.
@@ -191,8 +203,31 @@ type Options struct {
 	// SelectBeforeOperate makes a command need select-then-execute. The default
 	// is direct execute, which is what a simulation of a simple station wants.
 	SelectBeforeOperate bool
+	// Observe hears every inbound ASDU, tagged with the master that sent it.
+	// Nil observes nothing. It runs on the session's goroutine, so a slow
+	// observer slows that master and nobody else.
+	Observe func(Event)
 	// Logger receives protocol chatter. Nil discards it.
 	Logger *slog.Logger
+}
+
+// Event is one thing a master did, as the window reports it. The master is the
+// label of the connection that sent the frame: the order of acceptance, which is
+// what an operator watching "master A" and "master B" reads.
+type Event struct {
+	// Master is A, B, C… in the order the masters were accepted.
+	Master string
+	// Interrogated is how many objects this ASDU asked for, when it is an
+	// interrogation: zero for anything else.
+	Interrogated int
+	// Written is the point a command set, when this ASDU is an execute: zero
+	// otherwise. A select carries the same object and is not a write.
+	Written uint32
+	// Rule is true for an event a rule caused rather than a master: the parties
+	// drawing a source column need the difference, and a frame does not carry it.
+	// RuleIOA is the point the rule moved.
+	Rule    bool
+	RuleIOA uint32
 }
 
 // Outstation is the simulator: a listener, the point table the operator edits,
@@ -213,6 +248,22 @@ type Outstation struct {
 	points   []Point
 	sessions []*station.Outstation
 	served   int
+	// labels ties a session to the letter it was accepted under, so an observer
+	// and the window name the same master.
+	labels map[*station.Outstation]string
+	// last is the newest interrogation answer: how many objects it carried.
+	last      int
+	lastPoint uint32
+	// rules counts what the rule runner has done, for the pane's "running" line.
+	rules struct {
+		fired atomic.Uint64
+		ticks atomic.Uint64
+		// next is each rule's next turn, by index. It is the schedule the
+		// runner keeps: a rule's period is a state, not something recomputed
+		// from the wall clock each wake.
+		mu   sync.Mutex
+		next []time.Time
+	}
 }
 
 // Listen starts the simulated outstation. The bound address is read back, so a
@@ -274,6 +325,15 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 	points := clonePoints(o.points)
 	o.mu.Unlock()
 
+	// The letter belongs to the connection, and it is decided before the
+	// session exists: an observer that asked for it later would race the first
+	// frame the master sends.
+	label := o.acceptLabel()
+
+	var observe func(*iec.ASDU)
+	if o.opts.Observe != nil {
+		observe = func(a *iec.ASDU) { o.observed(label, a) }
+	}
 	st, err := station.NewOutstation(c, station.OutstationOptions{
 		CA:        o.opts.CA,
 		Profile:   o.opts.Profile,
@@ -281,6 +341,7 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 		Files:     o.opts.Files,
 		QueueSize: o.opts.QueueSize,
 		Command:   station.CommandOptions{Mode: o.commandMode()},
+		OnASDU:    observe,
 	})
 	if err != nil {
 		o.log.Warn("sim: outstation", "error", err)
@@ -300,6 +361,10 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 		return
 	}
 	o.sessions = append(o.sessions, st)
+	if o.labels == nil {
+		o.labels = make(map[*station.Outstation]string)
+	}
+	o.labels[st] = label
 	o.served++
 	o.mu.Unlock()
 
@@ -311,6 +376,7 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 				break
 			}
 		}
+		delete(o.labels, st)
 		o.mu.Unlock()
 		_ = st.Close()
 	}()
@@ -318,6 +384,127 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 	// the deferred Close would then tear the link down under the master that
 	// just dialled in.
 	_ = st.Run(ctx)
+}
+
+// acceptLabel gives the arriving connection the next free letter. It is taken
+// under the lock that owns the session list, so two masters accepted at once
+// never share a letter.
+func (o *Outstation) acceptLabel() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	taken := make(map[string]bool, len(o.labels))
+	for _, l := range o.labels {
+		taken[l] = true
+	}
+	for i := 1; i <= 26; i++ {
+		l := string(rune('A' + (i-1)%26))
+		if !taken[l] {
+			return l
+		}
+	}
+	// Past 26 masters there is no letter left; the number keeps them apart.
+	return fmt.Sprintf("%d", len(o.labels)+1)
+}
+
+// observed records what one inbound ASDU asked for and hands it to the caller's
+// observer.
+//
+// An interrogation is counted here rather than read off the answer frames: the
+// answer is built from the point table, so the count the operator sees has to
+// come from the same table the station answered with.
+func (o *Outstation) observed(label string, a *iec.ASDU) {
+	ev := Event{Master: label}
+	switch {
+	case a.Type == iec.CICNA1:
+		ev.Interrogated = o.interrogationCount(a)
+	case a.Type.IsCommand():
+		if ioa, ok := executedIOA(a); ok {
+			ev.Written = ioa
+		}
+	}
+	o.mu.Lock()
+	if ev.Interrogated > 0 {
+		o.last = ev.Interrogated
+	}
+	if ev.Written != 0 {
+		o.lastPoint = ev.Written
+	}
+	o.mu.Unlock()
+	if o.opts.Observe != nil {
+		o.opts.Observe(ev)
+	}
+}
+
+// interrogationCount is how many objects the station will answer this request
+// with: every point in the requested group, or the whole table for a station
+// interrogation. It reads the same table the answer is built from.
+func (o *Outstation) interrogationCount(a *iec.ASDU) int {
+	qoi := uint8(0)
+	if len(a.Objects) == 1 {
+		if in, ok := a.Objects[0].(*iec.Interrogation); ok {
+			qoi = in.QOI
+		}
+	}
+	o.mu.Lock()
+	points := clonePoints(o.points)
+	o.mu.Unlock()
+	if qoi == 20 || qoi == 0 {
+		return len(points)
+	}
+	n := 0
+	for _, p := range points {
+		if qoi >= 20 && uint8(p.Group) == qoi-19 {
+			n++
+		}
+	}
+	if n == 0 {
+		return len(points)
+	}
+	return n
+}
+
+// executedIOA is the point a command acts on, when the command is an execute. A
+// select carries the same object and changes nothing, so it is not a write.
+func executedIOA(a *iec.ASDU) (uint32, bool) {
+	if len(a.Objects) != 1 {
+		return 0, false
+	}
+	switch obj := a.Objects[0].(type) {
+	case *iec.SingleCommand:
+		if obj.Qual.Select {
+			return 0, false
+		}
+	case *iec.DoubleCommand:
+		if obj.Qual.Select {
+			return 0, false
+		}
+	case *iec.RegulatingStep:
+		if obj.Qual.Select {
+			return 0, false
+		}
+	case *iec.Setpoint:
+		if obj.Qual.Select {
+			return 0, false
+		}
+	default:
+		return 0, false
+	}
+	return a.Objects[0].Addr(), true
+}
+
+// LastInterrogation is how many objects the newest answer carried, and
+// LastWrite is the point the newest execute set.
+func (o *Outstation) LastInterrogation() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.last
+}
+
+// LastWrite is the point the newest execute set, zero when none has.
+func (o *Outstation) LastWrite() uint32 {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.lastPoint
 }
 
 // commandMode maps the select-before-operate switch onto g60870's mode.
@@ -420,7 +607,10 @@ func preparePoint(p Point) (Point, error) {
 	if !ok {
 		return Point{}, fmt.Errorf("sim: point %d was rejected", p.IOA)
 	}
-	return Point{IOA: got.IOA, Kind: got.Kind, Value: got.Value, Group: got.Group}, nil
+	// Forced is the caller's flag, not the store's: the probe checks the value,
+	// and dropping the flag here would silently un-force a point on its next
+	// write, which is exactly when a force matters.
+	return Point{IOA: got.IOA, Kind: got.Kind, Value: got.Value, Group: got.Group, Forced: p.Forced}, nil
 }
 
 // Sessions reports how many masters are connected right now.

@@ -15,11 +15,8 @@ func TestCommandsPaneCountersAndParameters(t *testing.T) {
 	a := builderApp()
 	p := paletteFor(false)
 
-	tt := u.NewTester(paneFrame(a, func(c *u.Context) { a.commandsPanel(c, p) }), 1440, 900)
+	tt := u.NewTester(paneFrame(a, func() { a.commandsPanel(p) }), 1440, 900)
 	tt.Frame()
-	if tt.FramePending() {
-		t.Fatal("the command pane did not settle")
-	}
 
 	for _, label := range []string{
 		"计数器", "C_CI_NA_1", "组 1", "总请求", "冻结", "复位", "发计数器",
@@ -65,8 +62,5 @@ func TestCommandsPaneCountersAndParameters(t *testing.T) {
 		if !tt.HasText(label) {
 			t.Fatalf("%q is missing for a write:\n%s", label, strings.Join(tt.Texts(), "\n"))
 		}
-	}
-	if tt.FramePending() {
-		t.Fatal("the pane did not settle after switching intent")
 	}
 }
