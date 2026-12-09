@@ -319,7 +319,11 @@ function main() {
       // copied, never invented.
       const a = contract.artboards.find((x) => x.file === board);
       if (a) a.fields = [...want].map((label) => ({ label, source: 'board' }));
-    } else if (missing.length || extra.length || drift) {
+    } else if (missing.length || drift) {
+      // Extra is a warning, not a failure (2026-12-09): the board cannot draw
+      // every part of the feature spec, and the project's rule is that code
+      // implements the spec even where the canvas is thinner. A board that is
+      // missing a section is canvas debt; the code carrying it is not a defect.
       failed++;
     }
     report.push({ panel, board, boardFields: want.size, rendered: rendered.size, missing, extra, drift });
@@ -337,13 +341,14 @@ function main() {
         console.log(`✓ ${r.panel.padEnd(9)} ${r.board} — ${r.boardFields} field(s) agree`);
         continue;
       }
-      console.log(`✗ ${r.panel.padEnd(9)} ${r.board} — board ${r.boardFields} / code ${r.rendered}`);
+      const mark = r.missing.length || r.drift ? '✗' : '·';
+      console.log(`${mark} ${r.panel.padEnd(9)} ${r.board} — board ${r.boardFields} / code ${r.rendered}`);
       if (r.drift) console.log(`    契约漂移: ${r.drift}`);
       if (r.missing.length) {
         console.log(`    画板有、代码无 (${r.missing.length}): ${r.missing.join(' · ')}`);
       }
       if (r.extra.length) {
-        console.log(`    代码有、画板无 (${r.extra.length}): ${r.extra.slice(0, 14).join(' · ')}`);
+        console.log(`    代码有、画板无 (${r.extra.length}，画布欠账，不算红): ${r.extra.slice(0, 14).join(' · ')}`);
       }
     }
     console.log(

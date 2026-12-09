@@ -53,6 +53,8 @@ Release builds drop the directive and pin a tag. Never commit the `replace`.
 - Before commit: `make check` — gofumpt clean, `go vet ./...`, `golangci-lint run`,
   `go test -race ./...`. It pins the same tool versions as the workflows, so a
   green `make check` and a green run mean the same thing. `--no-verify` is not green.
+- The delivery gates are `gates.mjs`; run it in full rather than reading a table
+  of them here: `node ~/.config/alma/skills/06-check-parity/scripts/gates.mjs`.
 
 ## Commits
 
