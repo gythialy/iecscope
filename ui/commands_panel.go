@@ -313,19 +313,12 @@ func (a *App) commandSendRow(p palette, l i18n.Lang) {
 			a.setBusy(true)
 			a.doExecute(false)
 		})
-		// The drawer's own way out (S3.5): closing keeps the value the command
-		// set, so only the drawer's state is cleared.
-		closeBtn := u.Button(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
-		closeBtn.OnClick(func() {
-			a.setChosen(false)
-			a.cmd.open = false
-			a.bump()
-		})
 		if a.cmd.selected {
 			u.Text(observableText(l, ObsCommandDrawerState)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
 		}
-		return
+		// No return: the board draws 发送 and 复制报文 in this mode too, and
+		// the send path already runs the select/execute pair itself.
 	}
 	// A button placed straight in the column takes its whole width: the column's
 	// cross axis stretches, so 发送 came out as wide as the panel and read as a
