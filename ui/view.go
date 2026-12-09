@@ -143,6 +143,9 @@ type App struct {
 	form   connectForm
 	cmd    commandForm
 	selSeq uint64
+	// ledgerScroll keeps the ledger's sideways offset when the window is
+	// narrower than the table's columns.
+	ledgerScroll *u.ScrollState
 	// pointSel is the points row the inspector reads: the last row pressed.
 	// Zero means none, which is what an empty table shows.
 	pointSel uint32
@@ -398,9 +401,10 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		// The canvas makes 命令 the view an instance opens on (viewNotes'
 		// default), and telegrams its resident half.
 		screen: u.NewSignal(screenBootstrap), panel: u.NewSignal(panelCommands),
-		openID: u.NewSignal(""),
-		lives:  make(map[string]*session.Session),
-		form:   newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+		openID:       u.NewSignal(""),
+		lives:        make(map[string]*session.Session),
+		ledgerScroll: u.NewScrollState(),
+		form:         newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
 		files: filetransfer.New(nil), file: newFileForm(),
 		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 		agent: newAgentPanel(),
@@ -1081,7 +1085,11 @@ func (a *App) ledgerPanel(p palette) {
 				a.interrogateLine(p, a.language())
 				a.filterbar(p)
 			})
-			a.telegrams(p, rows)
+			u.Box().TrackScroll(a.ledgerScroll).Style(
+				s.Grow(1), s.Basis(0), s.MinHeight(0), s.Overflow(s.ScrollX),
+			).Children(func() {
+				a.telegrams(p, rows)
+			})
 		})
 		a.inspector(p, rows)
 	})
@@ -1646,7 +1654,10 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 		func(r ledger.Row, col int) {
 			a.ledgerCell(p, r, col)
 		})
-	tbl.Style(s.Grow(1), s.Basis(0))
+	// The fixed columns have a floor: below it the table scrolls sideways
+	// instead of squeezing a column into an ellipsis.
+	const ledgerMinW = colTime + colDir + colPath + colType + colCause + colCA + colIOA + colLen + 80
+	tbl.Style(s.Grow(1), s.Basis(0), s.MinWidth(ledgerMinW))
 	// The table's choice is the window's: bound to one signal, the row a press
 	// chooses is the row the inspector, the detail page and the firmware view
 	// read, and the table draws the selection from the same value.
