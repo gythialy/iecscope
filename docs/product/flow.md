@@ -31,6 +31,10 @@
 | ledger（Telegrams-A） | 命令结果 · 读点位 · 过滤此 IOA · 通道 · 针对选中对象 · 链路 | 检查器的命令结果 / 本会话 / 针对选中对象三块和链路列；板只画帧内容 + 字段解析 |
 | commands（Workspace-A） | 参数 · 发计数器 · 复位 · 总请求 · 计数器 | 命令列的两组请求族，板上装不下；计划新增 `Workspace-P2` 板 |
 
+## 不一致的根因
+
+见 `docs/verification/design-parity-causes.md`（2026-12-09 归类，含已落地修法与流程建议）。
+
 ## 其它遗留
 
 - `action.disconnect` 的结构计数帧（`waitFrame` 等 Ready）在结构转储里仍可能挂起；详见
