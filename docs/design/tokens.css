@@ -30,6 +30,9 @@
   --select: #dceefb;
   --row-hover: #f2f7fa;
   --hair: #dbe3e8;
+  --ann: #6b3fa0;
+  --ann-line: #b9a3d6;
+  --ann-bg: #f4eefc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -62,6 +65,9 @@
     --select: #143543;
     --row-hover: #1a2226;
     --hair: #2b353b;
+    --ann: #c8a6f0;
+    --ann-line: #5c4a78;
+    --ann-bg: #241a33;
   }
 }
 
@@ -94,4 +100,7 @@
   --select: #143543;
   --row-hover: #1a2226;
   --hair: #2b353b;
+  --ann: #c8a6f0;
+  --ann-line: #5c4a78;
+  --ann-bg: #241a33;
 }

@@ -84,19 +84,29 @@ body {
 body { background: var(--bg); color: var(--on-surface); }
 
 /* ---------- shell ---------- */
+/* The shell is a column: the body (sidebar + content) takes what is left above
+   the status bar. It used to be four grid rows — topbar, strip, body, status —
+   which cannot hold a sidebar that runs the window's full height. */
 .app {
   width: 100%; height: 100%;
-  display: grid;
-  grid-template-rows: 48px 44px 1fr 28px;
+  display: flex; flex-direction: column;
   background: var(--bg);
 }
+.app > .body { flex: 1 1 auto; min-height: 0; }
 
+/* The topbar sits beside the sidebar now rather than above it, so it is the
+   content column's first row. Its height is fixed: a bar that grew with its
+   contents wrapped RTU-2 onto two lines once the column got narrower. */
 .topbar {
   display: flex; align-items: center; gap: 16px;
+  height: 48px; flex: 0 0 auto; min-width: 0;
   padding: 0 12px 0 14px;
   background: var(--surface);
   border-bottom: 1px solid var(--hair);
+  white-space: nowrap;
 }
+.topbar > * { flex: 0 0 auto; }
+.topbar .grow { flex: 1 1 auto; }
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand-mark {
   width: 22px; height: 22px; border-radius: 6px;
@@ -151,12 +161,18 @@ body { background: var(--bg); color: var(--on-surface); }
 .chip.plain { background: transparent; border: 1px solid var(--outline-var); color: var(--on-surface-var); font-weight: 500; }
 
 /* ---------- connection strip ---------- */
+/* Fixed height, no wrapping: the strip is one line of readings, and a column
+   narrower than the sidebar took made it wrap RTU-2 onto two. */
 .strip {
   display: flex; align-items: center; gap: 14px;
+  height: 44px; flex: 0 0 auto; min-width: 0;
   padding: 0 12px 0 14px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--hair);
+  white-space: nowrap;
 }
+.strip > * { flex: 0 0 auto; }
+.strip .grow { flex: 1 1 auto; }
 .strip-ep { font-size: 12.5px; font-weight: 600; }
 .strip .sep { width: 1px; height: 18px; background: var(--outline-var); }
 .kv { display: flex; align-items: baseline; gap: 5px; font-size: 12px; color: var(--on-surface); }
@@ -178,26 +194,101 @@ body { background: var(--bg); color: var(--on-surface); }
 .btn:disabled { color: var(--on-surface-var); opacity: .5; }
 
 /* ---------- body ---------- */
-.body { display: grid; grid-template-columns: 72px 1fr 388px; min-height: 0; }
+/* One sidebar down the left edge, and one content column beside it. The 72 icon
+   rail and the 240 instance tree that used to sit here were two columns doing
+   one job; the inspector is no longer a third track either — it hangs inside the
+   content column's pane row, so a third 388 column here would be 388px of
+   nothing at the right edge. */
+.body { display: grid; grid-template-columns: 256px 1fr; min-height: 0; }
 
-.rail {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 10px 0; background: var(--surface);
-  border-right: 1px solid var(--hair);
+.sidebar {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  background: var(--surface); border-right: 1px solid var(--hair);
 }
-.rail-btn {
-  width: 48px; height: 44px; border-radius: 10px;
-  border: 0; background: transparent; color: var(--on-surface-var);
-  display: grid; place-items: center; position: relative; cursor: default;
+/* macOS's own window buttons where AppKit puts them: 14 wide at x=9/32/55.
+   System chrome, not an application token — a light never appears anywhere
+   else and takes no contract role. The window hides its title bar, so the
+   system paints these over the page; the topbar draws their room only. */
+.window-lights {
+  display: flex; align-items: center; gap: 8px; padding-right: 12px;
+  flex: 0 0 auto; --app-region: drag;
 }
-.rail-btn.is-active { background: var(--secondary-container); color: var(--primary); }
-.rail-btn.is-active::before {
-  content: ""; position: absolute; left: -4px; top: 8px;
-  width: 4px; height: 28px; border-radius: 2px; background: var(--primary);
-}
-.rail-label { font-size: 9.5px; color: var(--on-surface-var); margin-top: 2px; }
+.window-lights .light { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 14px; }
+.window-lights .light.close { background: #ff5f57; }
+.window-lights .light.min { background: #febc2e; }
+.window-lights .light.zoom { background: #28c840; }
 
-.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.sidebar-group {
+  display: flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 14px; flex: 0 0 auto;
+}
+.sidebar-group .title {
+  font-size: 11px; font-weight: 650; letter-spacing: .02em;
+  color: var(--on-surface-var); text-transform: none;
+}
+.sidebar-group .count { margin-left: auto; font-size: 10.5px; color: var(--on-surface-var); }
+.sidebar-add {
+  width: 20px; height: 20px; border: 0; border-radius: 4px; padding: 0;
+  background: transparent; color: var(--on-surface-var);
+  display: grid; place-items: center; font-size: 13px; line-height: 1; cursor: default;
+}
+.sidebar-add:hover { background: var(--secondary-container); }
+
+.sidebar-list { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
+
+/* One instance: name, then carrier and role on a second line, with the state as
+   a dot. A card rather than a table row: the sidebar has two lines to give. */
+.side-card {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  height: 34px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: transparent; text-align: left; cursor: default; min-width: 0;
+}
+.side-card:hover { background: var(--secondary-container); }
+.side-card.is-active { background: var(--select); }
+.side-card .dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; background: var(--outline); }
+.side-card .dot.ok { background: var(--ok); }
+.side-card .dot.warn { background: var(--warn, #B26A00); }
+.side-card .dot.err { background: var(--err); }
+.side-card .lines { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1 1 auto; }
+.side-card .name {
+  font-size: 12.5px; font-weight: 650; color: var(--on-surface);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.side-card.is-active .name { color: var(--primary); }
+.side-card .meta {
+  font-size: 10.5px; color: var(--on-surface-var);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.sidebar-rule { height: 1px; flex: 0 0 auto; background: var(--hair); margin: 4px 0; }
+
+/* A pane row: icon and label across the sidebar's width. */
+.side-row {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  height: 34px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--on-surface-var);
+  font-size: 12.5px; text-align: left; cursor: default;
+}
+.side-row:hover { background: var(--secondary-container); }
+.side-row.is-active { background: var(--secondary-container); color: var(--primary); font-weight: 600; }
+.side-row svg { width: 16px; height: 16px; flex: 0 0 16px; }
+
+.sidebar-foot {
+  display: flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 8px; flex: 0 0 auto;
+}
+.sidebar-foot .icon-btn { width: 24px; height: 24px; }
+
+/* The content column: the bar, the strip, then the pane. */
+.main-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; background: var(--bg); }
+
+/* A pane and its inspector share the content column's last row. The inspector
+   lives inside the column rather than as a third grid track, so the strip above
+   it runs the column's full width and stops where the sidebar ends — the shape
+   Alma's window has. */
+.pane-row { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
+.pane-col { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
 
 .filterbar {
   display: flex; align-items: center; gap: 8px;
@@ -250,6 +341,7 @@ table.ledger tr.is-selected { background: var(--select) !important; box-shadow: 
 /* ---------- inspector ---------- */
 .inspector {
   display: flex; flex-direction: column; min-height: 0;
+  width: 388px; flex: 0 0 388px;
   background: var(--surface); border-left: 1px solid var(--hair);
 }
 .panel { padding: 12px 14px; border-bottom: 1px solid var(--hair); }
@@ -304,6 +396,10 @@ table.ledger tr.is-selected { background: var(--select) !important; box-shadow: 
 .form-row .input { width: 100%; height: 30px; }
 .form-row .hint { font-size: 11px; color: var(--on-surface-var); }
 .form-row .err-text { font-size: 11px; color: var(--err); font-weight: 550; }
+/* 数值输入：框里只放数字，单位固定放在框外，避免 "30 s" 被当成可编辑文本 */
+.unit-input { display: flex; align-items: center; gap: 6px; }
+.unit-input .input { flex: 1 1 auto; min-width: 0; }
+.unit-input .unit { flex: 0 0 auto; font-size: 11px; color: var(--on-surface-var); }
 .form-row.has-error .input { border-color: var(--err); box-shadow: 0 0 0 2px color-mix(in srgb, var(--err) 22%, transparent); }
 .inline-pair { display: flex; gap: 10px; }
 .inline-pair > * { flex: 1; }
@@ -436,3 +532,55 @@ table.dissect td.hex { font-size: 11.5px; letter-spacing: .04em; }
   border: 1px solid var(--outline-var); background: var(--surface-2);
   font-size: 10.5px; font-family: "SF Mono", ui-monospace, monospace; color: var(--on-surface-var);
 }
+
+/* ---------- Agent access (F11.12/F11.13) ----------
+   合并自 Agent 访问画布：这一组需要的分组线、开闸确认与状态参考。
+   颜色全部取自上面的 .light/.dark token，没有新增色值。 */
+.set-row.agent-first { border-top: 1px solid var(--hair); }
+.scrim { position: fixed; inset: 0; background: rgba(15, 21, 24, .42); }
+.dark .scrim { background: rgba(0, 0, 0, .62); }
+.dialog {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 520px; background: var(--surface);
+  border: 1px solid var(--outline-var); border-radius: 14px;
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.dialog-h { padding: 18px 20px 4px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.dialog-b { padding: 6px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
+.dialog-b p { margin: 0; font-size: 12.5px; line-height: 1.55; }
+.dialog-f { padding: 12px 16px; display: flex; justify-content: flex-end; gap: 8px; background: var(--surface-2); border-top: 1px solid var(--hair); }
+.status-ref { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.status-ref:last-child { border-bottom: 0; }
+.status-ref .body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.status-ref .body .note { font-size: 11.5px; color: var(--on-surface-var); }
+.set-row:has(+ .agent-first) { border-bottom: 0; }
+
+/* ---------- annotation layer (flow page only, never a screen) ---------- */
+.light { --ann: #6b3fa0; --ann-line: #b9a3d6; --ann-bg: #f4eefc; }
+.dark  { --ann: #c8a6f0; --ann-line: #5c4a78; --ann-bg: #241a33; }
+
+.ann-page { background: var(--ann-bg); color: var(--on-surface); }
+.ann-head { display: flex; align-items: baseline; gap: 12px; padding: 18px 24px 10px; border-bottom: 1px solid var(--ann-line); }
+.ann-head .t { font-size: 17px; font-weight: 650; color: var(--ann); letter-spacing: -.01em; }
+.ann-head .sub { font-size: 12px; color: var(--on-surface-var); }
+.ann-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px;
+  border-radius: 5px; border: 1px solid var(--ann-line);
+  color: var(--ann); font-size: 11px; font-weight: 600; letter-spacing: .02em;
+}
+.ann-note { color: var(--on-surface-var); font-size: 11.5px; }
+.ann-dash { border: 0; border-top: 1px dashed var(--ann-line); }
+.ann-step { display: grid; grid-template-columns: 54px 1fr 132px 1fr 132px; gap: 0; border-bottom: 1px solid var(--ann-line); }
+.ann-step > div { padding: 9px 10px; font-size: 12px; min-width: 0; }
+.ann-step .id { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--ann); font-weight: 600; }
+.ann-step .state { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--on-surface-var); }
+.nav-node {
+  position: absolute; width: 220px; height: 72px; border-radius: 10px;
+  border: 1px solid var(--ann-line); background: var(--surface);
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 12px;
+}
+.nav-node .n { font-size: 12.5px; font-weight: 600; }
+.nav-node .s { font-size: 11px; color: var(--on-surface-var); font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+.nav-edge { position: absolute; border-top: 1px solid var(--ann-line); }
+.nav-edge.fail { border-top-style: dashed; }
+.nav-edge-label { position: absolute; font-size: 10.5px; color: var(--ann); background: var(--ann-bg); padding: 0 4px; }

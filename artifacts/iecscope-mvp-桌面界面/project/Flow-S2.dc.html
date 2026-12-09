@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S2 · client connects and interrogates</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S2</span>
+    <span class="t">client connects and interrogates</span>
+    <span class="sub">US2 · 5 步</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：Workspace-A <span class="ann-note">→</span> Objects-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S2.1</div>
+      <div>选中实例点「连接」<div class="ann-note mono" style="font-size:11px">TestConnectDisablesAction</div></div>
+      <div class="state">idle → connecting</div>
+      <div>ActionConnect disabled = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">连点无效；5s 内失败 → degraded + 原因</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S2.2</div>
+      <div>建链成功<div class="ann-note mono" style="font-size:11px">TestConnectShowsEndpoint</div></div>
+      <div class="state">connecting → ready</div>
+      <div>ConnectionBar.Endpoint text = "{endpoint}"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">STARTDT 无应答：degraded「应用层未启动 · T1 超时」，可重试</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S2.3</div>
+      <div>点「总召」<div class="ann-note mono" style="font-size:11px">TestInterrogateShowsPending</div></div>
+      <div class="state">ready → ready</div>
+      <div>总召 · 等待 ACT_CON<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">未连接：按钮禁用，悬浮说明原因</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S2.4</div>
+      <div>ACT_CON 到达<div class="ann-note mono" style="font-size:11px">TestInterrogateAckThenObjects</div></div>
+      <div class="state">ready → ready</div>
+      <div>Interrogate.State label = "已确认 · 接收中"<div class="ann-note" style="font-size:11px">板 objectsa</div></div>
+      <div class="ann-note">负确认：行内红 + COT 原因，按钮恢复</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S2.5</div>
+      <div>ACT_TERM 到达<div class="ann-note mono" style="font-size:11px">TestInterrogateTerminalSummary</div></div>
+      <div class="state">ready → ready</div>
+      <div>Interrogate.Result text = "总召完成 · {count} 个对象"<div class="ann-note" style="font-size:11px">板 objectsa</div></div>
+      <div class="ann-note">无 ACT_TERM：degraded「总召未结束」，已收对象保留</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">5 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

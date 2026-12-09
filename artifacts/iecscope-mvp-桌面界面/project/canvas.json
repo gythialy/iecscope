@@ -7,178 +7,574 @@
   "title": "iecscope · MVP 桌面界面",
   "launch": {
     "view": "canvas",
-    "page": "light"
+    "page": "style-a"
   },
   "pages": [
     {
-      "id": "light",
-      "name": "Light"
+      "id": "style-a",
+      "name": "① 风格 A · 主界面"
     },
     {
-      "id": "dark",
-      "name": "Dark"
+      "id": "flows",
+      "name": "② 流程 · S1–S13"
+    },
+    {
+      "id": "app",
+      "name": "③ 应用页 · 资产与向导"
+    },
+    {
+      "id": "windows",
+      "name": "④ 独立窗口 · 设置"
+    },
+    {
+      "id": "specs",
+      "name": "⑤ 规格与标注"
     }
   ],
+  "order": [
+    "Overview-A.dc.html",
+    "Workspace-A.dc.html",
+    "OverviewEdit-A.dc.html",
+    "Objects-A.dc.html",
+    "Telegrams-A.dc.html",
+    "Files-A.dc.html",
+    "InstanceSettings-A.dc.html",
+    "SidebarMenus-A.dc.html",
+    "Flow-S1.dc.html",
+    "Flow-S2.dc.html",
+    "Flow-S3.dc.html",
+    "Flow-S4.dc.html",
+    "Flow-S5.dc.html",
+    "Flow-S6.dc.html",
+    "Flow-S7.dc.html",
+    "Flow-S8.dc.html",
+    "Flow-S9.dc.html",
+    "Flow-S10.dc.html",
+    "Flow-S11.dc.html",
+    "Flow-S12.dc.html",
+    "Flow-S13.dc.html",
+    "Flow-S14.dc.html",
+    "Flow-S15.dc.html",
+    "Flow-S16.dc.html",
+    "Instances-A.dc.html",
+    "Wizard1-A.dc.html",
+    "Wizard2-A.dc.html",
+    "Wizard3-A.dc.html",
+    "Assets-A.dc.html",
+    "DatasetEditor-A.dc.html",
+    "Detail-A.dc.html",
+    "Settings-A.dc.html",
+    "SettingsAppearance-A.dc.html",
+    "SettingsData-A.dc.html",
+    "SettingsRecords-A.dc.html",
+    "SettingsAgent-A.dc.html",
+    "Dynamics-Spec.dc.html",
+    "SendStates.dc.html",
+    "Simulation-A.dc.html",
+    "Spec-Answering.dc.html",
+    "Workspace-Dark.dc.html",
+    "Palettes-A.dc.html"
+  ],
+  "notes": {
+    "style-a-title": {
+      "x": 0,
+      "y": 20,
+      "kind": "title1",
+      "text": "① 风格 A · 主界面",
+      "maxW": 4600,
+      "page": "style-a"
+    },
+    "style-a-desc": {
+      "x": 0,
+      "y": 74,
+      "kind": "body",
+      "text": "风格 A 的六个视图 + 抽屉 + 菜单 + 动态说明。这套是基准，改代码照它。",
+      "maxW": 4600,
+      "page": "style-a"
+    },
+    "style-pick-title": {
+      "x": 0,
+      "y": 20,
+      "kind": "title1",
+      "text": "② 风格候选 · 四选一",
+      "maxW": 4600,
+      "page": "style-pick"
+    },
+    "style-pick-desc": {
+      "x": 0,
+      "y": 74,
+      "kind": "body",
+      "text": "同一套结构，换主题/密度。选定后其余三个删掉，不留死板。",
+      "maxW": 4600,
+      "page": "style-pick"
+    },
+    "flows-title": {
+      "x": 0,
+      "y": 20,
+      "kind": "title1",
+      "text": "③ 流程 · S1–S14",
+      "maxW": 4600,
+      "page": "flows"
+    },
+    "flows-desc": {
+      "x": 0,
+      "y": 74,
+      "kind": "body",
+      "text": "每个场景一块板：动作 → 前置状态 → 可观察结果。对应契约 flows。",
+      "maxW": 4600,
+      "page": "flows"
+    },
+    "screens-light-title": {
+      "x": 0,
+      "y": 20,
+      "kind": "title1",
+      "text": "④ 屏 · Light",
+      "maxW": 4600,
+      "page": "screens-light"
+    },
+    "screens-light-desc": {
+      "x": 0,
+      "y": 74,
+      "kind": "body",
+      "text": "既有设计的亮色屏：连接、账本、观察、设置、向导、实例、点面板、资产、数据集。",
+      "maxW": 4600,
+      "page": "screens-light"
+    },
+    "screens-dark-title": {
+      "x": 0,
+      "y": 20,
+      "kind": "title1",
+      "text": "⑤ 屏 · Dark",
+      "maxW": 4600,
+      "page": "screens-dark"
+    },
+    "screens-dark-desc": {
+      "x": 0,
+      "y": 74,
+      "kind": "body",
+      "text": "上页的暗色对应屏。",
+      "maxW": 4600,
+      "page": "screens-dark"
+    },
+    "specs-title": {
+      "x": 0,
+      "y": 20,
+      "kind": "title1",
+      "text": "⑥ 规格与标注",
+      "maxW": 4600,
+      "page": "specs"
+    },
+    "specs-desc": {
+      "x": 0,
+      "y": 74,
+      "kind": "body",
+      "text": "动态交互标注、发送四态、导航地图、图例、状态与边界。",
+      "maxW": 4600,
+      "page": "specs"
+    },
+    "Overview-A.dc.html-note": {
+      "x": 0,
+      "y": 1060,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 概览 = 默认视图进入工作区先看到「这个实例现在什么状态」，再切去命令。只读字段与抽屉里可改的字段一一对应；连接类字段（角色/CA/端口）标只读，因为角色建时定死，改角色只能复制为新实例。",
+      "maxW": 1360
+    },
+    "OverviewEdit-A.dc.html-note": {
+      "x": 3040,
+      "y": 1060,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 只读 / 编辑两种状态概览默认是查看态，所有值是文字，不是输入框——这样一眼能分清「这是数据」还是「这是表单」。点「修改」后同一屏变成编辑态：可改字段变输入控件，只读字段（角色/CA 之外的状态量）保持灰底。取消恢复查看态，保存回到查看态并提示。",
+      "maxW": 1360
+    },
+    "Workspace-A.dc.html-note": {
+      "x": 1520,
+      "y": 1060,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 报文区可拖拽左命令 340px 由 ui.Split 的 divider 控制，用户可拉宽；报文列自适应用剩余宽度。报文行双列（command + log）结构不变，切到「报文」视图时 log 占满。",
+      "maxW": 1360
+    },
+    "Objects-A.dc.html-note": {
+      "x": 0,
+      "y": 2160,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · AI/AO/DI/DO 归这里四类点是「对象」视图的内容，命令族（系统/过程/参数/反向/构造器）在「命令」视图——两组不在同一层，之前平铺在一排正是错乱的根源。同一 IOA 可同时存在于两类（DI 1001 与 AI 1001 是不同对象）。",
+      "maxW": 1360
+    },
+    "Telegrams-A.dc.html-note": {
+      "x": 3040,
+      "y": 2160,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 报文全屏 = 命令视图的右列展开同一份数据、同一套筛选；两块板只是同一组件的两种宽度。底部详情条只在有选中行时出现，不选中时不占高度。",
+      "maxW": 1360
+    },
+    "Files-A.dc.html-note": {
+      "x": 0,
+      "y": 3260,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 失败可续传失败不整文件重传：按段续传，失败原因写在该行与右侧面板，不弹窗。进度条只在「传输中」出现，完成态直接显示完成，不保留一条满格进度条占用视线。",
+      "maxW": 1360
+    },
+    "InstanceSettings-A.dc.html-note": {
+      "x": 1520,
+      "y": 3260,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 设置是抽屉不是整屏入口有两个：概览页的「修改」，与侧栏右键「实例设置…」。抽屉宽 420，左侧内容变暗但不卸载——因为改参数时用户常要回头核对报文。左侧报文表被抽屉盖住的部分不参与排布，所以本板只画到可见列为止。",
+      "maxW": 1360
+    },
+    "SidebarMenus-A.dc.html-note": {
+      "x": 3040,
+      "y": 3260,
+      "kind": "body",
+      "page": "style-a",
+      "text": "标注 · 右键菜单 = 完整动作集悬停浮出的按钮只放 2 个高频动作，右键给全集——两者读同一份命令表，不各写一套。危险项永远置底，单独一段，不与普通项混排。",
+      "maxW": 1360
+    }
+  },
   "boards": {
-    "Workspace-Light.dc.html": {
+    "Flow-S1.dc.html": {
       "x": 0,
-      "y": 180,
-      "w": 1440,
-      "h": 900,
-      "title": "主窗口 · Light",
-      "page": "light"
+      "y": 120,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S1 · 两个从站实例同时在跑",
+      "page": "flows"
     },
-    "Connect-Light.dc.html": {
-      "x": 1520,
-      "y": 180,
-      "w": 1440,
-      "h": 900,
-      "title": "连接面板 · Light",
-      "page": "light"
+    "Flow-S2.dc.html": {
+      "x": 1280,
+      "y": 120,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S2 · 主站连接并总召",
+      "page": "flows"
     },
-    "Detail-Light.dc.html": {
-      "x": 3040,
-      "y": 180,
-      "w": 1440,
-      "h": 900,
-      "title": "报文详情 · Light",
-      "page": "light"
+    "Flow-S3.dc.html": {
+      "x": 2560,
+      "y": 120,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S3 · 选择-执行遥控",
+      "page": "flows"
     },
-    "Commands-Light.dc.html": {
-      "x": 4560,
-      "y": 180,
-      "w": 1440,
-      "h": 900,
-      "title": "命令中心 · Light",
-      "page": "light"
-    },
-    "Objects-Light.dc.html": {
+    "Flow-S4.dc.html": {
       "x": 0,
-      "y": 1600,
+      "y": 1380,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S4 · 从站应答多主站",
+      "page": "flows"
+    },
+    "Flow-S5.dc.html": {
+      "x": 1280,
+      "y": 1380,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S5 · 规则驱动",
+      "page": "flows"
+    },
+    "Flow-S6.dc.html": {
+      "x": 2560,
+      "y": 1380,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S6 · 数据集保存与拷贝",
+      "page": "flows"
+    },
+    "Flow-S7.dc.html": {
+      "x": 0,
+      "y": 2640,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S7 · 配置复用与冲突",
+      "page": "flows"
+    },
+    "Flow-S8.dc.html": {
+      "x": 1280,
+      "y": 2640,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S8 · 点表导入",
+      "page": "flows"
+    },
+    "Flow-S9.dc.html": {
+      "x": 2560,
+      "y": 2640,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S9 · 实例上限",
+      "page": "flows"
+    },
+    "Flow-S10.dc.html": {
+      "x": 0,
+      "y": 3900,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S10 · 101 串口连装置",
+      "page": "flows"
+    },
+    "Flow-S11.dc.html": {
+      "x": 1280,
+      "y": 3900,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S11 · 四类强制",
+      "page": "flows"
+    },
+    "Flow-S12.dc.html": {
+      "x": 2560,
+      "y": 3900,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S12 · 实例数据目录",
+      "page": "flows"
+    },
+    "Flow-S13.dc.html": {
+      "x": 0,
+      "y": 5160,
+      "w": 1200,
+      "h": 1100,
+      "title": "Flow S13 · open instance workspace by click",
+      "page": "flows"
+    },
+    "Dynamics-Spec.dc.html": {
+      "x": 0,
+      "y": 120,
+      "w": 1520,
+      "h": 760,
+      "title": "动态交互标注 · 验收项对照",
+      "page": "specs"
+    },
+    "SendStates.dc.html": {
+      "x": 1600,
+      "y": 120,
+      "w": 960,
+      "h": 420,
+      "title": "发送按钮 · 四态",
+      "page": "specs"
+    },
+    "Overview-A.dc.html": {
+      "x": 0,
+      "y": 120,
       "w": 1440,
       "h": 900,
-      "title": "信息对象 · Light",
-      "page": "light"
+      "title": "概览 · 风格 A",
+      "page": "style-a"
     },
-    "States-Light.dc.html": {
+    "Workspace-A.dc.html": {
       "x": 1520,
-      "y": 1600,
+      "y": 120,
       "w": 1440,
       "h": 900,
-      "title": "状态与边界 · Light",
-      "page": "light"
+      "title": "命令 · 风格 A",
+      "page": "style-a"
     },
-    "Settings-Light.dc.html": {
-      "x": 3040,
-      "y": 1600,
+    "Objects-A.dc.html": {
+      "x": 0,
+      "y": 1180,
       "w": 1440,
       "h": 900,
-      "title": "设置 · Light",
-      "page": "light"
+      "title": "对象 · 风格 A",
+      "page": "style-a"
+    },
+    "Telegrams-A.dc.html": {
+      "x": 1520,
+      "y": 1180,
+      "w": 1440,
+      "h": 900,
+      "title": "报文 · 风格 A",
+      "page": "style-a"
+    },
+    "Files-A.dc.html": {
+      "x": 3040,
+      "y": 1180,
+      "w": 1440,
+      "h": 900,
+      "title": "文件 · 风格 A",
+      "page": "style-a"
+    },
+    "InstanceSettings-A.dc.html": {
+      "x": 0,
+      "y": 2240,
+      "w": 1440,
+      "h": 900,
+      "title": "实例设置抽屉 · 风格 A",
+      "page": "style-a"
+    },
+    "SidebarMenus-A.dc.html": {
+      "x": 1520,
+      "y": 2240,
+      "w": 1440,
+      "h": 900,
+      "title": "侧栏菜单 · 风格 A",
+      "page": "style-a"
+    },
+    "OverviewEdit-A.dc.html": {
+      "x": 3040,
+      "y": 120,
+      "w": 1440,
+      "h": 900,
+      "title": "概览 · 编辑态 · 风格 A",
+      "page": "style-a",
+      "is_interactive": true
+    },
+    "Instances-A.dc.html": {
+      "x": 0,
+      "y": 120,
+      "w": 1440,
+      "h": 900,
+      "title": "实例列表",
+      "page": "app"
+    },
+    "Wizard1-A.dc.html": {
+      "x": 1520,
+      "y": 120,
+      "w": 1440,
+      "h": 900,
+      "title": "新建实例 · 1 协议与角色",
+      "page": "app",
+      "is_interactive": true
+    },
+    "Wizard2-A.dc.html": {
+      "x": 3040,
+      "y": 120,
+      "w": 1440,
+      "h": 900,
+      "title": "新建实例 · 2 载体与参数",
+      "page": "app"
+    },
+    "Wizard3-A.dc.html": {
+      "x": 0,
+      "y": 1180,
+      "w": 1440,
+      "h": 900,
+      "title": "新建实例 · 3 数据与目录",
+      "page": "app"
+    },
+    "Settings-A.dc.html": {
+      "x": 0,
+      "y": 120,
+      "w": 840,
+      "h": 702,
+      "title": "设置 · 网络",
+      "page": "windows"
+    },
+    "SettingsAppearance-A.dc.html": {
+      "x": 920,
+      "y": 120,
+      "w": 840,
+      "h": 548,
+      "title": "设置 · 外观",
+      "page": "windows"
+    },
+    "SettingsData-A.dc.html": {
+      "x": 1840,
+      "y": 120,
+      "w": 840,
+      "h": 742,
+      "title": "设置 · 数据与时标",
+      "page": "windows"
+    },
+    "SettingsRecords-A.dc.html": {
+      "x": 2760,
+      "y": 120,
+      "w": 840,
+      "h": 609,
+      "title": "设置 · 录制",
+      "page": "windows"
+    },
+    "SettingsAgent-A.dc.html": {
+      "x": 3680,
+      "y": 120,
+      "w": 840,
+      "h": 671,
+      "title": "设置 · Agent 访问",
+      "page": "windows"
+    },
+    "Assets-A.dc.html": {
+      "x": 1520,
+      "y": 1180,
+      "w": 1440,
+      "h": 900,
+      "title": "资产库",
+      "page": "app"
+    },
+    "DatasetEditor-A.dc.html": {
+      "x": 3040,
+      "y": 1180,
+      "w": 1440,
+      "h": 900,
+      "title": "数据集编辑器",
+      "page": "app"
+    },
+    "Detail-A.dc.html": {
+      "x": 0,
+      "y": 2240,
+      "w": 1440,
+      "h": 900,
+      "title": "报文详情",
+      "page": "app"
+    },
+    "Flow-S14.dc.html": {
+      "x": 1280,
+      "y": 5160,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S14",
+      "page": "flows"
+    },
+    "Flow-S15.dc.html": {
+      "x": 2560,
+      "y": 5160,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S15",
+      "page": "flows"
+    },
+    "Flow-S16.dc.html": {
+      "x": 0,
+      "y": 6420,
+      "w": 1200,
+      "h": 1100,
+      "title": "流程 S16",
+      "page": "flows"
+    },
+    "Simulation-A.dc.html": {
+      "x": 3200,
+      "y": 120,
+      "w": 1200,
+      "h": 1100,
+      "title": "应答 · 规格对照（旧）",
+      "page": "specs"
+    },
+    "Spec-Answering.dc.html": {
+      "x": 3200,
+      "y": 1380,
+      "w": 1200,
+      "h": 1100,
+      "title": "应答行为规格对照",
+      "page": "specs"
     },
     "Workspace-Dark.dc.html": {
       "x": 0,
-      "y": 180,
+      "y": 0,
       "w": 1440,
       "h": 900,
-      "title": "主窗口 · Dark",
-      "page": "dark"
+      "title": "命令 · 风格 A · 暗色",
+      "page": "style-a"
     },
-    "Connect-Dark.dc.html": {
-      "x": 1520,
-      "y": 180,
+    "Palettes-A.dc.html": {
+      "x": 3200,
+      "y": 2640,
       "w": 1440,
-      "h": 900,
-      "title": "连接面板 · Dark",
-      "page": "dark"
-    },
-    "Detail-Dark.dc.html": {
-      "x": 3040,
-      "y": 180,
-      "w": 1440,
-      "h": 900,
-      "title": "报文详情 · Dark",
-      "page": "dark"
-    },
-    "Commands-Dark.dc.html": {
-      "x": 4560,
-      "y": 180,
-      "w": 1440,
-      "h": 900,
-      "title": "命令中心 · Dark",
-      "page": "dark"
-    },
-    "Objects-Dark.dc.html": {
-      "x": 0,
-      "y": 1600,
-      "w": 1440,
-      "h": 900,
-      "title": "信息对象 · Dark",
-      "page": "dark"
-    },
-    "States-Dark.dc.html": {
-      "x": 1520,
-      "y": 1600,
-      "w": 1440,
-      "h": 900,
-      "title": "状态与边界 · Dark",
-      "page": "dark"
-    },
-    "Settings-Dark.dc.html": {
-      "x": 3040,
-      "y": 1600,
-      "w": 1440,
-      "h": 900,
-      "title": "设置 · Dark",
-      "page": "dark"
-    }
-  },
-  "order": [
-    "Workspace-Light.dc.html",
-    "Connect-Light.dc.html",
-    "Detail-Light.dc.html",
-    "Commands-Light.dc.html",
-    "Objects-Light.dc.html",
-    "States-Light.dc.html",
-    "Settings-Light.dc.html",
-    "Workspace-Dark.dc.html",
-    "Connect-Dark.dc.html",
-    "Detail-Dark.dc.html",
-    "Commands-Dark.dc.html",
-    "Objects-Dark.dc.html",
-    "States-Dark.dc.html",
-    "Settings-Dark.dc.html"
-  ],
-  "notes": {
-    "light-row-1": {
-      "x": 0,
-      "y": -140,
-      "text": "① 连接与账本 · Light",
-      "kind": "title1",
-      "maxW": 6000
-    },
-    "light-row-2": {
-      "x": 0,
-      "y": 1240,
-      "text": "② 观察与设置 · Light",
-      "kind": "title1",
-      "maxW": 6000
-    },
-    "dark-row-1": {
-      "x": 0,
-      "y": -140,
-      "text": "① 连接与账本 · Dark",
-      "kind": "title1",
-      "maxW": 6000,
-      "page": "dark"
-    },
-    "dark-row-2": {
-      "x": 0,
-      "y": 1240,
-      "text": "② 观察与设置 · Dark",
-      "kind": "title1",
-      "maxW": 6000,
-      "page": "dark"
+      "h": 1500,
+      "title": "配色 · 亮/暗 token 对照",
+      "page": "specs"
     }
   },
   "designSystems": []

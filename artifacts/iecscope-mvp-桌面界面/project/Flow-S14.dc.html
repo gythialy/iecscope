@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S14 · sidebar and toolbar dynamic interactions</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S14</span>
+    <span class="t">sidebar and toolbar dynamic interactions</span>
+    <span class="sub">US1 · 17 步</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：Workspace-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.1</div>
+      <div>鼠标移到实例行上<div class="ann-note mono" style="font-size:11px">TestSidebarRowActionsAppearOnHover</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Hover.Actions visible = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.2</div>
+      <div>移出实例行<div class="ann-note mono" style="font-size:11px">TestSidebarRowActionsHideWhenLeft</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Hover.Actions visible = false<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.3</div>
+      <div>鼠标移到活动连接行上<div class="ann-note mono" style="font-size:11px">TestConnRowActionsAppearOnHover</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.Hover.Actions visible = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.4</div>
+      <div>悬停时副标题让位给动作按钮<div class="ann-note mono" style="font-size:11px">TestSidebarMetaYieldsOnHover</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarRow.Meta visible = false<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.5</div>
+      <div>右键实例行<div class="ann-note mono" style="font-size:11px">TestSidebarRowContextMenuOpens</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.ContextMenu open = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.6</div>
+      <div>右键菜单里选「删除」<div class="ann-note mono" style="font-size:11px">TestDeleteAsksForConfirmation</div></div>
+      <div class="state">listening → idle</div>
+      <div>InstanceDelete.Confirm visible = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.7</div>
+      <div>连接有报文收发<div class="ann-note mono" style="font-size:11px">TestLiveConnShowsPulse</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.LiveIndicator animating = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.8</div>
+      <div>连接 3 秒内无任何报文<div class="ann-note mono" style="font-size:11px">TestIdleConnStopsPulse</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.LiveIndicator animating = false<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.9</div>
+      <div>系统开启「减弱动态效果」<div class="ann-note mono" style="font-size:11px">TestReducedMotionStopsPulse</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.LiveIndicator animating = false<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.10</div>
+      <div>切换视图段选到「对象」<div class="ann-note mono" style="font-size:11px">TestViewSegmentSwitches</div></div>
+      <div class="state">listening → listening</div>
+      <div>ViewSegment.Selected value = "objects"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.11</div>
+      <div>悬停实例行后点「停止」<div class="ann-note mono" style="font-size:11px">TestHoverStopStopsInstance</div></div>
+      <div class="state">listening → idle</div>
+      <div>InstanceRow.RTU2.State label = "idle"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.12</div>
+      <div>拖拽侧栏右缘<div class="ann-note mono" style="font-size:11px">TestSidebarDragResizes</div></div>
+      <div class="state">listening → listening</div>
+      <div>Sidebar.Split width = "≥200 且 ≤400"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.13</div>
+      <div>双击分隔条<div class="ann-note mono" style="font-size:11px">TestSidebarDoubleClickResetsWidth</div></div>
+      <div class="state">listening → listening</div>
+      <div>Sidebar.Split width = 240<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.14</div>
+      <div>窗口拉窄到 1180 以下<div class="ann-note mono" style="font-size:11px">TestToolbarOverflowAtNarrowWidth</div></div>
+      <div class="state">listening → listening</div>
+      <div>Toolbar.Overflow visible = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.15</div>
+      <div>点「发送」<div class="ann-note mono" style="font-size:11px">TestSendShowsProgress</div></div>
+      <div class="state">ready → ready</div>
+      <div>Command.Send state = "sending"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.16</div>
+      <div>收到 ACT_CON<div class="ann-note mono" style="font-size:11px">TestSendSucceedsTurnsToDone</div></div>
+      <div class="state">ready → ready</div>
+      <div>Command.Send label = "已发送"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.17</div>
+      <div>T1 超时无确认<div class="ann-note mono" style="font-size:11px">TestSendTimeoutTurnsToRetry</div></div>
+      <div class="state">ready → ready</div>
+      <div>Command.Send label = "重试"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">17 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>
