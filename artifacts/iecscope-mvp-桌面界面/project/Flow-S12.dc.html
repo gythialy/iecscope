@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S12 · an instance keeps its own data directory</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S12</span>
+    <span class="t">an instance keeps its own data directory</span>
+    <span class="sub">US9 · 2 步</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：InstanceSettings-A <span class="ann-note">→</span> Instances-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S12.1</div>
+      <div>实例设置改数据目录<div class="ann-note mono" style="font-size:11px">TestInstanceDirChanged</div></div>
+      <div class="state">idle → idle</div>
+      <div>InstanceSettings.DataDir text = "*-{id}"<div class="ann-note" style="font-size:11px">板 instancesettingsa</div></div>
+      <div class="ann-note">目录不可写：就地报错，保持原目录</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S12.2</div>
+      <div>重启应用<div class="ann-note mono" style="font-size:11px">TestRestartRestoresIdle</div></div>
+      <div class="state">none → idle</div>
+      <div>InstanceRow.RTU2.State label = "idle"<div class="ann-note" style="font-size:11px">板 instancesa</div></div>
+      <div class="ann-note">配置损坏：该实例标「不可用」，不影响其他</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">2 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

@@ -64,6 +64,36 @@
 `Selected(true)` 不在这里用：它会把底色刷成 accent，与画布的浅容器冲突；
 这里只用 `AccessSelected`，外观由 token 画，状态另外告诉辅助技术。
 
+## 1.2 本片新增角色（实例 / 数据集 / 点面板，2026-12-02）
+
+实例、数据集与点面板没有新颜色，全部落在既有语义色上；新增的只有**标注层**三个
+token，它们不进 `ui`。
+
+| 角色 | token | Light | Dark | 平台表达（MyGo v0.10.0） | 验证 |
+| --- | --- | --- | --- | --- | --- |
+| 实例行 / 点表行 | `surface` + `hair` + `rowHeight` | `#ffffff` | `#141a1e` | `ui.Table`；行高 30，`CellSelect` | V3 + V4 |
+| 行选中 | `select` + 3px `primary` 左条 | `#dceefb` | `#143543` | `p.Selection` 底 + `rowBar` 宽 `Column` | V12 + V2 |
+| 状态徽标 · 就绪 / 监听 | `ok-container` / `on-ok-container` | `#c4efd6` / `#063a1c` | `#0d3a23` / `#b6f0cc` | `ui.Badge` | V2 |
+| 状态徽标 · 启动中 / 握手中 | `warn-container` / `on-warn-container` | `#ffe6b5` / `#3f2800` | `#3f2a00` / `#ffe0a8` | `ui.Badge` | V2 |
+| 状态徽标 · 失败 | `err-container` / `on-err-container` | `#f9dedc` / `#5f120d` | `#5f120d` / `#ffdad6` | `ui.Badge` | V2 |
+| 状态徽标 · idle / closed | `surface-2` / `on-surface-var` | `#eef2f5` / `#475258` | `#1b2226` / `#aeb9be` | `ui.Badge`（低调款） | V1 |
+| 角色徽标 · 主站 / 从站 | `outline-var` 描边 + `on-surface-var`；从站文字 `primary` | `#c6d0d5` | `#3a444a` | `ui.Badge` 描边款 | V1 |
+| 主站计数「2 个主站」 | `on-surface-var` | `#475258` | `#aeb9be` | 行内 `ui.Text` | V2 |
+| 四类页签 AI/AO/DI/DO | 复用 1.1 选择态 | — | — | `ui.Segmented` 或 `RoleTab` + `AccessSelected` | V12 |
+| 类型块分段头 | `surface-2` + `hair` + `caption` | `#eef2f5` | `#1b2226` | 表内分组行 | V1 + V3 |
+| 值来源（读回 / 下发值 / 规则 / 强制 / 主站写入） | `on-surface-var`；强制 `warn`、主站写入 `primary` | `#7a4d00` | `#f3c06b` | `ui.Badge` 无底色 + 彩色字 | V2 |
+| 强制行左条 | `warn`，宽 3 | `#7a4d00` | `#f3c06b` | 行内 `Column` | V3 + V2 |
+| 就地冲突（端口 / 串口被占） | `err` + `err-container` | `#b3261e` / `#f9dedc` | `#ffb4ab` / `#5f120d` | `theme.Border(p.Danger)` + supporting text | V2 |
+| 空态说明 | `on-surface-var` | `#475258` | `#aeb9be` | `ui.Text` | V2 |
+| **标注 · 文字与箭头** | `ann` | `#6b3fa0` | `#c8a6f0` | 不进实现 | V14 |
+| **标注 · 虚线 / 边框** | `ann-line` | `#b9a3d6` | `#5c4a78` | 不进实现 | V14 |
+| **标注 · 章底 / 卡底** | `ann-bg` | `#f4eefc` | `#241a33` | 不进实现 | V14 |
+
+标注层为什么单列三个 token：屏幕板上只允许出现产品 token，标注只允许出现在 `flow`
+页并只用 `ann*`。两者混用是上一版画布最大的问题 —— 说明文字与控件同色同层，看图的
+人分不清哪个是实现。`ann*` 故意选了产品调色板里没有的紫灰色相，且不生成 Go 常量，
+所以 V14 能在实现侧一票否决。
+
 ## 2. 尺寸
 
 | 角色 | token | 值 | 平台表达 | 验证 |
@@ -94,6 +124,34 @@
 
 导航栏 72、表格行 30、正文 13 / 数据 12、无 FAB 是项目密度决定，不是对任何规范的例外；
 它们的理由在 `DIRECTION.md` 的「密度与取舍」里，值以上表为准。
+
+## 2.2 本片新增几何（2026-12-02）
+
+`badgeHeight` 与三个标注尺寸**不生成 Go 常量**（契约里没有 `go` 字段）：徽标高由
+`ui.Badge` 自带内距决定，标注尺寸只服务画布。所以它们的验证在画布侧，靠 V5 量。
+
+| 角色 | token | 值 | 平台表达 | 验证 |
+| --- | --- | --- | --- | --- |
+| 徽标高 | `badgeHeight` | 18 | `ui.Badge` 自带内距；只有当行内徽标撑破 30px 行高时才回来改这里 | V5 |
+| 标注线宽 | `annStroke` | 1 | 不进实现 | V5 + V14 |
+| 导航图节点 | `navNodeW` × `navNodeH` | 220 × 72 | 不进实现 | V5 + V15 |
+| 故事板卡宽 | `flowCardWidth` | 360 | 不进实现 | V5 |
+
+## 2.1 窗口（外壳，不是 token）
+
+画板画的是内容区，窗口本身归操作系统。这条不是 token，所以不进 `geometry`（那份表会
+emit 成 `ui` 包常量，而窗口尺寸在 `main`），值写在契约的 `window` 里，由 V13 断言。
+
+| 项 | 值 | 平台表达 | 验证 |
+| --- | --- | --- | --- |
+| 窗口模式 | 系统标准窗口 | `WindowOptions.Frameless` 不开、`TitleBarStyle` 留空 | V13 |
+| 标题栏 / 外框 | 系统绘制 | 应用不画外框、不画标题栏 | V13 + V5 |
+| 内容区 | 1440×900 | `UseContentSize: true` + `Width` / `Height` | V13 |
+| 最小尺寸 | 1100×700 | `MinWidth` / `MinHeight` | V13 |
+| 侧栏断点的参照 | 内容区宽度 | `asideMinWidth` 比较的是内容区，不含系统标题栏 | V9 |
+
+理由：frameless 要自绘拖拽区、窗口按钮与全屏语义，Windows / Linux 上还得替系统补
+阴影与边框；工程工具优先稳定与原生行为。详见 `DIRECTION.md` 的「窗口模式」。
 
 ## 3. 字号
 
@@ -149,6 +207,9 @@
 | V10 | `internal/mcp/audit_read_test.go` | 审计尾读、半行跳过、缺文件非错误 | ✅ 已建（3 条） |
 | V11 | `contract.mjs verify` | emit 幂等、画布 hash、schema、引用 | ✅ 已建 |
 | V12 | `ui/selection_test.go` | rail / tab 报 `Selected`，账本只有一行报 `Selected`，分段控件报 `Checked`；亮暗各一次 | ✅ 已建（3 条） |
+| V13 | `shell_test.go` | 窗口选项：不开 `Frameless`、`TitleBarStyle` 留空、`UseContentSize` 1440×900、最小 1100×700 | ✅ 已建（1 条） |
+| V14 | `06/scripts/parity.mjs` | `ui/**` 里出现 `ann*` 即红 —— 标注层泄漏进实现 | 待建（06 本片加） |
+| V15 | `06/scripts/parity.mjs` | NavMap 覆盖：每条 flow 的每一步都有边、每条边指向存在的板、没有孤儿屏 | 待建（06 本片加） |
 
 V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，所以它们同时是设计系统漂移的自动化检查。
 
@@ -172,6 +233,7 @@ V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，
 | E-16 | “源地址 OA”是画布外的第 11 行 | 画布为 Agent 分组而画；`validate()` 会解析 OA | 行为优先 |
 | E-17 | 参数集行多一个“删除”按钮 | 画布只画 select + 另存为；删除是 F1.5 的既有能力 | 行为优先 |
 | E-18 | 状态行“已运行 mm:ss”不自动走字 | 没有为它开每秒一帧的定时器；下一次重绘时更新 | 不为此加帧 |
+| E-20 | 三张表改用 `u.Table`，账本丢了斑马纹与选中左条 | Table 不提供行背景钩子与行内左装饰位；换来键盘、焦点、只画可视行、可拖列宽 | 见 §6「三张表都用 u.Table」 |
 | E-19 | 分段控件选中块用 1px `outline-var` 描边，画布是两段阴影 | 契约的 token 只收 `#rrggbb`，带 alpha 的阴影色无处存放；`Shadow` 只吃单个色标 | 形状仍可辨；要还原就先把带 alpha 的阴影色加进契约 |
 
 ### E-4 的接入范围
@@ -185,9 +247,20 @@ V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，
 | 信息对象 | IOA、类型、品质、时标、COT、更新次数 | 值（`合`/`分`） |
 | 命令结果 | 时间、目标、耗时 | 命令、结果、说明 |
 
-### 账本为什么保留自定义行，不用 `u.Table`
+### 三张表都用 `u.Table`（E-20）
 
-`u.Table` 的行背景固定 `t.Surface`，选中用 accent 填充，没有斑马纹钩子，也没有 2px 左条；画布要求三者同时存在（斑马 + 选中主色条 + 类型 pill）。迁移会把画布的账本语义换成框架默认语义，因此不迁移。键盘导航由账本自身的 `ObserveInput` 提供：`Up/Down/Home/End` 移动选中行，`Enter` 打开详情；选中行 `Focus()` 跟随并滚入视野。命令结果与对象表同样保留自定义行，理由相同。
+账本、实例列表、数据集库原本各自手写行、表头和键盘。三张都改成了 `u.Table`：它带来方向键、`Home`/`End`、`Page Up`/`Down`、`Enter`、行键（过滤后跟着项走）、只构建可视行，以及可拖的列宽——手写版每一样都要自己实现一遍，而焦点与读屏语义是最容易漏掉的那部分。
+
+**两处观感回退，记在这里：**
+
+| 项 | 画布 | 现在 | 结论 |
+| --- | --- | --- | --- |
+| 账本斑马纹 | 偶数行 `surface-2` 45% 叠底（亮 1.056:1、暗 1.041:1） | 无 | 接受：Table 不提供行背景钩子；画布本身也只用了 1.04–1.06 的对比，是极轻的分隔 |
+| 账本选中左条 | `inset 3px 0 0 --primary` | 无，整行 `--select` 填充 | 接受（用户 2026-12-06 决定）：Table 的行由框架绘制，没有行内左侧装饰位；硬加一列 3px 是骗过框架，且会带出一道表头分隔线 |
+
+**保住的：** 选中背景仍是画布的 `--select`（`ListState.SelectionColor = p.Selection`），不用主题 accent；`KeepAccent` 让焦点在检查器时选中行仍然高亮——账本是边在别的栏打字边读的日志。
+
+**命令结果与信息对象两张表仍保留自定义行**：它们的列宽按内容而非等分分配，且对象表每行是一个可点击条目，Table 的整行选中会与行内按钮争点击。
 
 ## 7. 维护约定
 

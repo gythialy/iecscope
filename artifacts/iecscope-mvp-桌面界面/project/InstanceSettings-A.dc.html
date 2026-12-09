@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实例设置 · 风格 A</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  .shell{position:relative;}
+  .dim{position:absolute;inset:0;background:rgba(20,24,28,.18);z-index:8;}
+  .drawer{position:absolute;top:0;right:0;bottom:0;width:420px;z-index:9;
+          background:var(--surface);border-left:1px solid var(--line);
+          box-shadow:-8px 0 28px rgba(16,32,48,.12);display:flex;flex-direction:column;}
+  .dr-h{display:flex;align-items:center;justify-content:space-between;gap:10px;
+        height:48px;flex:0 0 auto;padding:0 12px 0 16px;border-bottom:1px solid var(--line);}
+  .dr-h b{font-size:14px;font-weight:700;}
+  .dr-b{flex:1 1 auto;min-height:0;overflow:auto;padding:16px;
+        display:flex;flex-direction:column;gap:18px;}
+  .grp-t{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+         color:var(--text-2);}
+  .row .lbl{font-size:var(--fs-sm);color:var(--text-2);}
+  .ro{height:32px;border:1px solid var(--line-soft);border-radius:var(--r-sm);
+      background:var(--surface-2);display:flex;align-items:center;gap:8px;padding:0 10px;
+      font-size:var(--fs-sm);color:var(--text-2);}
+  .hint{font-size:10.5px;color:var(--text-2);margin-left:132px;}
+  .dr-f{display:flex;align-items:center;justify-content:flex-end;gap:8px;
+        height:56px;flex:0 0 auto;padding:0 16px;border-top:1px solid var(--line);
+        background:var(--surface-2);}
+  .warn{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:var(--r-sm);
+        background:var(--danger-bg);color:var(--danger);font-size:10.5px;line-height:1.6;}
+  /* 抽屉打开时，内容区只剩窗口宽度减 420，报文列按这个宽度排版 */
+  .log-head b{font-size:var(--fs-sm);font-weight:700;}
+  .log-head
+  /* 表格样式见 BASE_CSS，此处不重复定义 */
+</style>
+</head>
+<body class="light">
+<x-dc>
+<div class="app">
+  <div class="shell">
+    <nav class="sidebar">
+      <div class="resizer" role="separator" aria-label="调节侧栏宽度" tabindex="0"></div>
+            <div class="side-top">
+              <div class="lights"><i></i><i></i><i></i></div>
+              <div class="brand"><b>is</b><span>iecscope</span></div>
+            </div>
+            <div class="side-head"><span>实例</span><span class="grow"></span>
+              <button class="add" aria-label="新建实例"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></button></div>
+            <div class="side-item parent-open" role="option" tabindex="0">
+              <span class="twist">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name">RTU-2</span><span class="meta">104 从站 · 2404</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item child on" role="option" tabindex="0">
+              <i class="dot live"></i><span class="nm">主站-1</span>
+              <span class="when mono">51234</span>
+              <span class="row-act">
+                <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
+                <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item child" role="option" tabindex="0">
+              <i class="dot live"></i><span class="nm">主站-2</span>
+              <span class="when mono">49812</span>
+              <span class="row-act">
+                <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
+                <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item child" role="option" tabindex="0">
+              <i class="dot"></i><span class="nm">主站-3</span>
+              <span class="when mono">5120</span>
+              <span class="row-act">
+                <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
+                <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+              </span>
+            </div>
+            <button class="fold">展开其余 5 个连接…</button>
+            <div class="side-item" role="option" tabindex="0">
+              <span class="twist spacer">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item" role="option" tabindex="0">
+              <span class="twist spacer">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name">RTU-1</span><span class="meta">104 主站 · 192.168.5.10</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item" role="option" tabindex="0">
+              <span class="twist spacer">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name">SITE-A</span><span class="meta">101 主站 · ttyUSB0</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="启动"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+    </nav>
+    <div class="main">
+      <header class="headrow">
+        <nav class="crumb">
+          <a href="#">RTU-2</a><span class="sep">/</span><span class="cur">主站-1</span>
+        </nav>
+        <div class="tb-right"></div>
+      </header>
+      <div class="toolbar">
+        <div class="seg-wrap">
+          <button class="seg on">概览</button>
+          <button class="seg">报文</button>
+          <button class="seg">对象</button>
+          <button class="seg">命令</button>
+          <button class="seg">文件</button>
+        </div>
+        <button class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+
+      </div>
+      <main class="workspace">
+        <section class="cmd">
+          <div class="cmd-h"><h2>过程命令</h2><span class="hint">单点遥控 · 先选中再执行</span></div>
+          <div class="card">
+            <div class="f">
+              <span class="field-label">命令类型</span>
+              <div class="field"><span class="v">单点命令 · C_SC_NA_1 (45)</span><span class="chev">▾</span></div>
+            </div>
+            <div class="two">
+              <div class="f"><span class="field-label">公共地址 CA</span><div class="field"><span class="v mono">1</span></div></div>
+              <div class="f"><span class="field-label">信息对象 IOA</span><div class="field"><span class="v mono">5001</span></div></div>
+            </div>
+            <div class="f">
+              <span class="field-label">命令值 SCS</span>
+              <div class="segs-pair"><button class="segbtn on">合</button><button class="segbtn">分</button></div>
+            </div>
+            <div class="two">
+              <div class="f"><span class="field-label">限定词 QU</span>
+                <div class="field"><span class="v">0 · 短脉冲</span><span class="chev">▾</span></div></div>
+              <div class="f"><span class="field-label">超时 T1</span>
+                <div class="field"><span class="v mono">15 s</span></div></div>
+            </div>
+            <div class="f">
+              <span class="field-label">将要发送</span>
+              <div class="preview mono">
+                <div><b>选中</b>68 0E 02 00 02 00 2D 01 06 00 01 00 89 13 00 81</div>
+                <div><b>执行</b>68 0E 02 00 02 00 2D 01 06 00 01 00 89 13 00 01</div>
+              </div>
+            </div>
+            <div class="sw"><span class="track"></span><span>SBE 选择—执行</span></div>
+          </div>
+          <div class="actions">
+            <button class="btn on" style="min-width:76px;"><svg viewBox="0 0 24 24"><path d="M4.2 11.6 20 4.4l-4.6 15.2-3.6-5.6z"/><path d="M11.8 14 20 4.4"/></svg>发送</button>
+            <button class="btn" style="min-width:92px;"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>复制报文</button>
+            <span class="to mono">→ 主站-1 · 192.168.5.20:51234</span>
+          </div>
+        </section>
+
+        <section class="log">
+          <div class="log-head">
+            <b>报文</b>
+            <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>CA 1</span>
+            <span class="pill">主站-1</span>
+            <span class="n mono">4 812</span>
+          </div>
+          <div class="log-table">
+            <table>
+              <thead><tr><th class="nw">时间</th><th class="nw">向</th><th class="nw">类型</th></tr></thead>
+              <tbody>
+                <tr><td class="mono nw">10:24:31.482</td><td class="tx nw">TX</td><td class="mono nw">U·STARTDT</td></tr>
+                <tr><td class="mono nw">10:24:31.486</td><td class="rx nw">RX</td><td class="mono nw">U·STARTDT</td></tr>
+                <tr><td class="mono nw">10:24:31.501</td><td class="tx nw">TX</td><td class="mono nw">C_IC_NA_1</td></tr>
+                <tr><td class="mono nw">10:24:31.505</td><td class="rx nw">RX</td><td class="mono nw">C_IC_NA_1</td></tr>
+                <tr><td class="mono nw">10:24:31.512</td><td class="rx nw">RX</td><td class="mono nw">M_SP_NA_1</td></tr>
+                <tr><td class="mono nw">10:24:31.513</td><td class="rx nw">RX</td><td class="mono nw">M_ME_NC_1</td></tr>
+                <tr class="sel"><td class="mono nw">10:24:31.513</td><td class="rx nw">RX</td><td class="mono nw">M_ME_TF_1</td></tr>
+                <tr><td class="mono nw">10:24:38.204</td><td class="tx nw">TX</td><td class="mono nw">C_SC_NA_1</td></tr>
+                <tr><td class="mono nw">10:24:38.412</td><td class="tx nw">TX</td><td class="mono nw">C_SC_NA_1</td></tr>
+                <tr><td class="mono nw">10:24:38.423</td><td class="rx nw">RX</td><td class="mono nw">M_SP_TA_1</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+      <div class="dim"></div>
+      <aside class="drawer" role="dialog" aria-label="实例设置">
+        <div class="dr-h">
+          <b>实例设置 · RTU-2</b>
+          <button class="icon" aria-label="关闭">
+            <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          </button>
+        </div>
+        <div class="dr-b">
+          <div class="grp">
+            <div class="grp-t">可改</div>
+            <div class="row"><span class="lbl">数据目录</span>
+              <div class="field" style="justify-content:space-between">
+                <span class="v mono" style="font-size:11px">~/…/iecscope/RTU-2</span>
+                <button class="linkbtn">选择…</button></div></div>
+            <div class="hint">录制与导出默认落这里。目录不可写时就地报错，保持原目录。</div>
+
+            <div class="row"><span class="lbl">点表</span>
+              <div class="field" style="justify-content:space-between">
+                <span class="v">装置 A · 32 点</span>
+                <button class="linkbtn">重新导入</button></div></div>
+            <div class="hint">重新导入会整体替换点表，并重置所有点的值与规则状态。</div>
+
+            <div class="row"><span class="lbl">参数集</span>
+              <div class="field" style="justify-content:space-between">
+                <span class="v">现场 A · 104 默认</span><span class="chev">▾</span></div></div>
+          </div>
+
+          <div class="grp">
+            <div class="grp-t">只读（角色建时固定）</div>
+            <div class="row"><span class="lbl">角色</span><div class="ro">104 从站</div></div>
+            <div class="row"><span class="lbl">公共地址 CA</span><div class="ro mono">1</div></div>
+            <div class="row"><span class="lbl">监听端口</span><div class="ro mono">2404</div></div>
+            <div class="hint">要改这三项：复制为新实例，或删除后重建。运行中不允许改。</div>
+          </div>
+
+          <div class="grp">
+            <div class="grp-t">危险</div>
+            <div class="warn">
+              <span>删除实例会同时移除它的数据目录与账本，且不可撤销。</span>
+            </div>
+            <button class="btn err" style="width:100%;justify-content:center">删除此实例…</button>
+          </div>
+        </div>
+        <div class="dr-f">
+          <button class="btn">取消</button>
+          <button class="btn on">保存</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+    <footer class="status">
+      <span class="chip"><i></i>listening</span>
+      <span class="sep">|</span>
+      <span><b>RTU-2</b> · 104 从站 · 2404</span>
+      <span class="sep">|</span>
+      <span>连接 <b>2/2</b></span>
+      <span class="sep">|</span>
+      <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
+      <span class="grow"></span>
+      
+      <span class="mono">收发 1 284 / 2 016 · 错误 3 · 账本 4 812/50 000</span>
+      <span class="sep">|</span>
+      <span class="mono">UTC 10:26:04</span>
+    </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {}
+</script>
+
+</body>
+</html>

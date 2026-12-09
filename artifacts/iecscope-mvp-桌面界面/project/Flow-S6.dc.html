@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S6 · dataset saved and copied into an instance</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S6</span>
+    <span class="t">dataset saved and copied into an instance</span>
+    <span class="sub">US6 · 4 步</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：DatasetEditor-A <span class="ann-note">→</span> Assets-A <span class="ann-note">→</span> InstanceSettings-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S6.1</div>
+      <div>数据集编辑器加 AI 块 0–5 → M_ME_NA_1<div class="ann-note mono" style="font-size:11px">TestDatasetEditorAddsBlock</div></div>
+      <div class="state">none → editing</div>
+      <div>DatasetEditor.Dirty label = "未保存"<div class="ann-note" style="font-size:11px">板 dataseteditora</div></div>
+      <div class="ann-note">IOA 与同类已有块重叠：就地红框</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S6.2</div>
+      <div>加 DI 块 1001–1010 与「2s 翻转」规则<div class="ann-note mono" style="font-size:11px">TestDatasetRuleBatch</div></div>
+      <div class="state">editing → editing</div>
+      <div>2s 翻转<div class="ann-note" style="font-size:11px">板 dataseteditora</div></div>
+      <div class="ann-note">同类型不连续：保存禁用 +「1006 的 `M_SP_NA_1` 与 1002–1005 分开」</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S6.3</div>
+      <div>保存为「装置 A」<div class="ann-note mono" style="font-size:11px">TestDatasetSavedToLibrary</div></div>
+      <div class="state">editing → none</div>
+      <div>Assets.Summary text = "装置 A · {categories} 类 {points} 点 · {blocks} 块 · {rules} 条规则"<div class="ann-note" style="font-size:11px">板 assetsa</div></div>
+      <div class="ann-note">重名：确认覆盖或改名</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S6.4</div>
+      <div>新建实例拷贝「装置 A」，之后改库里的它<div class="ann-note mono" style="font-size:11px">TestDatasetCopyNotFollowed</div></div>
+      <div class="state">draft → listening</div>
+      <div>快照 · 不跟随库<div class="ann-note" style="font-size:11px">板 instancesettingsa</div></div>
+      <div class="ann-note">取消重新导入：点表与值保持原样</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">4 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

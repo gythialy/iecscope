@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S5 · rules drive values</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S5</span>
+    <span class="t">rules drive values</span>
+    <span class="sub">US4 · 2 步</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：Instances-A <span class="ann-note">→</span> Objects-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S5.1</div>
+      <div>点「启动」<div class="ann-note mono" style="font-size:11px">TestStartRunsRules</div></div>
+      <div class="state">idle → listening</div>
+      <div>InstanceRules.Running text = "运行中 {count} 条"<div class="ann-note" style="font-size:11px">板 instancesa</div></div>
+      <div class="ann-note">端口被占：failed + 原因，不进 listening</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S5.2</div>
+      <div>等 2 个周期<div class="ann-note mono" style="font-size:11px">TestRuleTicksEmitSpontaneous</div></div>
+      <div class="state">listening → listening</div>
+      <div>Points.Source label = "规则"<div class="ann-note" style="font-size:11px">板 objectsa</div></div>
+      <div class="ann-note">无主站连接：规则照跑，只是没有自发帧</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">2 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>
