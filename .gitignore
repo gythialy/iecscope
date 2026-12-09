@@ -21,3 +21,6 @@ coverage.html
 .vscode/
 *.swp
 .alma-snapshots
+
+# the screenshot tool's default output
+/screenshots

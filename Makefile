@@ -68,9 +68,86 @@ fmt-check:
 vet:
 	go vet ./...
 
+## vet-linux: vet the tree the way CI builds it
+#
+# CI runs on Linux while this checkout is usually macOS. A termios ioctl number
+# is not portable, and the difference is invisible to a local vet: the BSDs say
+# TIOCGETA, Linux says TCGETS. Vetting a Linux build here is what turns that
+# into a local failure instead of a red PR.
+vet-linux:
+	GOOS=linux GOARCH=amd64 go vet ./...
+
 ## check: everything a commit must pass before it is green
-check: fmt-check vet vet-mygo lint race
+##
+## design-check is in here on purpose. `make check` used to be fmt/vet/lint/race
+## only — code that compiles and is clean, which is exactly what a window that
+## draws five of a board's twelve fields also is. The design gate has to be part
+## of the definition of green, or it is a thing someone remembers to run.
+check: fmt-check vet vet-linux vet-mygo lint race design-check stack-check
 	@echo "check: clean"
+
+## stack-check: 契约声明的技能，与 go.mod 实际编译的那一版，是不是同一套 API
+##
+## 2026-12-09 之前没有任何门看这件事。`contract.stackSkills` 只检查数组非空，
+## 于是「填了 mygo-usage」就算合规 —— 而 mygo-usage 讲的是 1.0 的 Signal/Store，
+## 一个 v0.11 的项目照它写，写出的是 go.mod 里没有的东西。
+## 栈属于项目：哪一版、哪些技能适用，写在 docs/design/stack-mygo.md。
+stack-check:
+	@node tools/stack-check.mjs
+
+## design-check: 画板 ↔ 实现在字段和框架两层的一致性
+##
+## 这是 `check` 的设计面。它在 2026-12-08 之前只有一件工具（06 的 parity），
+## 而 parity 只看得见「契约点名过的 observable」—— 概览没有流程步，于是它
+## 12 行里有 7 行缺失、四道门全绿。这两门补的就是那一层。
+##
+## 它现在是红的：5 屏字段与工具栏的 disconnect。红了不等于坏 —— 那是它第一次
+## 说出真话。补 UI 之前要提交别的东西，用 `make check CHECK_NO_DESIGN=1`，
+## 并把缺口记在 docs/verification 里；不要删这一条来换绿。
+design-check:
+ifeq ($(CHECK_NO_DESIGN),1)
+	@echo "design-check: 跳过（CHECK_NO_DESIGN=1）—— 缺口见 docs/verification/"
+else
+	@$(MAKE) --no-print-directory chrome
+endif
+
+## field-parity: 画板字段 ↔ 实现字段（双向；缺字段是红）
+##
+## 它拦的是「契约全绿、屏幕少一半字段」：概览的板有 12 行，实现画了 5 行，
+## 而 G3 只检查契约登记的 observable —— 概览没有流程步，就把它的字段全漏了。
+##
+## 数据来自 `go test ./ui -run TestDumpStructure` 写出的 build/canvas/structure.json。
+field-parity:
+	@go test ./ui -run TestDumpStructure -count=1 >/dev/null || { echo "structure dump failed"; exit 1; }
+	@node tools/canvas-audit/field_parity.mjs
+
+## chrome-parity: 四个共享区（顶栏/工具栏/侧栏/状态栏）的条目 ↔ 画板
+##
+## 它拦的是「框架走了样」：设计稿把品牌画在侧栏顶部，实现放进了顶栏；
+## 实现顶栏多出连接芯片、会话页签，画板没有 —— 这些 G3 全看不见，因为它们
+## 既不是流程步，也不是字段行。
+chrome-parity:
+	@go test ./ui -run TestDumpStructure -count=1 >/dev/null || { echo "structure dump failed"; exit 1; }
+	@node tools/canvas-audit/chrome_parity.mjs
+
+## chrome: 两门一起跑（字段 + 框架）
+##
+## 两门都跑完再汇总：一门红了不该把另一门的输出吞掉，两份清单要一起看。
+chrome:
+	@go test ./ui -run TestDumpStructure -count=1 >/dev/null || { echo "structure dump failed"; exit 1; }
+	@node tools/canvas-audit/field_parity.mjs; fp=$$?; \
+	 node tools/canvas-audit/chrome_parity.mjs; cp=$$?; \
+	 echo; [ $$fp -eq 0 ] && echo "field parity: 通过" || echo "field parity: 有缺口"; \
+	 [ $$cp -eq 0 ] && echo "chrome parity: 通过" || echo "chrome parity: 有缺口"; \
+	 test $$fp -eq 0 -a $$cp -eq 0
+
+## canvas-audit: 画布设计审计（结构/几何/一致性/规格/列序/标注隔离/空白）
+canvas-audit:
+	@tools/canvas-audit/run.sh
+
+## canvas-audit-quick: 同上，跳过需要浏览器的三项
+canvas-audit-quick:
+	@tools/canvas-audit/run.sh --quick
 
 ## run: open the window
 run:
@@ -87,6 +164,21 @@ e2e: build
 ## screenshots: render docs/images from the real view
 screenshots:
 	go run ./tools/screenshots
+
+## shot BOARD=<id>: render one board's implementation frame into build/visual
+##   e.g. make shot BOARD=workspace-light
+shot:
+	@test -n "$(BOARD)" || { echo "usage: make shot BOARD=<board-id>"; exit 2; }
+	go run ./tools/screenshots -out build/visual
+	PLAYWRIGHT_DIR=$${PLAYWRIGHT_DIR:-$$HOME/.cache/pw} node tools/verify/shot-compare.mjs \
+		--board $(BOARD) --impl-dir build/visual --out build/visual
+
+## visual: every screen board, canvas beside implementation, into build/visual
+##   A picture is not a verdict: read each pair, then fix or record why not.
+visual:
+	go run ./tools/screenshots -out build/visual
+	PLAYWRIGHT_DIR=$${PLAYWRIGHT_DIR:-$$HOME/.cache/pw} node tools/verify/shot-compare.mjs \
+		--all --impl-dir build/visual --out build/visual
 
 ## icons: render resources/icon.png, the app icon mygo build turns into .icns/.ico
 icons:
@@ -110,4 +202,4 @@ site:
 clean:
 	rm -rf $(dir $(BIN)) build/
 
-.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check run plan e2e screenshots icons assets site clean
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check design-check chrome field-parity chrome-parity run plan canvas-audit canvas-audit-quick e2e screenshots shot visual icons assets site clean

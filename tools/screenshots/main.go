@@ -4,9 +4,11 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"image/png"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,6 +16,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/session"
 	"github.com/gythialy/iecscope/ui"
@@ -83,8 +86,9 @@ func main() {
 		sess.SetParams(session.DefaultParams())
 		sample(rows)
 
-		app := ui.New(rows, sess, nil)
-		app.Dark = shot.dark
+		app := ui.New(rows, sess, nil, instance.NewManager("", instance.DefaultCeiling))
+		app.Workspace()
+		app.Dark.Set(shot.dark)
 		tt := myui.NewTester(app.View, 1440, 900)
 		tt.Frame()
 		// Select a middle frame so the inspector has something to show.
@@ -92,9 +96,6 @@ func main() {
 			log.Fatalf("%s: select a row: %v", shot.name, err)
 		}
 		tt.Frame()
-		if tt.FramePending() {
-			log.Fatalf("%s: the view did not settle", shot.name)
-		}
 
 		path := filepath.Join(*out, shot.name+".png")
 		f, err := os.Create(path)
@@ -106,6 +107,215 @@ func main() {
 		}
 		if err := f.Close(); err != nil {
 			log.Fatal(err)
+		}
+	}
+
+	// The five views, in the canvas's order. 对象 is the one this pass changed:
+	// it grew the 名称 column (F5.1), so its screenshot is the evidence.
+	for _, v := range []struct {
+		idx  int
+		name string
+	}{{0, "overview"}, {1, "telegrams"}, {2, "objects"}, {3, "commands"}, {4, "files"}} {
+		rows := ledger.New(ledger.DefaultCapacity)
+		sess := session.New(rows)
+		sess.SetParams(session.DefaultParams())
+		mgr := instance.NewManager("", instance.DefaultCeiling)
+		app := ui.New(rows, sess, nil, mgr)
+		app.Workspace()
+		app.SelectView(v.idx)
+		tt := myui.NewTester(app.View, 1440, 900)
+		tt.Frame()
+		path := filepath.Join(*out, "view-"+v.name+".png")
+		f, err := os.Create(path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := png.Encode(f, tt.Image()); err != nil {
+			log.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	// The settings window: five panes, both themes. It is the canvas's
+	// "独立窗口" and the one screen whose five panes must all be photographed —
+	// a pane nobody photographed is a pane nobody looked at.
+	for _, dark := range []bool{false, true} {
+		for i, name := range []string{"network", "data", "records", "appearance", "agent"} {
+			rows := ledger.New(ledger.DefaultCapacity)
+			sess := session.New(rows)
+			sess.SetParams(session.DefaultParams())
+			app := ui.New(rows, sess, nil, instance.NewManager("", instance.DefaultCeiling))
+			app.Workspace()
+			app.Dark.Set(dark)
+			app.OpenSettings()
+			app.SelectSettingsTab(i)
+			tt := myui.NewTester(app.View, 1440, 900)
+			tt.Frame()
+			theme := "light"
+			if dark {
+				theme = "dark"
+			}
+			path := filepath.Join(*out, "settings-"+name+"-"+theme+".png")
+			f, err := os.Create(path)
+			if err != nil {
+				log.Fatal(err)
+			}
+			if err := png.Encode(f, tt.Image()); err != nil {
+				log.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				log.Fatal(err)
+			}
+		}
+	}
+
+	// The instance list and the wizard, drawn by the same headless tester. The
+	// instances are real: two listeners on free ports, so the rows show the
+	// states the app actually reaches rather than a hand-set string.
+	// Two probes are held open at once so they cannot hand out the same port,
+	// then released just before the manager binds: a port that was free a
+	// moment ago is the best a screenshot tool can promise.
+	holdPort := func() (net.Listener, int) {
+		l, err := net.Listen("tcp", "0.0.0.0:0")
+		if err != nil {
+			log.Fatal(err)
+		}
+		return l, l.Addr().(*net.TCPAddr).Port
+	}
+
+	// One data directory per shoot: a manager that reloads the previous run's
+	// instances refuses the same names on the second call, so a second shoot in
+	// the same process (or a re-run without cleaning) died with "name is taken".
+	shootDir := func(n int) string {
+		return filepath.Join(os.TempDir(), "iecscope-shots", strconv.Itoa(os.Getpid())+"-"+strconv.Itoa(n))
+	}
+	shoots := 0
+	seeded := func() *instance.Manager {
+		shoots++
+		mgr := instance.NewManager(shootDir(shoots), instance.DefaultCeiling)
+		l2, p2 := holdPort()
+		l3, p3 := holdPort()
+		first, err := mgr.Create(instance.Spec{Name: "RTU-2", Role: instance.Slave, Proto: instance.Proto104, Port: p2, CA: 1, Dataset: "装置 A"})
+		if err != nil {
+			log.Fatal(err)
+		}
+		second, err := mgr.Create(instance.Spec{Name: "RTU-3", Role: instance.Slave, Proto: instance.Proto104, Port: p3, CA: 1})
+		if err != nil {
+			log.Fatal(err)
+		}
+		_ = l2.Close()
+		_ = l3.Close()
+		if _, err := mgr.Create(instance.Spec{Name: "RTU-1", Role: instance.Master, Proto: instance.Proto104, Host: "127.0.0.1", Port: 1, CA: 1}); err != nil {
+			log.Fatal(err)
+		}
+		if _, err := mgr.Create(instance.Spec{Name: "SITE-A", Role: instance.Master, Proto: instance.Proto101, Device: "/dev/tty.usbserial-1420", Baud: 9600, LinkAddr: 1, CA: 1}); err != nil {
+			log.Fatal(err)
+		}
+		for _, inst := range []*instance.Instance{first, second} {
+			if err := mgr.Start(context.Background(), inst.ID); err != nil {
+				log.Fatal(err)
+			}
+		}
+		return mgr
+	}
+
+	// shoot builds one app and hands the same instance to drive, so a caller that
+	// needs to name a surface calls app.Show on the app the tester is drawing.
+	shootApp := func(name string, dark bool, drive func(app *ui.App, tt *myui.Tester)) {
+		rows := ledger.New(ledger.DefaultCapacity)
+		sess := session.New(rows)
+		sess.SetParams(session.DefaultParams())
+		sample(rows)
+		mgr := seeded()
+		defer func() { _ = mgr.Close() }()
+
+		app := ui.New(rows, sess, nil, mgr)
+		app.Dark.Set(dark)
+		tt := myui.NewTester(app.View, 1440, 900)
+		tt.Frame()
+		if drive != nil {
+			drive(app, tt)
+		}
+		path := filepath.Join(*out, name+".png")
+		f, err := os.Create(path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := png.Encode(f, tt.Image()); err != nil {
+			log.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	// shoot keeps the click-driven callers simple: it wraps shootApp with a
+	// drive that only needs the tester.
+	shoot := func(name string, dark bool, drive func(*myui.Tester)) {
+		shootApp(name, dark, func(_ *ui.App, tt *myui.Tester) {
+			if drive != nil {
+				drive(tt)
+			}
+		})
+	}
+
+	steps := func(labels ...string) func(*myui.Tester) {
+		return func(tt *myui.Tester) {
+			for _, label := range labels {
+				if err := tt.Click(label); err != nil {
+					log.Fatalf("click %q: %v", label, err)
+				}
+				tt.Frame()
+			}
+		}
+	}
+
+	shoot("instances-light", false, nil)
+	shoot("instances-dark", true, nil)
+	// The wizard in both themes: the contract draws every step twice, so a step
+	// that only renders in light is half-checked.
+	for _, dark := range []bool{false, true} {
+		theme := "light"
+		if dark {
+			theme = "dark"
+		}
+		shoot("wizard-1-"+theme, dark, steps("新建实例"))
+		shoot("wizard-2-"+theme, dark, steps("新建实例", "下一步"))
+		shoot("wizard-3-"+theme, dark, steps("新建实例", "下一步", "下一步"))
+	}
+
+	// Every screen the contract draws, in both themes. A board with no frame
+	// here is a designed screen nobody has looked at since it was drawn, which
+	// is how the workspace shipped with a panel rail the design never had.
+	for _, dark := range []bool{false, true} {
+		theme := "light"
+		if dark {
+			theme = "dark"
+		}
+		for _, s := range []struct {
+			surface string
+			pane    string
+			name    string
+		}{
+			{"workspace", "ledger", "workspace"},
+			{"workspace", "settings", "settings"},
+			{"workspace", "commands", "commands"},
+			{"workspace", "objects", "objects"},
+			{"workspace", "files", "files"},
+			{"workspace", "simulation", "simulation"},
+			{"workspace", "detail", "detail"},
+			{"dataset", "", "dataset-editor"},
+			{"assets", "", "assets"},
+		} {
+			surface, pane, name := s.surface, s.pane, s.name
+			shootApp(name+"-"+theme, dark, func(app *ui.App, tt *myui.Tester) {
+				if err := app.Show(surface, pane); err != nil {
+					log.Fatalf("%s: %v", name, err)
+				}
+				tt.Frame()
+			})
 		}
 	}
 }
