@@ -211,7 +211,10 @@ func (a *App) commandValueField(p palette, l i18n.Lang) {
 	if !a.cmd.kind.carriesValue() {
 		return
 	}
-	u.Column().Style(s.Gap(4), s.NoShrink(true)).Children(func() {
+	// The column takes the card's width: without it the 合/分 pair sized itself
+	// to its words and sat in the corner, while the board draws the pair across
+	// the whole row.
+	u.Column().Style(s.Gap(4), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		u.Text(a.commandValueLabel(l)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		if a.cmd.kind == cmdSingle || a.cmd.kind == cmdDouble {

@@ -964,6 +964,11 @@ func (a *App) viewScreens() {
 	// Inside a Dynamic because the dialog appears after the tree was built: the
 	// body reads the cell that asks for it, and reading it is what subscribes.
 	u.Dynamic(func() { a.deleteDialog(p) })
+	// The wizard is opened from the sidebar's plus on every workspace screen,
+	// so it is mounted globally for the same reason the delete confirmation is:
+	// a dialog that only exists on one screen is a dialog that cannot be used
+	// where the control actually is.
+	u.Dynamic(func() { a.wizardDialog(p, a.language()) })
 }
 
 // workspace is the ledger screen the canvas draws: the connection strip, the

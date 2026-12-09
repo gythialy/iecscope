@@ -50,3 +50,22 @@ func TestDetailCardReadsQualityAndTime(t *testing.T) {
 		}
 	}
 }
+
+// TestWizardOpensFromWorkspace: the sidebar's plus is on every workspace
+// screen, so the wizard dialog has to be mounted there too. It was mounted only
+// on the instances screen, and pressing 新建实例 in a workspace opened a draft
+// that could never be drawn.
+func TestWizardOpensFromWorkspace(t *testing.T) {
+	a, _ := s14App(t)
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.Frame()
+
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionCreate)); err != nil {
+		t.Fatalf("click 新建实例: %v", err)
+	}
+	frame(a, tt)
+
+	if !tt.HasText(i18n.T(i18n.Default, i18n.ActionNextStep)) {
+		t.Fatalf("the wizard is open but not drawn:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+}

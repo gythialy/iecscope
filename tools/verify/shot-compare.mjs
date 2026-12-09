@@ -144,6 +144,16 @@ function implCandidates(board) {
   // Mapped here rather than renamed on either side: the board name is what the
   // design review refers to, the pane name is what the code calls it.
   if (id.startsWith('points-')) cands.push('objects-' + id.slice('points-'.length) + '.png');
+  // The five workspace surfaces: the contract names the board, the screenshot
+  // tool names the rail entry it drove. Explicit for the reason above.
+  const surfaces = {
+    overviewa: 'view-overview.png',
+    workspacea: 'view-commands.png',
+    telegramsa: 'view-telegrams.png',
+    objectsa: 'view-objects.png',
+    filesa: 'view-files.png',
+  };
+  if (surfaces[id]) cands.push(surfaces[id]);
   return cands;
 }
 
