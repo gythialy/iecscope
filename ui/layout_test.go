@@ -21,7 +21,7 @@ const minTarget = 20
 
 // control reports whether a role takes input, so it needs a name, a target
 // size, and room of its own.
-func control(r u.Role) bool {
+func control(r u.AccessRole) bool {
 	switch r {
 	case u.RoleButton, u.RoleToggleButton, u.RoleMenuButton,
 		u.RoleCheckBox, u.RoleRadio, u.RoleSwitch, u.RoleSlider,
@@ -103,11 +103,8 @@ func overlap(a, b u.Rect) float32 {
 // layoutTester draws the sheet at a size without a window.
 func layoutTester(t *testing.T, app *App, width, height int) *u.Tester {
 	t.Helper()
-	tt := u.NewTester(settingsFrame(app), width, height)
+	tt := u.NewTester(settingsFrame(app), float32(width), float32(height))
 	tt.Frame()
-	if tt.FramePending() {
-		t.Fatal("the pane did not settle")
-	}
 	return tt
 }
 

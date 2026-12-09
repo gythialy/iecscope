@@ -151,6 +151,9 @@ func run(args []string, out io.Writer) int {
 		Sets:        sets,
 		AutoConnect: *connect,
 		ConnectWait: 5 * time.Second,
+		// The data root is the app's own directory: the parameter sets live in
+		// its sets/ subdirectory, and each instance gets an inst-N beside them.
+		DataRoot: filepath.Dir(dir),
 	}
 	if err := runWindow(ctx, rows, sess, opts); err != nil {
 		_, _ = fmt.Fprintf(out, "iecscope: %v\n", err)

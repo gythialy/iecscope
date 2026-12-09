@@ -13,11 +13,15 @@ package ui
 
 import (
 	"context"
+	"encoding/csv"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
+
+	s "github.com/egoist/mygo/style"
 
 	u "github.com/egoist/mygo/ui"
 
@@ -59,7 +63,7 @@ func newFileForm() fileForm {
 func (a *App) fileClient() *filetransfer.Client {
 	// The nil case is spelled out: a nil *sdk.Master stored in the interface is
 	// not nil, and calling it would panic instead of reporting a refusal.
-	if m := a.Sess.Master(); m != nil {
+	if m := a.link().Master(); m != nil {
 		a.files.SetMaster(m)
 	} else {
 		a.files.SetMaster(nil)
@@ -69,125 +73,234 @@ func (a *App) fileClient() *filetransfer.Client {
 
 // fileSection is the file-transfer page: the directory the station answers, the
 // file to move, and one result line per operation.
-func (a *App) fileSection(c *u.Context, p palette) {
+func (a *App) fileSection(p palette) {
 	l := a.language()
-	col := u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).Background(p.Panel).
-		Padding(12, 12).Gap(6)
-	col.Children(func() {
-		u.Text(c, i18n.T(l, i18n.FilesTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-		u.Text(c, "F6.1–F6.3 · F_SC/SR/LS_NA_1").FontSize(typeLabel).TextColor(p.TextMuted)
+	u.Column().Style(
+		s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinHeight(0),
+		s.Background(p.Panel), s.Padding(12, 12), s.Gap(6),
+	).Children(func() {
+		u.Text(i18n.T(l, i18n.FilesTitle)).Style(
+			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		u.Text(i18n.T(l, i18n.FilesHint)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, "IOA").Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-			u.TextInput(c, &a.file.ioa).Width(110).Height(28)
-			if b := u.Button(c, i18n.T(l, i18n.ActionListDir)).Shrink(0); b.Clicked() && !a.file.busy {
+		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			u.Text("IOA").Style(s.Width(40), s.NoShrink(true),
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.TextInput(a.textCell(&a.file.ioa, "file.ioa")).Style(s.Width(110), s.Height(28))
+			list := u.Button(i18n.T(l, i18n.ActionListDir)).Style(s.NoShrink(true))
+			list.OnClick(func() {
+				if a.file.busy {
+					return
+				}
 				a.file.busy = true
 				go a.listFiles()
-			}
+			})
 		})
-		a.fileListing(c, p)
+		a.fileListing(p)
 
-		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, i18n.T(l, i18n.FieldDirectory)).Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-			u.TextInput(c, &a.file.dir).Grow(1).Basis(0).Height(28)
+		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			u.Text(i18n.T(l, i18n.FieldDirectory)).Style(s.Width(40), s.NoShrink(true),
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.TextInput(a.textCell(&a.file.dir, "file.dir")).
+				Style(s.Grow(1), s.Basis(0), s.Height(28))
 		})
-		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, i18n.T(l, i18n.FieldFile)).Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-			u.TextInput(c, &a.file.local).Grow(1).Basis(0).Height(28)
+		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			u.Text(i18n.T(l, i18n.FieldFile)).Style(s.Width(40), s.NoShrink(true),
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.TextInput(a.textCell(&a.file.local, "file.local")).
+				Style(s.Grow(1), s.Basis(0), s.Height(28))
 		})
-		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-			if b := u.Button(c, i18n.T(l, i18n.ActionDownload)).Shrink(0); b.Clicked() && !a.file.busy {
+		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			down := u.Button(i18n.T(l, i18n.ActionDownload)).Style(s.NoShrink(true))
+			down.OnClick(func() {
+				if a.file.busy {
+					return
+				}
 				a.file.busy = true
 				go a.download()
-			}
-			if b := u.Button(c, i18n.T(l, i18n.ActionUpload)).Shrink(0); b.Clicked() && !a.file.busy {
+			})
+			up := u.Button(i18n.T(l, i18n.ActionUpload)).Style(s.NoShrink(true))
+			up.OnClick(func() {
+				if a.file.busy {
+					return
+				}
 				a.file.busy = true
 				go a.upload()
-			}
-			if b := u.Button(c, i18n.T(l, i18n.ActionRetry)).Shrink(0); b.Clicked() && !a.file.busy {
+			})
+			// 重试该段: the master API re-issues the whole last request, segment
+			// by segment, from the pane. The label is the board's (Files-A says
+			// 「可点该行重试，不必重传整个文件」); the granularity a segment could
+			// want is the library's, which retries the operation, not one frame.
+			retry := u.Button(i18n.T(l, i18n.FilesRetrySegment)).Style(s.NoShrink(true))
+			retry.OnClick(func() {
+				if a.file.busy {
+					return
+				}
 				a.file.busy = true
 				go a.retryFile()
-			}
+			})
+			exp := u.Button(i18n.T(l, i18n.FilesExport)).Style(s.NoShrink(true))
+			exp.OnClick(func() { a.exportFileResults() })
 		})
-		u.Text(c, i18n.T(l, i18n.FilesUsage)).
-			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+		u.Text(i18n.T(l, i18n.FilesUsage)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
 
 		if msg := a.file.msg; msg != "" {
-			u.Text(c, msg).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
+			u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
+				s.SingleLine(true), s.Ellipsis("…"))
 		}
 
 		progress := a.files.Progress()
-		u.Row(c).Height(18).Shrink(0).FillWidth().Children(func() {
-			u.Text(c, transferPhase(a.language(), progress.Phase)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		u.Row().Style(s.Height(18), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			u.Text(transferPhase(l, progress.Phase)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			if progress.Total > 0 {
-				u.Text(c, " "+i18n.Tf(l, i18n.FilesBytes, progress.Bytes)).FontSize(typeLabel).TextColor(p.TextMuted)
+				u.Text(" "+i18n.Tf(l, i18n.FilesBytes, progress.Bytes)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			}
 			if progress.Path != "" {
-				u.Text(c, " · "+filepath.Base(progress.Path)).FontSize(typeLabel).
-					TextColor(p.TextMuted).Shrink(0).SingleLine().Ellipsis("…")
+				u.Text(" · "+filepath.Base(progress.Path)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+					s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"))
 			}
 		})
-		u.Text(c, i18n.Tf(l, i18n.FilesNote, byteSize(l, a.files.Limit()))).
-			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+		u.Text(i18n.Tf(l, i18n.FilesNote, byteSize(l, a.files.Limit()))).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
 
-		a.fileResults(c, p)
+		a.fileResults(p)
 	})
 }
 
 // fileListing draws the directory the station answered. An entry is a button:
 // choosing it sets the address the download will select.
-func (a *App) fileListing(c *u.Context, p palette) {
+func (a *App) fileListing(p palette) {
+	l := a.language()
 	if len(a.file.entries) == 0 {
-		u.Text(c, i18n.T(a.language(), i18n.FilesEmptyDir)).FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(i18n.T(l, i18n.FilesEmptyDir)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
 	}
-	u.Scroll(c).Height(110).Shrink(0).FillWidth().Children(func() {
-		u.Column(c).FillWidth().Children(func() {
-			for _, e := range a.file.entries {
-				entry := e
-				btn := u.ButtonBase(c).Height(22).Shrink(0).FillWidth().Padding(0, 4).Children(func() {
-					a.dataCell(c, p, fileEntry(a.language(), entry), inspectorWide-24)
-				})
-				if btn.Clicked() {
-					a.file.ioa = strconv.FormatUint(uint64(entry.IOA), 10)
+	u.ScrollView().Style(s.Height(110), s.NoShrink(true), s.Width(s.Percent(100))).
+		Children(func() {
+			u.Column().Style(s.Width(s.Percent(100))).Children(func() {
+				for _, e := range a.file.entries {
+					entry := e
+					btn := u.ButtonBase().Style(
+						s.Height(22), s.NoShrink(true), s.Width(s.Percent(100)),
+						s.Padding(0, 4))
+					btn.Children(func() {
+						a.dataCell(p, fileEntry(l, entry), inspectorWide-24)
+					})
+					btn.OnClick(func() {
+						a.file.ioa = strconv.FormatUint(uint64(entry.IOA), 10)
+						a.textCell(&a.file.ioa, "file.ioa").Set(a.file.ioa)
+					})
 				}
-			}
+			})
+		})
+}
+
+// fileResults draws the client's result lines, newest last.
+func (a *App) fileResults(p palette) {
+	l := a.language()
+	rows := a.files.Results()
+	// No early return on an empty list: the board draws the table's header and the
+	// 传输参数 block whether or not a transfer has run, and an empty screen is a
+	// screen with no columns — the operator cannot tell "nothing yet" from "this
+	// window cannot do it". The empty sentence goes in the body instead.
+	if len(rows) > fileResultShown {
+		rows = rows[len(rows)-fileResultShown:]
+	}
+	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		// The board's seven columns. 文件 / 大小 / 向 / 状态 / 进度 / 对端 / 备注 —
+		// the four that were missing are the ones that say which transfer this was:
+		// without them the list is a log of outcomes with no subjects.
+		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
+			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).Children(func() {
+			u.Text(i18n.T(l, i18n.FilesColFile)).Style(
+				s.Width(140), s.NoShrink(true), s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.FilesColSize)).Style(
+				s.Width(64), s.NoShrink(true), s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.ColDir)).Style(
+				s.Width(32), s.NoShrink(true), s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.ColResult)).Style(
+				s.Width(60), s.NoShrink(true), s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.FilesColProgress)).Style(
+				s.Width(60), s.NoShrink(true), s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.FilesColPeer)).Style(
+				s.Width(120), s.NoShrink(true), s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.FilesColNote)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold),
+				s.TextColor(p.TextMuted), s.Grow(1), s.Basis(0), s.MinWidth(0))
+		})
+		if len(rows) == 0 {
+			u.Text(i18n.T(l, i18n.FilesEmptyRun)).Style(s.Padding(12, 8),
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		}
+		for _, r := range rows {
+			a.fileResultRow(p, l, r)
+		}
+	})
+
+	// 当前失败: the board draws the one transfer that failed and why, with the
+	// advice that a segment can be retried. Drawn only when there was a failure:
+	// an always-on row would read 无 as if a transfer had run.
+	if last, ok := lastFailed(a.files.Results()); ok {
+		u.Column().Style(s.NoShrink(true), s.Gap(2), s.Padding(8, 8)).Children(func() {
+			u.Text(i18n.T(l, i18n.FilesCurrentFailure)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Warning))
+			u.Text(last.Target+" · "+last.Detail).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+			u.Text(i18n.T(l, i18n.FilesRetryAdvice)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		})
+	}
+
+	// The board's 传输参数 block. The protocol exposes one number here, the file
+	// size limit, and that is what it shows: 块大小 and 校验 are the frame's own
+	// constants in g60870's file transfer, not values this window chose, so a card
+	// that printed them would be reciting the library rather than reporting a
+	// setting the operator can change. The card is drawn with the limit and says
+	// so, instead of inventing two rows to match the picture.
+	u.Column().Style(s.NoShrink(true), s.Gap(4), s.Padding(12, 8)).Children(func() {
+		u.Text(i18n.T(l, i18n.FilesParams)).Style(
+			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+		u.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			u.Text(i18n.T(l, i18n.FilesColSize)).Style(
+				s.Width(72), s.NoShrink(true),
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.Text(byteSize(l, a.files.Limit())).Style(
+				s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
 		})
 	})
 }
 
-// fileResults draws the client's result lines, newest last.
-func (a *App) fileResults(c *u.Context, p palette) {
-	l := a.language()
-	rows := a.files.Results()
-	if len(rows) == 0 {
-		u.Text(c, i18n.T(l, i18n.FilesEmptyRun)).
-			FontSize(typeLabel).TextColor(p.TextMuted)
-		return
-	}
-	if len(rows) > fileResultShown {
-		rows = rows[len(rows)-fileResultShown:]
-	}
-	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.ColResult)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-		for _, r := range rows {
-			u.Row(c).Height(22).Shrink(0).FillWidth().Children(func() {
-				u.Text(c, r.At.Format("15:04:05")).Width(70).Shrink(0).Font("monospace").
-					FontSize(typeData).TextColor(p.TextMuted)
-				u.Text(c, r.Op).Width(36).Shrink(0).FontSize(typeLabel).TextColor(p.Text)
-				u.Text(c, fileOutcome(a.language(), r.Out)).Width(60).Shrink(0).FontSize(typeLabel).Bold().
-					TextColor(fileOutcomeInk(r.Out, p))
-				u.Text(c, r.Detail).FontSize(typeData).TextColor(p.TextMuted).Grow(1).
-					SingleLine().Ellipsis("…")
-			})
+// lastFailed is the newest result that did not succeed, and whether there was
+// one. The history is oldest-first, so the scan runs backwards.
+func lastFailed(rows []filetransfer.Result) (filetransfer.Result, bool) {
+	for i := len(rows) - 1; i >= 0; i-- {
+		if rows[i].Out != filetransfer.OK {
+			return rows[i], true
 		}
-	})
+	}
+	return filetransfer.Result{}, false
 }
 
 // fileOutcomeInk colours one result line by what it says. A checksum failure
 // and a refusal are errors; a timeout is a warning, because the link is usually
 // still there.
-func fileOutcomeInk(o filetransfer.Outcome, p palette) u.Color {
+func fileOutcomeInk(o filetransfer.Outcome, p palette) s.Color {
 	switch o {
 	case filetransfer.OK:
 		return p.Success
@@ -343,21 +456,133 @@ func (a *App) retryFile() {
 	a.fileNoticef(i18n.NoticeRetried)
 }
 
+// exportFileResults writes the transfer history as CSV beside the home
+// directory and says where. The header is fixed so a column can be read by
+// name; the outcome is the client's own word for it.
+func (a *App) exportFileResults() {
+	l := a.language()
+	rows := a.files.Results()
+	if len(rows) == 0 {
+		a.fileNotice(i18n.T(l, i18n.FilesEmptyRun))
+		a.redraw()
+		return
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		a.fileNotice(err.Error())
+		a.redraw()
+		return
+	}
+	path := filepath.Join(home, "iecscope-files-"+time.Now().Format("20060102-150405")+".csv")
+	f, err := os.Create(path)
+	if err != nil {
+		a.fileNotice(err.Error())
+		a.redraw()
+		return
+	}
+	w := csv.NewWriter(f)
+	_ = w.Write([]string{"at", "op", "target", "outcome", "detail", "took"})
+	for _, r := range rows {
+		_ = w.Write([]string{
+			r.At.UTC().Format(time.RFC3339Nano), r.Op, r.Target,
+			r.Out.String(), r.Detail, r.Took.String(),
+		})
+	}
+	w.Flush()
+	flushErr := w.Error()
+	closeErr := f.Close()
+	if flushErr == nil {
+		flushErr = closeErr
+	}
+	if flushErr != nil {
+		a.fileNotice(flushErr.Error())
+	} else {
+		a.fileNoticef(i18n.NoticeExport, path)
+	}
+	a.redraw()
+}
+
 // filesPanel is the rail's file-transfer page: the section fills the pane, and
 // the replay controls sit beside it. Replay used to live on the ledger's filter
 // bar, which the canvas keeps for CA/IOA and the pause.
-func (a *App) filesPanel(c *u.Context, p palette) {
+func (a *App) filesPanel(p palette) {
 	l := a.language()
-	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-		a.fileSection(c, p)
-		u.Column(c).Width(inspectorWide).Shrink(0).FillHeight().
-			Background(p.Panel).BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).
-			Padding(12, 12).Gap(8).Children(func() {
-			u.Text(c, i18n.T(l, i18n.ReplayTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-			a.replayControls(c, p)
+	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		a.fileSection(p)
+		u.Column().Style(
+			s.Width(inspectorWide), s.NoShrink(true), s.Height(s.Percent(100)),
+			s.Background(p.Panel),
+			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+			s.Padding(12, 12), s.Gap(8),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.ReplayTitle)).Style(
+				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			a.replayControls(p)
 			if a.replay.msg != "" {
-				u.Text(c, a.replay.msg).FontSize(typeLabel).TextColor(p.Warning).SingleLine().Ellipsis("…")
+				u.Text(a.replay.msg).Style(s.FontSize(typeLabel),
+					s.TextColor(p.Warning), s.SingleLine(true), s.Ellipsis("…"))
 			}
 		})
 	})
+}
+
+// fileResultRow is one transfer in the board's seven columns.
+//
+// 进度 is one value for a finished transfer — 100 % for an OK, — for a failure —
+// because the API reports a file as one operation: the frames carry a whole file,
+// and a percentage while it runs would be invented. What is honest is the outcome
+// and how long it took, which is what the note carries.
+func (a *App) fileResultRow(p palette, l i18n.Lang, r filetransfer.Result) {
+	progress := "—"
+	if r.Out == filetransfer.OK {
+		progress = "100 %"
+	}
+	u.Row().Style(s.Height(rowHeight), s.NoShrink(true),
+		s.Width(s.Percent(100)), s.Padding(0, 8),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
+		u.Text(r.Target).Style(s.Width(140), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),
+			s.SingleLine(true), s.Ellipsis("…"))
+		// The size is the byte count the transfer moved, from its detail line:
+		// the result carries no separate size field, and a column of dashes would
+		// be a column nobody can use.
+		u.Text(sizeOfResult(r)).Style(s.Width(64), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
+		u.Text(r.Op).Style(s.Width(32), s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.Text))
+		u.Text(fileOutcome(l, r.Out)).Style(
+			s.Width(60), s.NoShrink(true), s.FontSize(typeLabel),
+			s.FontWeight(s.Bold), s.TextColor(fileOutcomeInk(r.Out, p)))
+		u.Text(progress).Style(s.Width(60), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
+		u.Text(peerOfResult(r)).Style(s.Width(120), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
+		u.Text(r.Detail).Style(
+			s.FontSize(typeData), s.TextColor(p.TextMuted),
+			s.Grow(1), s.Basis(0), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+	})
+}
+
+// sizeOfResult is the transfer's size, when its detail line names one.
+//
+// The result has no size field: the transfer's detail is where the byte count is
+// written ("512 B", "4.2 KB", "—"). Reading it back is a scan of the one string
+// the operation already produced, which is better than a column that never fills.
+func sizeOfResult(r filetransfer.Result) string {
+	for _, f := range strings.Fields(r.Detail) {
+		if strings.HasSuffix(f, "B") && f != "B" {
+			return f
+		}
+	}
+	return "—"
+}
+
+// peerOfResult is who the transfer went to, when the note names it.
+func peerOfResult(r filetransfer.Result) string {
+	if r.Target != "" {
+		return r.Target
+	}
+	return "—"
 }

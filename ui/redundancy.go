@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
+
 	u "github.com/egoist/mygo/ui"
 
 	gored "github.com/gythialy/g60870/redundancy"
@@ -54,105 +56,146 @@ func newRedundancyForm() redundancyForm {
 
 // redundancyPanel is the pane: the two connections and their policy above, the
 // live status and the switchover log below.
-func (a *App) redundancyPanel(c *u.Context, p palette) {
+func (a *App) redundancyPanel(p palette) {
 	l := a.language()
-	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Padding(16, 18).Children(func() {
-		u.Column(c).Width(420).Shrink(0).FillHeight().Background(p.Panel).
-			BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Padding(14, 14).Gap(6).Children(func() {
-			u.Text(c, i18n.T(l, i18n.RedTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, i18n.T(l, i18n.RedHint)).FontSize(typeLabel).TextColor(p.TextMuted)
+	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
+		u.Column().Style(
+			s.Width(420), s.NoShrink(true), s.Height(s.Percent(100)),
+			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Padding(14, 14), s.Gap(6),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.RedTitle)).Style(
+				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			u.Text(i18n.T(l, i18n.RedHint)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-			redField(c, p, i18n.T(l, i18n.FieldPrimary), &a.red.primary)
-			redField(c, p, i18n.T(l, i18n.FieldSecondary), &a.red.secondary)
-			redField(c, p, i18n.T(l, i18n.FieldCA), &a.red.ca)
+			redField(p, i18n.T(l, i18n.FieldPrimary), a.textCell(&a.red.primary, "red.primary"))
+			redField(p, i18n.T(l, i18n.FieldSecondary), a.textCell(&a.red.secondary, "red.secondary"))
+			redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.red.ca, "red.ca"))
 
-			segmentedIndex(c, p, i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
+			segmentedIndex(a, p, i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
 				[]string{i18n.T(l, i18n.StandbyCold), i18n.T(l, i18n.StandbyWarm)})
-			redField(c, p, i18n.T(l, i18n.FieldWindow), &a.red.window)
-			redField(c, p, i18n.T(l, i18n.FieldAntiFlap), &a.red.antiFlap)
+			redField(p, i18n.T(l, i18n.FieldWindow), a.textCell(&a.red.window, "red.window"))
+			redField(p, i18n.T(l, i18n.FieldAntiFlap), a.textCell(&a.red.antiFlap, "red.antiFlap"))
 
-			if msg := a.red.msg; msg != "" {
-				u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
-			}
+			// The refusal is a cell: it is written when the form is judged, which
+			// is after this pane was made.
+			cell := a.redMsgCell()
+			u.Show(func() bool { return cell.Get() != "" }, func() {
+				u.Text(func() string { return cell.Get() }).Style(
+					s.FontSize(typeLabel), s.TextColor(p.Danger),
+					s.SingleLine(true), s.Ellipsis("…"))
+			})
 
-			u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+			u.Row().Style(s.Height(30), s.NoShrink(true),
+				s.Width(s.Percent(100))).Children(func() {
 				if a.dual == nil {
-					if b := u.Button(c, i18n.T(l, i18n.ActionOpenDual)).Shrink(0); b.Clicked() && !a.red.busy {
+					open := u.Button(i18n.T(l, i18n.ActionOpenDual)).Style(s.NoShrink(true))
+					open.OnClick(func() {
+						if a.red.busy {
+							return
+						}
 						a.red.busy = true
 						go a.openDual()
-					}
+					})
 					return
 				}
-				if b := u.Button(c, i18n.T(l, i18n.ActionForceSwitch)).Shrink(0); b.Clicked() && !a.red.busy {
+				force := u.Button(i18n.T(l, i18n.ActionForceSwitch)).Style(s.NoShrink(true))
+				force.OnClick(func() {
+					if a.red.busy {
+						return
+					}
 					a.red.busy = true
 					go a.forceDual()
-				}
-				if b := u.Button(c, i18n.T(l, i18n.ActionInterrogate)).Shrink(0); b.Clicked() && !a.busy {
-					a.busy = true
+				})
+				inter := u.Button(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
+				inter.OnClick(func() {
+					if a.busy {
+						return
+					}
+					a.setBusy(true)
 					go a.interrogate()
-				}
-				if b := u.Button(c, i18n.T(l, i18n.ActionDisconnect)).Shrink(0); b.Clicked() && !a.red.busy {
+				})
+				closeDual := u.Button(i18n.T(l, i18n.ActionDisconnect)).Style(s.NoShrink(true))
+				closeDual.OnClick(func() {
+					if a.red.busy {
+						return
+					}
 					a.red.busy = true
 					go a.closeDual()
-				}
+				})
 			})
-			u.Text(c, i18n.T(l, i18n.RedWarmNote)).
-				FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+			u.Text(i18n.T(l, i18n.RedWarmNote)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
 		})
 
-		u.Row(c).Width(16).Shrink(0)
-		a.redundancyStatus(c, p)
+		u.Row().Style(s.Width(16), s.NoShrink(true))
+		a.redundancyStatus(p)
 	})
 }
 
 // redundancyStatus draws the active plane, the counts and the switchover log.
-func (a *App) redundancyStatus(c *u.Context, p palette) {
+func (a *App) redundancyStatus(p palette) {
 	l := a.language()
-	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
-		BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Children(func() {
-		u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Sunken).
-			BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Children(func() {
-			u.Text(c, i18n.T(l, i18n.RedStatus)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+	u.Column().Style(
+		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
+		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+	).Children(func() {
+		u.Row().Style(
+			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+			s.Background(p.Sunken),
+			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.RedStatus)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			if a.dual == nil {
-				u.Text(c, i18n.T(l, i18n.RedNotOpen)).FontSize(typeLabel).TextColor(p.TextMuted)
+				u.Text(i18n.T(l, i18n.RedNotOpen)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 				return
 			}
 			st := a.dual.Status()
-			u.Text(c, planeLabel(l, st.Active)).FontSize(typeLabel).Bold().TextColor(planeInk(st, p))
-			u.Text(c, st.Phase.String()).FontSize(typeLabel).TextColor(p.TextMuted)
-			u.Row(c).Grow(1).Basis(0)
-			u.Text(c, i18n.Tf(l, i18n.RedCounters, st.Switches, st.Suppressed, st.Violations)).
-				FontSize(typeLabel).TextColor(p.TextMuted)
-			u.Text(c, i18n.Tf(l, i18n.RedWindow, st.Window)).FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(planeLabel(l, st.Active)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(planeInk(st, p)))
+			u.Text(st.Phase.String()).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.Row().Style(s.Grow(1), s.Basis(0))
+			u.Text(i18n.Tf(l, i18n.RedCounters, st.Switches, st.Suppressed, st.Violations)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.Text(i18n.Tf(l, i18n.RedWindow, st.Window)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		})
 
 		if a.dual == nil {
-			u.Column(c).Grow(1).Basis(0).Padding(20, 16).Children(func() {
-				u.Text(c, i18n.T(l, i18n.RedEmpty)).FontSize(typeBody).Bold().TextColor(p.Text)
-				u.Text(c, i18n.T(l, i18n.RedEmptyHint)).
-					FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 16)).Children(func() {
+				u.Text(i18n.T(l, i18n.RedEmpty)).Style(
+					s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+				u.Text(i18n.T(l, i18n.RedEmptyHint)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 			return
 		}
 
 		st := a.dual.Status()
-		u.Row(c).Height(26).Shrink(0).FillWidth().Padding(0, 14).Children(func() {
-			u.Text(c, i18n.Tf(l, i18n.RedLastSwitch, durationOf(st.LastSwitch), st.Initialisations)).
-				FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100)),
+			s.Padding(0, 14)).Children(func() {
+			u.Text(i18n.Tf(l, i18n.RedLastSwitch, durationOf(st.LastSwitch), st.Initialisations)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			if st.Err != nil {
-				u.Text(c, st.Err.Error()).FontSize(typeLabel).TextColor(p.Danger).
-					SingleLine().Ellipsis("…")
+				u.Text(st.Err.Error()).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
+					s.SingleLine(true), s.Ellipsis("…"))
 			}
 		})
 
 		log := a.dual.Switches()
 		if len(log) == 0 {
-			u.Text(c, i18n.T(l, i18n.RedNoSwitches)).
-				FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Text(i18n.T(l, i18n.RedNoSwitches)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			return
 		}
-		u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
-			u.Column(c).FillWidth().Children(func() {
+		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+			u.Column().Style(s.Width(s.Percent(100))).Children(func() {
 				for i := len(log) - 1; i >= 0; i-- {
 					entry := log[i]
 					ink := p.TextMuted
@@ -164,10 +207,14 @@ func (a *App) redundancyStatus(c *u.Context, p palette) {
 					default:
 						ink = p.Text
 					}
-					u.Row(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 14).
-						BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Children(func() {
-						u.Text(c, entry.String()).Font("monospace").FontSize(typeData).
-							TextColor(ink).Grow(1).SingleLine().Ellipsis("…")
+					u.Row().Style(
+						s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+						s.Padding(0, 14),
+						s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+					).Children(func() {
+						u.Text(entry.String()).Style(
+							s.Font("monospace"), s.FontSize(typeData), s.TextColor(ink),
+							s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 					})
 				}
 			})
@@ -184,7 +231,7 @@ func planeLabel(l i18n.Lang, plane string) string {
 }
 
 // planeInk colours the active-plane badge.
-func planeInk(st redundancy.Status, p palette) u.Color {
+func planeInk(st redundancy.Status, p palette) s.Color {
 	switch st.Phase {
 	case gored.PhaseActive:
 		return p.Success
@@ -206,6 +253,17 @@ func durationOf(t time.Time) string {
 
 // endRed clears the pane's busy flag and asks for the frame that shows what the
 // operation found. Every redundant operation ends here.
+// postSetRedMsg writes the redundancy line's cell from a goroutine's work, on
+// the UI thread: the queue is the only place a signal may be written.
+func (a *App) postSetRedMsg(line string) {
+	if a.redMsg == nil {
+		return
+	}
+	if c := a.ctx; c != nil {
+		c.Post(func() { a.redMsg.Set(line) })
+	}
+}
+
 func (a *App) endRed() {
 	a.mu.Lock()
 	a.red.busy = false
@@ -215,17 +273,24 @@ func (a *App) endRed() {
 
 // redNotice puts one line of wording on the pane, under the lock.
 func (a *App) redNotice(msg string) {
+	// The cell is written on the UI thread: this runs from the dial's goroutine,
+	// and a signal belongs to the main thread.
 	a.mu.Lock()
 	a.red.msg = msg
 	a.mu.Unlock()
+	a.postSetRedMsg(msg)
+	a.redraw()
 }
 
 // redNoticef is redNotice for a catalogue message: the language is read under
 // the same lock that stores the line, so a switch mid-dial cannot race it.
 func (a *App) redNoticef(k i18n.Key, args ...any) {
+	line := i18n.Tf(a.language(), k, args...)
 	a.mu.Lock()
-	a.red.msg = i18n.Tf(a.language(), k, args...)
+	a.red.msg = line
 	a.mu.Unlock()
+	a.postSetRedMsg(line)
+	a.postRedraw()
 }
 
 // dualOptions turns the pane's fields into the group's options, or leaves the
@@ -271,8 +336,12 @@ func (a *App) openDual() {
 
 	a.mu.Lock()
 	opts, ok := a.dualOptions()
+	caLine := a.red.msg
 	a.mu.Unlock()
 	if !ok {
+		// dualOptions leaves its reason in the pane's field; the line on screen
+		// follows a cell, so the cell is told as well.
+		a.postSetRedMsg(caLine)
 		return
 	}
 
@@ -364,19 +433,21 @@ func (a *App) pollDual() {
 // redField is one labelled input of this pane. It carries no per-field error
 // line: the pane's numbers are checked on submit and reported in one place,
 // because a half-typed switch window is not a protocol field.
-func redField(c *u.Context, p palette, label string, value *string) {
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, value).Grow(1).Basis(0).Height(28)
+func redField(p palette, label string, value *u.Signal[string]) {
+	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		u.Text(label).Style(s.Width(120), s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		u.TextInput(value).Style(s.Grow(1), s.Basis(0), s.Height(28))
 	})
 }
 
 // segmentedIndex is a labelled segmented control whose value is its index, in
 // the 30px rows this pane uses. The settings sheet has its own row shape; this
 // one stays with the pane that still draws a flat form.
-func segmentedIndex(c *u.Context, p palette, label string, value *int, labels []string) {
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, label).Width(120).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		segmented(c, p, value, label, labels...).Shrink(0)
+func segmentedIndex(a *App, p palette, label string, value *int, labels []string) {
+	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		u.Text(label).Style(s.Width(120), s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		a.segmented(p, value, label, labels...)
 	})
 }

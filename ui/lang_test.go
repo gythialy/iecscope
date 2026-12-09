@@ -6,10 +6,7 @@ package ui
 
 import (
 	"strings"
-	"sync/atomic"
 	"testing"
-
-	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/i18n"
 )
@@ -18,7 +15,7 @@ import (
 // New draws Chinese, which is what the other pane tests assert their literals in.
 func TestWindowOpensInTheDefaultLanguage(t *testing.T) {
 	a := panelApp()
-	if got := state(a, func() i18n.Lang { return a.lang }); got != i18n.Default {
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.Default {
 		t.Fatalf("the window opens in %q, want the default %q", got, i18n.Default)
 	}
 }
@@ -40,10 +37,7 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
 
-	var frames atomic.Int32
-	a.SetUpdater(func(func()) { frames.Add(1) })
-
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.settingsPane(c, p) }))
+	tt := settle(t, a, paneFrame(a, func() { a.settingsPane(p) }))
 	for _, want := range []string{"界面语言", "中文", "应用并连接", "公共地址"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the settings pane does not open in Chinese with %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
@@ -53,15 +47,18 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 	// The language row is a select, so its options exist only while it is open:
 	// the switch itself is driven through the same call the select's change
 	// handler makes.
-	edit(a, func() { a.setLanguage(i18n.EN) })
-	if got := state(a, func() i18n.Lang { return a.lang }); got != i18n.EN {
+	a.setLanguage(i18n.EN)
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.EN {
 		t.Fatalf("the switch left the language at %q, want %q", got, i18n.EN)
 	}
-	if frames.Load() == 0 {
-		t.Fatal("the switch did not ask for a frame, so the window would stay as it was")
+	// The frame is asked for through the framework's queue: the write lands on
+	// the next frame, which is the frame the operator would see.
+	frame(a, tt)
+	if a.rev == nil || a.rev.Peek() == 0 {
+		t.Fatal("the switch did not move the counter, so the window would stay as it was")
 	}
 
-	tt.Frame()
+	frame(a, tt)
 	for _, want := range []string{"Interface language", "English", "Apply and connect", "Common address"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the pane did not redraw with %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
@@ -77,8 +74,8 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 
 	// And back: the same call restores Chinese.
 	edit(a, func() { a.setLanguage(i18n.Default) })
-	tt.Frame()
-	if got := state(a, func() i18n.Lang { return a.lang }); got != i18n.Default {
+	frame(a, tt)
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.Default {
 		t.Fatalf("the switch back left the language at %q, want %q", got, i18n.Default)
 	}
 	if !tt.HasText("应用并连接") {
@@ -91,19 +88,26 @@ func TestLanguageSwitchRedrawsInEnglish(t *testing.T) {
 // same catalogue as the settings pane, in both languages.
 func TestLedgerChromeFollowsTheSwitch(t *testing.T) {
 	a := panelApp()
+	// The chrome's ledger wording: the window opens on 命令, so this test names
+	// the view whose buttons it reads.
+	a.panel.Set(panelLedger)
 
 	en := settle(t, a, a.View)
-	edit(a, func() { a.lang = i18n.EN })
-	en.Frame()
-	for _, want := range []string{"Ledger", "Interrogate", "Clock sync", "Summary", "Dropped"} {
+	a.setLanguage(i18n.EN)
+	frame(nil, en)
+	// The status bar's own words: the board keeps it to six readings, and
+	// Dropped is not one of them (it was a seventh).
+	for _, want := range []string{"Ledger", "Interrogate", "Clock sync", "Summary"} {
 		if !en.HasText(want) {
 			t.Fatalf("the window chrome has no %q in English:\n%s", want, strings.Join(en.Texts(), "\n"))
 		}
 	}
 
-	edit(a, func() { a.lang = i18n.ZH })
-	en.Frame()
-	for _, want := range []string{"账本", "总召", "时钟同步", "摘要", "丢弃"} {
+	a.setLanguage(i18n.ZH)
+	frame(nil, en)
+	// The status bar as the board draws it: 账本 is one of the three readings on
+	// its right-hand line, and 丢弃 is not drawn at all.
+	for _, want := range []string{"账本", "总召", "时钟同步", "摘要"} {
 		if !en.HasText(want) {
 			t.Fatalf("the window chrome has no %q in Chinese:\n%s", want, strings.Join(en.Texts(), "\n"))
 		}

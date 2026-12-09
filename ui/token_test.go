@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	u "github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 // canvasCSS is the source of truth for colour, committed with the boards.
@@ -66,34 +66,34 @@ func TestPaletteIsTheCanvas(t *testing.T) {
 	pairs := []struct {
 		field string
 		token string
-		value func(palette) u.Color
+		value func(palette) s.Color
 	}{
-		{"Surface", "bg", func(p palette) u.Color { return p.Surface }},
-		{"Panel", "surface", func(p palette) u.Color { return p.Panel }},
-		{"Sunken", "surface-2", func(p palette) u.Color { return p.Sunken }},
-		{"Pressed", "surface-3", func(p palette) u.Color { return p.Pressed }},
-		{"Hairline", "hair", func(p palette) u.Color { return p.Hairline }},
-		{"Field", "outline", func(p palette) u.Color { return p.Field }},
-		{"OutlineVar", "outline-var", func(p palette) u.Color { return p.OutlineVar }},
-		{"Text", "on-surface", func(p palette) u.Color { return p.Text }},
-		{"TextMuted", "on-surface-var", func(p palette) u.Color { return p.TextMuted }},
-		{"Accent", "primary", func(p palette) u.Color { return p.Accent }},
-		{"OnAccent", "on-primary", func(p palette) u.Color { return p.OnAccent }},
-		{"Selection", "select", func(p palette) u.Color { return p.Selection }},
-		{"RailActive", "secondary-container", func(p palette) u.Color { return p.RailActive }},
-		{"RailInk", "on-secondary-container", func(p palette) u.Color { return p.RailInk }},
-		{"Danger", "err", func(p palette) u.Color { return p.Danger }},
-		{"Warning", "warn", func(p palette) u.Color { return p.Warning }},
-		{"Success", "ok", func(p palette) u.Color { return p.Success }},
-		{"Tx", "accent-tx", func(p palette) u.Color { return p.Tx }},
-		{"Rx", "accent-rx", func(p palette) u.Color { return p.Rx }},
+		{"Surface", "bg", func(p palette) s.Color { return p.Surface }},
+		{"Panel", "surface", func(p palette) s.Color { return p.Panel }},
+		{"Sunken", "surface-2", func(p palette) s.Color { return p.Sunken }},
+		{"Pressed", "surface-3", func(p palette) s.Color { return p.Pressed }},
+		{"Hairline", "hair", func(p palette) s.Color { return p.Hairline }},
+		{"Field", "outline", func(p palette) s.Color { return p.Field }},
+		{"OutlineVar", "outline-var", func(p palette) s.Color { return p.OutlineVar }},
+		{"Text", "on-surface", func(p palette) s.Color { return p.Text }},
+		{"TextMuted", "on-surface-var", func(p palette) s.Color { return p.TextMuted }},
+		{"Accent", "primary", func(p palette) s.Color { return p.Accent }},
+		{"OnAccent", "on-primary", func(p palette) s.Color { return p.OnAccent }},
+		{"Selection", "select", func(p palette) s.Color { return p.Selection }},
+		{"RailActive", "secondary-container", func(p palette) s.Color { return p.RailActive }},
+		{"RailInk", "on-secondary-container", func(p palette) s.Color { return p.RailInk }},
+		{"Danger", "err", func(p palette) s.Color { return p.Danger }},
+		{"Warning", "warn", func(p palette) s.Color { return p.Warning }},
+		{"Success", "ok", func(p palette) s.Color { return p.Success }},
+		{"Tx", "accent-tx", func(p palette) s.Color { return p.Tx }},
+		{"Rx", "accent-rx", func(p palette) s.Color { return p.Rx }},
 		// State containers (F11.13's chips): fill and its own ink, per scheme.
-		{"OkBG", "ok-container", func(p palette) u.Color { return p.OkBG }},
-		{"OkInk", "on-ok-container", func(p palette) u.Color { return p.OkInk }},
-		{"WarnBG", "warn-container", func(p palette) u.Color { return p.WarnBG }},
-		{"WarnInk", "on-warn-container", func(p palette) u.Color { return p.WarnInk }},
-		{"ErrBG", "err-container", func(p palette) u.Color { return p.ErrBG }},
-		{"ErrInk", "on-err-container", func(p palette) u.Color { return p.ErrInk }},
+		{"OkBG", "ok-container", func(p palette) s.Color { return p.OkBG }},
+		{"OkInk", "on-ok-container", func(p palette) s.Color { return p.OkInk }},
+		{"WarnBG", "warn-container", func(p palette) s.Color { return p.WarnBG }},
+		{"WarnInk", "on-warn-container", func(p palette) s.Color { return p.WarnInk }},
+		{"ErrBG", "err-container", func(p palette) s.Color { return p.ErrBG }},
+		{"ErrInk", "on-err-container", func(p palette) s.Color { return p.ErrInk }},
 	}
 
 	for _, scheme := range []struct {
@@ -107,7 +107,7 @@ func TestPaletteIsTheCanvas(t *testing.T) {
 				t.Errorf("%s: the canvas has no --%s", scheme.name, pair.token)
 				continue
 			}
-			if got := rgb(pair.value(p)); got != want {
+			if got := rgb(side(pair.value(p), scheme.dark)); got != want {
 				t.Errorf("%s: %s is %s, the canvas says --%s %s",
 					scheme.name, pair.field, got, pair.token, want)
 			}
@@ -121,29 +121,29 @@ func TestPaletteIsTheCanvas(t *testing.T) {
 func TestTextPairsStayAboveAA(t *testing.T) {
 	pairs := []struct {
 		name string
-		fg   func(palette) u.Color
-		bg   func(palette) u.Color
+		fg   func(palette) s.Color
+		bg   func(palette) s.Color
 	}{
-		{"text on page", func(p palette) u.Color { return p.Text }, func(p palette) u.Color { return p.Surface }},
-		{"text on panel", func(p palette) u.Color { return p.Text }, func(p palette) u.Color { return p.Panel }},
-		{"muted on panel", func(p palette) u.Color { return p.TextMuted }, func(p palette) u.Color { return p.Panel }},
-		{"muted on page", func(p palette) u.Color { return p.TextMuted }, func(p palette) u.Color { return p.Surface }},
-		{"muted on sunken", func(p palette) u.Color { return p.TextMuted }, func(p palette) u.Color { return p.Sunken }},
-		{"field label on panel", func(p palette) u.Color { return p.Field }, func(p palette) u.Color { return p.Panel }},
-		{"accent on panel", func(p palette) u.Color { return p.Accent }, func(p palette) u.Color { return p.Panel }},
-		{"accent on page", func(p palette) u.Color { return p.Accent }, func(p palette) u.Color { return p.Surface }},
-		{"on-accent on accent", func(p palette) u.Color { return p.OnAccent }, func(p palette) u.Color { return p.Accent }},
-		{"danger on panel", func(p palette) u.Color { return p.Danger }, func(p palette) u.Color { return p.Panel }},
-		{"warning on panel", func(p palette) u.Color { return p.Warning }, func(p palette) u.Color { return p.Panel }},
-		{"success on panel", func(p palette) u.Color { return p.Success }, func(p palette) u.Color { return p.Panel }},
-		{"tx on panel", func(p palette) u.Color { return p.Tx }, func(p palette) u.Color { return p.Panel }},
-		{"rx on panel", func(p palette) u.Color { return p.Rx }, func(p palette) u.Color { return p.Panel }},
-		{"text on selection", func(p palette) u.Color { return p.Text }, func(p palette) u.Color { return p.Selection }},
-		{"accent on selection", func(p palette) u.Color { return p.Accent }, func(p palette) u.Color { return p.Selection }},
-		{"accent on rail active", func(p palette) u.Color { return p.Accent }, func(p palette) u.Color { return p.RailActive }},
-		{"ok ink on ok container", func(p palette) u.Color { return p.OkInk }, func(p palette) u.Color { return p.OkBG }},
-		{"warn ink on warn container", func(p palette) u.Color { return p.WarnInk }, func(p palette) u.Color { return p.WarnBG }},
-		{"err ink on err container", func(p palette) u.Color { return p.ErrInk }, func(p palette) u.Color { return p.ErrBG }},
+		{"text on page", func(p palette) s.Color { return p.Text }, func(p palette) s.Color { return p.Surface }},
+		{"text on panel", func(p palette) s.Color { return p.Text }, func(p palette) s.Color { return p.Panel }},
+		{"muted on panel", func(p palette) s.Color { return p.TextMuted }, func(p palette) s.Color { return p.Panel }},
+		{"muted on page", func(p palette) s.Color { return p.TextMuted }, func(p palette) s.Color { return p.Surface }},
+		{"muted on sunken", func(p palette) s.Color { return p.TextMuted }, func(p palette) s.Color { return p.Sunken }},
+		{"field label on panel", func(p palette) s.Color { return p.Field }, func(p palette) s.Color { return p.Panel }},
+		{"accent on panel", func(p palette) s.Color { return p.Accent }, func(p palette) s.Color { return p.Panel }},
+		{"accent on page", func(p palette) s.Color { return p.Accent }, func(p palette) s.Color { return p.Surface }},
+		{"on-accent on accent", func(p palette) s.Color { return p.OnAccent }, func(p palette) s.Color { return p.Accent }},
+		{"danger on panel", func(p palette) s.Color { return p.Danger }, func(p palette) s.Color { return p.Panel }},
+		{"warning on panel", func(p palette) s.Color { return p.Warning }, func(p palette) s.Color { return p.Panel }},
+		{"success on panel", func(p palette) s.Color { return p.Success }, func(p palette) s.Color { return p.Panel }},
+		{"tx on panel", func(p palette) s.Color { return p.Tx }, func(p palette) s.Color { return p.Panel }},
+		{"rx on panel", func(p palette) s.Color { return p.Rx }, func(p palette) s.Color { return p.Panel }},
+		{"text on selection", func(p palette) s.Color { return p.Text }, func(p palette) s.Color { return p.Selection }},
+		{"accent on selection", func(p palette) s.Color { return p.Accent }, func(p palette) s.Color { return p.Selection }},
+		{"accent on rail active", func(p palette) s.Color { return p.Accent }, func(p palette) s.Color { return p.RailActive }},
+		{"ok ink on ok container", func(p palette) s.Color { return p.OkInk }, func(p palette) s.Color { return p.OkBG }},
+		{"warn ink on warn container", func(p palette) s.Color { return p.WarnInk }, func(p palette) s.Color { return p.WarnBG }},
+		{"err ink on err container", func(p palette) s.Color { return p.ErrInk }, func(p palette) s.Color { return p.ErrBG }},
 	}
 
 	for _, scheme := range []struct {
@@ -152,7 +152,9 @@ func TestTextPairsStayAboveAA(t *testing.T) {
 	}{{"light", false}, {"dark", true}} {
 		p := paletteFor(scheme.dark)
 		for _, pair := range pairs {
-			if r := contrast(pair.fg(p), pair.bg(p)); r < 4.5 {
+			fg := side(pair.fg(p), scheme.dark)
+			bg := side(pair.bg(p), scheme.dark)
+			if r := contrast(fg, bg); r < 4.5 {
 				t.Errorf("%s: %s is %.2f:1, below 4.5:1", scheme.name, pair.name, r)
 			}
 		}
@@ -160,12 +162,26 @@ func TestTextPairsStayAboveAA(t *testing.T) {
 }
 
 // rgb renders a colour as the lowercase "#rrggbb" the canvas writes.
-func rgb(c u.Color) string {
+func rgb(c s.Color) string {
 	return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 }
 
+// side reads one half of a paired colour. s.LightDark stores the pair as a
+// token, so R/G/B are zero until the scheme is chosen — which is the whole
+// point of pairing, and why a test that reads the raw fields sees black.
+func side(c s.Color, dark bool) s.Color {
+	light, darkSide, ok := c.Pair()
+	if !ok {
+		return c
+	}
+	if dark {
+		return darkSide
+	}
+	return light
+}
+
 // contrast is the WCAG ratio between two opaque colours.
-func contrast(a, b u.Color) float64 {
+func contrast(a, b s.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {
 		la, lb = lb, la
@@ -173,7 +189,7 @@ func contrast(a, b u.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-func luminance(c u.Color) float64 {
+func luminance(c s.Color) float64 {
 	channel := func(v uint8) float64 {
 		s := float64(v) / 255
 		if s <= 0.03928 {
@@ -194,10 +210,14 @@ func TestScaleMatchesTheCanvas(t *testing.T) {
 		canvas   string
 		expected float32
 	}{
-		{"rail", railWidth, "导航 72", 72},
-		{"row", rowHeight, "表格行 30", 30},
-		{"strip", stripHeight, "连接条 44", 44},
+		// Skeleton §1/§2: 顶栏 44 / 工具栏 40 / 侧栏 240 / 状态栏 28.
+		// rail 72 is gone — the view switch moved into the toolbar.
+		{"topbar", topbarHeight, "顶栏 44", 44},
+		{"strip", stripHeight, "工具栏 40", 40},
+		{"sidebar", sidebarWidth, "侧栏 240", 240},
 		{"status", statusHeight, "状态栏 28", 28},
+		{"row", rowHeight, "列表行 30", 30},
+		{"tableRow", tableRowHeight, "表格行 24", 24},
 		{"body", typeBody, "正文 13", 13},
 	}
 	for _, c := range cases {

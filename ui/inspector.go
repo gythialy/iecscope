@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/i18n"
@@ -18,81 +19,122 @@ import (
 	"github.com/gythialy/iecscope/internal/session"
 )
 
-func (a *App) inspector(c *u.Context, p palette, rows []ledger.Row) {
+func (a *App) inspector(p palette, rows []ledger.Row) {
 	row, _, ok := a.pickRow(rows)
-	u.Column(c).Width(inspectorWide).Shrink(0).FillHeight().MinHeight(0).
-		Background(p.Panel).BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).
-		Children(func() {
-			u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
-				u.Column(c).FillWidth().Children(func() {
-					if !ok {
-						u.Column(c).Padding(14, 14).Gap(4).Children(func() {
-							u.Text(c, i18n.T(a.language(), i18n.EmptyLedger)).
-								FontSize(typeBody).Bold().TextColor(p.Text)
-							u.Text(c, i18n.T(a.language(), i18n.EmptyLedgerHint)).
-								FontSize(typeLabel).TextColor(p.TextMuted)
-						})
-						return
-					}
-					a.inspectorFrame(c, p, row)
-					a.inspectorResults(c, p)
-					a.inspectorSession(c, p, rows)
-					a.inspectorActions(c, p, row)
-				})
+	u.Column().Style(
+		s.Width(inspectorWide), s.NoShrink(true),
+		s.Height(s.Percent(100)), s.MinHeight(0),
+		s.Background(p.Panel),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+	).Children(func() {
+		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+			u.Column().Style(s.Width(s.Percent(100))).Children(func() {
+				if !ok {
+					u.Column().Style(s.Padding(14, 14), s.Gap(4)).Children(func() {
+						u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(
+							s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+						u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(
+							s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+					})
+					return
+				}
+				a.inspectorFrame(p, row)
+				a.inspectorResults(p)
+				a.inspectorSession(p, rows)
+				a.inspectorActions(p, row)
 			})
 		})
+	})
 }
 
 // section is one panel of the inspector: a 11px heading and its body, closed by
 // the single hairline the canvas draws between groups.
-func inspectorSection(c *u.Context, p palette, title string, body func()) {
-	u.Column(c).FillWidth().Padding(12, 14).Gap(8).
-		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline).Children(func() {
-		u.Text(c, title).FontSize(typeLabel).Bold().TextColor(p.TextMuted).LetterSpacing(0.05)
+func inspectorSection(p palette, title string, body func()) {
+	u.Column().Style(
+		s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline),
+	).Children(func() {
+		u.Text(title).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold),
+			s.TextColor(p.TextMuted), s.LetterSpacing(0.05))
 		body()
 	})
 }
 
 // inspectorReadout is the 58px label column every inspector row uses.
-func inspectorReadout(c *u.Context, p palette, l i18n.Lang, label i18n.Key, value string, size float32, mono bool) {
-	readout(c, p, i18n.T(l, label), value, readoutStyle{
+func inspectorReadout(p palette, l i18n.Lang, label i18n.Key, value string, size float32, mono bool) {
+	readout(p, i18n.T(l, label), value, readoutStyle{
 		LabelWidth: 58, Gap: 8, LabelSize: typeHint, ValueSize: size,
 		Mono: mono, Fill: true,
 	})
 }
 
-func (a *App) inspectorFrame(c *u.Context, p palette, row ledger.Row) {
+// qualityOf is the quality byte of a frame's only information element, as hex.
+//
+// It reads the element the trace reports, which for a single-point telegram is
+// value + quality. The layout above 8 bytes differs per type, so a longer element
+// is not guessed at: the card says — rather than inventing a byte position.
+func qualityOf(row ledger.Row) string {
+	if len(row.Raw) < 2 {
+		return "—"
+	}
+	// The information element is the last byte(s) before nothing else: for the
+	// one-element frames this inspector shows, the quality byte is the last one.
+	return fmt.Sprintf("0x%02X", row.Raw[len(row.Raw)-1])
+}
+
+func (a *App) inspectorFrame(p palette, row ledger.Row) {
 	l := a.language()
-	inspectorSection(c, p, i18n.T(l, i18n.InspectorSelected), func() {
-		inspectorReadout(c, p, l, i18n.ColType, row.Type, typeData, true)
-		inspectorReadout(c, p, l, i18n.ColCause, row.Cause, typeData, true)
-		inspectorReadout(c, p, l, i18n.ColCA, row.CA+" / "+row.IOA, typeData, true)
-		inspectorReadout(c, p, l, i18n.ColValue, row.Summary, typeData, true)
-		inspectorReadout(c, p, l, i18n.ColLength, fmt.Sprintf("%d", row.Length), typeData, true)
-		inspectorReadout(c, p, l, i18n.ColStamp, row.At.UTC().Format("2006-01-02 15:04:05.000"), typeData, true)
-		u.Text(c, hexLine(row.Raw)).Font("monospace").FontSize(typeHint).
-			TextColor(p.TextMuted).SingleLine().Ellipsis("…").
-			Padding(8, 9).Radius(7).Background(p.Sunken).Border(1, p.Hairline)
-		if b := u.Button(c, i18n.T(l, i18n.ActionOpenDetail)).Shrink(0); b.Clicked() {
+	inspectorSection(p, i18n.T(l, i18n.InspectorSelected), func() {
+		// The board captions the rows as 字段解析, the same card the detail
+		// page draws: the caption is the field list's name, and without it the
+		// rows were an unlabelled run of label/value pairs.
+		u.Text(i18n.T(l, i18n.ParsedTitle)).Style(
+			s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+		inspectorReadout(p, l, i18n.ColType, row.Type, typeData, true)
+		// The board labels these rows 原因 and CA/IOA, not the table's COT and CA:
+		// the table is a scanning view and the inspector is a reading one, and the
+		// contract's field list is written in the readings' words.
+		inspectorReadout(p, l, i18n.ParsedCause, row.Cause, typeData, true)
+		inspectorReadout(p, l, i18n.ParsedAddress, row.CA+" / "+row.IOA, typeData, true)
+		inspectorReadout(p, l, i18n.ColValue, row.Summary, typeData, true)
+		// 品质 is the byte after the value in an information element: the trace
+		// folds it into the element's hex, so the card takes it from there rather
+		// than claiming an element the decoder does not name. An element shorter
+		// than the value plus one byte has no quality byte, and says so.
+		inspectorReadout(p, l, i18n.ParsedQuality, qualityOf(row), typeData, true)
+		inspectorReadout(p, l, i18n.ColLength, fmt.Sprintf("%d", row.Length), typeData, true)
+		inspectorReadout(p, l, i18n.ColStamp, row.At.UTC().Format("2006-01-02 15:04:05.000"), typeData, true)
+
+		u.Text(hexLine(row.Raw)).Style(
+			s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"),
+			s.Padding(8, 9), s.Radius(7), s.Background(p.Sunken),
+			s.BorderWidth(1), s.BorderColor(p.Hairline))
+
+		open := u.Button(i18n.T(l, i18n.ActionOpenDetail)).Style(s.NoShrink(true))
+		open.OnClick(func() {
 			a.selSeq = row.Seq
-			a.panel = panelDetail
-		}
+			a.panel.Set(panelDetail)
+			a.viewCellSync()
+		})
 	})
 }
 
 // inspectorResults shows the last three commands; the full history is in the
 // command centre.
-func (a *App) inspectorResults(c *u.Context, p palette) {
+func (a *App) inspectorResults(p palette) {
 	l := a.language()
 	results := a.Sess.Results()
 	if len(results) > 3 {
 		results = results[len(results)-3:]
 	}
-	inspectorSection(c, p, i18n.T(l, i18n.InspectorResults), func() {
+	inspectorSection(p, i18n.T(l, i18n.InspectorResults), func() {
 		if len(results) == 0 {
-			u.Text(c, i18n.T(l, i18n.EmptyResults)).FontSize(typeHint).TextColor(p.TextMuted)
-			u.Text(c, i18n.T(l, i18n.EmptyResultsHint)).FontSize(typeLabel).TextColor(p.TextMuted).
-				SingleLine().Ellipsis("…")
+			u.Text(i18n.T(l, i18n.EmptyResults)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
+			u.Text(i18n.T(l, i18n.EmptyResultsHint)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
 			return
 		}
 		for _, r := range results {
@@ -103,19 +145,21 @@ func (a *App) inspectorResults(c *u.Context, p palette) {
 			case session.TimedOut:
 				ink = p.Warning
 			}
-			u.Row(c).FillWidth().Gap(7).AlignItems(u.Center).Children(func() {
-				u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(ink)
-				u.Text(c, resultKind(l, r.Kind)+" · "+r.Target).FontSize(typeHint).TextColor(p.Text).
-					SingleLine().Ellipsis("…")
-				u.Row(c).Grow(1).Basis(0)
-				u.Text(c, commandOutcome(l, r.Out)+" · "+r.Took.Round(time.Millisecond).String()).
-					Font("monospace").FontSize(typeLabel).TextColor(p.TextMuted)
+			u.Row().Style(s.Width(s.Percent(100)), s.Gap(7), s.Align(s.Center)).Children(func() {
+				u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true),
+					s.Radius(3), s.Background(ink))
+				u.Text(resultKind(l, r.Kind)+" · "+r.Target).Style(
+					s.FontSize(typeHint), s.TextColor(p.Text),
+					s.SingleLine(true), s.Ellipsis("…"))
+				u.Row().Style(s.Grow(1), s.Basis(0))
+				u.Text(commandOutcome(l, r.Out)+" · "+r.Took.Round(time.Millisecond).String()).Style(
+					s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 		}
 	})
 }
 
-func (a *App) inspectorSession(c *u.Context, p palette, rows []ledger.Row) {
+func (a *App) inspectorSession(p palette, rows []ledger.Row) {
 	l := a.language()
 	params := a.Sess.Params()
 	started := "—"
@@ -130,11 +174,11 @@ func (a *App) inspectorSession(c *u.Context, p palette, rows []ledger.Row) {
 	if a.rec != nil {
 		recording = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
 	}
-	inspectorSection(c, p, i18n.T(l, i18n.InspectorSession), func() {
-		inspectorReadout(c, p, l, i18n.FieldChannel, channelLabel(l, params.Carrier.Kind), typeHint, false)
-		inspectorReadout(c, p, l, i18n.FieldStarted, started, typeHint, false)
-		inspectorReadout(c, p, l, i18n.FieldParamSet, set, typeHint, false)
-		inspectorReadout(c, p, l, i18n.FieldRecording, recording, typeHint, false)
+	inspectorSection(p, i18n.T(l, i18n.InspectorSession), func() {
+		inspectorReadout(p, l, i18n.FieldChannel, channelLabel(l, params.Carrier.Kind), typeHint, false)
+		inspectorReadout(p, l, i18n.FieldStarted, started, typeHint, false)
+		inspectorReadout(p, l, i18n.FieldParamSet, set, typeHint, false)
+		inspectorReadout(p, l, i18n.FieldRecording, recording, typeHint, false)
 	})
 }
 
@@ -150,26 +194,38 @@ func channelLabel(l i18n.Lang, kind session.CarrierKind) string {
 }
 
 // inspectorActions are the four the canvas puts under the selected frame.
-func (a *App) inspectorActions(c *u.Context, p palette, row ledger.Row) {
+func (a *App) inspectorActions(p palette, row ledger.Row) {
 	l := a.language()
-	inspectorSection(c, p, i18n.T(l, i18n.InspectorActions), func() {
-		u.Row(c).FillWidth().Gap(6).Children(func() {
-			u.Column(c).Grow(1).Basis(0).Gap(6).Children(func() {
-				if b := u.Button(c, i18n.T(l, i18n.ActionReadPoint)).Clicked(); b {
-					a.readRow(row)
-				}
-				if b := u.Button(c, i18n.T(l, i18n.ActionFilterIOA)).Clicked(); b {
+	inspectorSection(p, i18n.T(l, i18n.InspectorActions), func() {
+		// Two rows of two, each button sized to its word.
+		//
+		// The canvas draws two columns of two, and an equal split of the 388-wide
+		// inspector gives each column about 170 — enough for 读点位, not for
+		// 拍照值 beside a second control. A row takes what its words need and
+		// hands the rest back to the gap.
+		u.Column().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
+			u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
+				read := u.Button(i18n.T(l, i18n.ActionReadPoint)).Style(s.NoShrink(true))
+				read.OnClick(func() { a.readRow(row) })
+				filterBtn := u.Button(i18n.T(l, i18n.ActionFilterIOA)).Style(s.NoShrink(true))
+				filterBtn.OnClick(func() {
+					// The cell is set first and the field after it: applyFilter
+					// copies the cells into the fields, so a field written before
+					// the cell would be overwritten by what the dialog still holds.
+					if c, ok := a.textCells["filter:IOA"]; ok {
+						c.Set(row.IOA)
+					}
 					a.filter.IOA = row.IOA
 					a.applyFilter()
-				}
+				})
 			})
-			u.Column(c).Grow(1).Basis(0).Gap(6).Children(func() {
-				if b := u.Button(c, i18n.T(l, i18n.ActionSnapshot)).Clicked(); b {
-					c.WriteClipboard(row.Summary)
-				}
-				if b := u.Button(c, i18n.T(l, i18n.ActionCopyHex)).Clicked(); b {
-					c.WriteClipboard(hex.EncodeToString(row.Raw))
-				}
+			u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
+				snap := u.Button(i18n.T(l, i18n.ActionSnapshot)).Style(s.NoShrink(true))
+				snap.OnClick(func() { u.Current().Clipboard().SetText(row.Summary) })
+				copyHex := u.Button(i18n.T(l, i18n.ActionCopyHex)).Style(s.NoShrink(true))
+				copyHex.OnClick(func() {
+					u.Current().Clipboard().SetText(hex.EncodeToString(row.Raw))
+				})
 			})
 		})
 	})
@@ -186,18 +242,21 @@ func (a *App) readRow(row ledger.Row) {
 		a.notice = err.Error()
 		return
 	}
-	a.busy = true
+	a.setBusy(true)
+	// The open instance's link, not the window's: an inspector read must go out
+	// on the connection whose frames the operator is looking at.
+	sess := a.link()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		value, err := a.Sess.ReadCommand(ctx, uint32(ioa))
+		value, err := sess.ReadCommand(ctx, uint32(ioa))
 		a.mu.Lock()
 		if err != nil {
 			a.notice = err.Error()
 		} else {
 			a.notice = value
 		}
-		a.busy = false
+		a.setBusy(false)
 		a.mu.Unlock()
 		a.redraw()
 	}()
