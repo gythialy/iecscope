@@ -14,6 +14,6 @@
 | 03 | done | docs/design/contract.json | 29 flows / 124 步，74/74 覆盖 | PM 复审通过 + Evaluator 终审通过（2026-12-10） | `node ~/.config/alma/skills/03-plan-contract/scripts/contract.mjs verify --contract docs/design/contract.json` → all checks passed | — |
 | 04 | done | 画布（Open Artifact） | 58 块板（29 流程板 + 29 屏板/规格板） | OA `check` → problems: 0；`build/canvas/self-check.md`（视口级快照，用户 2026-12-10 决定采用）；parity 画布项全绿 | 2026-12-10 |
 | 05 | done | 代码 + 测试 | 124 步全有测试，结构 26/26 | `go test ./... -count=1` → 552 passed（17 包）；parity → all checks passed（flow tests 124/124）；契约 verify / semantics / style-ownership 全绿。PM 首轮复核不通过后逐项修复（手动断开改走 `a.link()`、定时器持锁赋值 + 失败循环重拨、S22.2 真链路、ReplayInit 只作用于重连、SkipVerify 不丢证书、观察者改到主站分发处修 ACT_CON 时序竞态），Evaluator 按 PM 清单复验通过（必须修 6/6、应修 5/5）；follow-up 的 ReplayInit 仅重连、证书装配断言、ze_debug 删除均已在本轮一并关闭 | 2026-12-11 |
-| 06 | pending | 本行 + gates 输出 | 待重走（P7） | — | — |
-| 07 | pending | OA verify 页 | 待重走（P7） | — | — |
-| 08 | pending | docs/design/stage-08.md | 待重走（P8） | — | — |
+| 06 | done | 本行 + gates 输出 | `make check` 与 `make canvas-audit` 重走全绿；`docs/design/stage-08.md` 汇总终态证据 | `make check` → `check: clean`；`tools/canvas-audit/run.sh` → ①–⑫ 全通过 | 2026-12-11 |
+| 07 | done | OA verify 页（本地对照图） | `make visual` 24 对照图全覆盖，0 缺口；五块新增板逐张目检（wizardfailurea、wizard2-101a、workspace101a、telegramsnarrowa、workspacemina） | `make visual` → `24 comparison(s), 0 gap(s)`；截图驱动对目标状态逐项断言后落帧 | 2026-12-11 |
+| 08 | done | docs/design/stage-08.md | 决策与门禁结论沉淀到位，含终态基线、逐提交指针、entity gaps 口径、06/07 证据命令与环境遗留登记 | 本文与 `docs/design/stage-08.md` §4 命令在干净克隆中同口径复跑通过（见 stage-08.md §6 授权边界） | 2026-12-11 |

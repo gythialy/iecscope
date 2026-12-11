@@ -230,10 +230,14 @@ func main() {
 		return filepath.Join(os.TempDir(), "iecscope-shots", strconv.Itoa(os.Getpid())+"-"+strconv.Itoa(n))
 	}
 	shoots := 0
+	seededRTU2Port := 0
 	seeded := func() *instance.Manager {
 		shoots++
 		mgr := instance.NewManager(shootDir(shoots), instance.DefaultCeiling)
 		l2, p2 := holdPort()
+		// The failure scene needs the held port's number to type it back into
+		// the wizard; the manager does not hand its rows to the drive closure.
+		seededRTU2Port = p2
 		l3, p3 := holdPort()
 		spec := instance.Spec{Name: "RTU-2", Role: instance.Slave, Proto: instance.Proto104, Port: p2, CA: 1}
 		// A station with a real point table: the objects view is a table, and a
@@ -268,7 +272,7 @@ func main() {
 
 	// shoot builds one app and hands the same instance to drive, so a caller that
 	// needs to name a surface calls app.Show on the app the tester is drawing.
-	shootApp := func(name string, dark bool, drive func(app *ui.App, tt *myui.Tester)) {
+	shootAppSize := func(name string, dark bool, width, height float32, drive func(app *ui.App, tt *myui.Tester)) {
 		rows := ledger.New(ledger.DefaultCapacity)
 		sess := session.New(rows)
 		sess.SetParams(session.DefaultParams())
@@ -278,7 +282,7 @@ func main() {
 
 		app := ui.New(rows, sess, nil, mgr)
 		app.Dark.Set(dark)
-		tt := myui.NewTester(app.View, 1440, 900)
+		tt := myui.NewTester(app.View, width, height)
 		tt.Frame()
 		if drive != nil {
 			drive(app, tt)
@@ -294,6 +298,10 @@ func main() {
 		if err := f.Close(); err != nil {
 			log.Fatal(err)
 		}
+	}
+
+	shootApp := func(name string, dark bool, drive func(app *ui.App, tt *myui.Tester)) {
+		shootAppSize(name, dark, 1440, 900, drive)
 	}
 
 	// shoot keeps the click-driven callers simple: it wraps shootApp with a
@@ -312,6 +320,60 @@ func main() {
 				if err := tt.Click(label); err != nil {
 					log.Fatalf("click %q: %v", label, err)
 				}
+				tt.Frame()
+			}
+		}
+	}
+
+	// Interaction helpers for the scenes the plain click list cannot spell:
+	// segmented radios are found by role, fields by accessible name, and a
+	// scene that does not reach its state fails here rather than photographing
+	// the wrong surface quietly.
+	clickRole := func(tt *myui.Tester, role myui.AccessRole, name string) {
+		info, ok := tt.AccessByRole(role, name)
+		if !ok {
+			log.Fatalf("no %v named %q:\n%s", role, name, tt.Texts())
+		}
+		tt.ClickAt(info.Bounds.Center())
+		tt.Frame()
+	}
+	typeField := func(tt *myui.Tester, name, text string) {
+		info, ok := tt.AccessByRole(myui.RoleTextField, name)
+		if !ok {
+			log.Fatalf("no field named %q:\n%s", name, tt.Texts())
+		}
+		tt.ClickAt(info.Bounds.Center())
+		tt.Frame()
+		tt.Key(myui.Cmd, myui.KeyA)
+		tt.Key(0, myui.KeyBackspace)
+		tt.Type(text)
+		tt.Frame()
+	}
+	requireText := func(tt *myui.Tester, want string) {
+		if !tt.HasText(want) {
+			log.Fatalf("scene does not read %q:\n%s", want, tt.Texts())
+		}
+	}
+	openNamed := func(name string, show func(*ui.App)) func(*ui.App, *myui.Tester) {
+		return func(app *ui.App, tt *myui.Tester) {
+			// The sidebar row is the leftmost control carrying the name:
+			// selecting by that bound avoids the workspace breadcrumb and
+			// any later table cell with the same words.
+			var info myui.AccessInfo
+			found := false
+			for _, ai := range tt.AccessAll() {
+				if ai.Name == name && ai.Bounds.X < 240 && ai.Bounds.W > 0 {
+					info, found = ai, true
+					break
+				}
+			}
+			if !found {
+				log.Fatalf("no sidebar instance named %q:\n%s", name, tt.Texts())
+			}
+			tt.ClickAt(info.Bounds.Center())
+			tt.Frame()
+			if show != nil {
+				show(app)
 				tt.Frame()
 			}
 		}
@@ -410,4 +472,40 @@ func main() {
 		s := s
 		shootApp(s.name, s.dark, s.drive)
 	}
+
+	// The five boards the compare pass used to report as gaps. Each drive ends
+	// by naming the words that prove the state, so a renamed label fails the
+	// shoot instead of silently pairing a board with the wrong surface.
+	shootAppSize("workspace-min", false, 1080, 720, openNamed("RTU-2", func(app *ui.App) { app.SelectView(3) }))
+	shootApp("workspace101", false, openNamed("SITE-A", func(app *ui.App) {
+		if err := app.Show("workspace", "commands"); err != nil {
+			log.Fatalf("workspace101: %v", err)
+		}
+	}))
+	shoot("wizard2-101", false, func(tt *myui.Tester) {
+		steps("新建实例")(tt)
+		clickRole(tt, myui.RoleRadio, "101")
+		steps("下一步")(tt)
+		typeField(tt, "串口设备", "/dev/tty.usbserial-1420")
+		requireText(tt, "已选 · 未占用")
+	})
+	shoot("wizard-failure", false, func(tt *myui.Tester) {
+		steps("新建实例")(tt)
+		steps("下一步")(tt)
+		if seededRTU2Port == 0 {
+			log.Fatal("wizard-failure: seeded RTU-2 port was not recorded")
+		}
+		typeField(tt, "监听端口", strconv.Itoa(seededRTU2Port))
+		requireText(tt, "被 RTU-2 占用")
+	})
+	// The board draws the narrow inspector strip open, so expand it and prove
+	// the inspector body landed before photographing.
+	shootAppSize("telegrams-narrow", false, 1180, 900, func(app *ui.App, tt *myui.Tester) {
+		openNamed("RTU-2", func(a *ui.App) { a.SelectView(1) })(app, tt)
+		if err := tt.Click("▸"); err != nil {
+			log.Fatalf("telegrams-narrow: expand the inspector strip: %v", err)
+		}
+		tt.Frame()
+		requireText(tt, "打开详情")
+	})
 }

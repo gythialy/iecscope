@@ -153,6 +153,11 @@ function implCandidates(board) {
     sidebarmenusa: 'sidebar-menus.png',
     workspacea: 'commands.png',
     telegramsa: 'telegrams.png',
+    telegramsnarrowa: 'telegrams-narrow.png',
+    workspacemina: 'workspace-min.png',
+    wizardfailurea: 'wizard-failure.png',
+    'wizard2-101a': 'wizard2-101.png',
+    workspace101a: 'workspace101.png',
     objectsa: 'objects.png',
     filesa: 'files.png',
     // The remaining screens: the board is named after the design, the frame
