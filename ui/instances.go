@@ -319,7 +319,7 @@ func (a *App) instanceMasters(p palette, l i18n.Lang, inst *instance.Instance) {
 			return mastersLine(l, cur.Masters)
 		}
 		return i18n.Tf(l, i18n.InstancesMasters, cur.Masters)
-	}).Style(
+	}).Description(ObsInstanceRowMasters).Style(
 		s.Width(colInstanceMasters), s.NoShrink(true), s.SingleLine(true),
 		s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
 }

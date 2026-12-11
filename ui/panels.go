@@ -793,10 +793,10 @@ func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 		} else {
 			a.cell(p, o.Value, 120, false)
 		}
-		// The source cell's text IS the observable: the contract's expect on
-		// Points.Source is 读回 / 规则 / 主站 A 写入, so the step finds the cell
-		// by the words it draws. An id on top would change nothing.
-		u.Text(src).Style(s.Width(64), s.NoShrink(true),
+		// The source cell carries its provenance id (Points.Source.*): the
+		// words are the catalogue's, the id is how a step finds this cell
+		// rather than any cell saying the same word.
+		u.Text(src).Description(a.pointsSourceID(l, a.openID.Peek(), o.IOA, sess)).Style(s.Width(64), s.NoShrink(true),
 			s.FontSize(typeData), s.TextColor(p.TextMuted))
 		u.Text(quality).Style(
 			s.Width(80), s.NoShrink(true), s.Font("monospace"),
@@ -944,6 +944,27 @@ func (a *App) sourceLabel(l i18n.Lang, src session.Source) string {
 		return i18n.T(l, i18n.SourceSent)
 	}
 	return i18n.T(l, i18n.SourceUnknown)
+}
+
+// pointsSourceID names the provenance a source cell draws, as the contract
+// id its step watches (Points.Source.*). It follows the same precedence as
+// the words: force, then rule, then master write, then the session's own
+// read-back. Unknown provenance keeps the bare Points.Source id.
+func (a *App) pointsSourceID(l i18n.Lang, id string, ioa uint32, sess *session.Session) string {
+	if a.instances.Forced(id, ioa) {
+		return ObsPointsSourceForce
+	}
+	st := a.stationState(id)
+	if st.ruleIOA[ioa] {
+		return ObsPointsSourceRule
+	}
+	if st.write != 0 && st.write == ioa {
+		return ObsPointsSourceMaster
+	}
+	if sess != nil && sess.Source(ioa) == session.SourceSent {
+		return ObsPointsSourceReadBack
+	}
+	return ObsPointsSource
 }
 
 // exportCSV writes the points table as CSV and reports what it wrote beside the

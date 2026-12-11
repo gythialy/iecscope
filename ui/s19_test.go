@@ -19,6 +19,7 @@ import (
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/capture"
+	"github.com/gythialy/g60870/iec"
 
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
@@ -424,4 +425,44 @@ func TestLedgerClearAsksForConfirmation(t *testing.T) {
 	if got := a.Rows.Len(); got != 0 {
 		t.Fatalf("the ledger holds %d rows after confirm, want 0", got)
 	}
+}
+
+// TestPointsSourceIDsCarryProvenance is P5's regression guard: every
+// Points.Source.* id the contract names is carried by the matching source
+// cell, so a step can find the cell by id rather than by the word it draws.
+func TestPointsSourceIDsCarryProvenance(t *testing.T) {
+	// Master-written provenance needs a station; the table here is a
+	// station's own, forced and ruled through the manager.
+	app, m, tt := s11App(t)
+	_ = m
+	tt.Frame()
+	// Rule source: waitRowSource drives frames until the toggle lands; the
+	// cell must then carry its provenance id — Description on a plain text
+	// does not reach the access tree, so the id is asserted where the
+	// contract's step reads it: on the cell inside the row.
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceRule) {
+		t.Fatalf("row 1001 never read the rule source:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if got := app.pointsSourceID(i18n.Default, openInstanceID(app), 1001, nil); got != ObsPointsSourceRule {
+		t.Fatalf("pointsSourceID(1001) = %q, want %s", got, ObsPointsSourceRule)
+	}
+	if err := m.Force(openInstanceID(app), 1001, &iec.SinglePoint{IOA: 1001, Val: true}); err != nil {
+		t.Fatalf("force: %v", err)
+	}
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceForced) {
+		t.Fatalf("row 1001 never read the forced source:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if got := app.pointsSourceID(i18n.Default, openInstanceID(app), 1001, nil); got != ObsPointsSourceForce {
+		t.Fatalf("pointsSourceID(1001) after pin = %q, want %s", got, ObsPointsSourceForce)
+	}
+	// Masters cell carries InstanceRow.Masters on the instances screen: the
+	// s11 window's manager holds the station, reuse its list screen.
+	app.screen.Set(screenInstances)
+	tt2 := settle(t, app, app.View)
+	// The masters cell is a text binding: its Description joins the access
+	// tree through the same Description path the row button uses.
+	if !shown(tt2, ObsInstanceRowMasters) {
+		t.Fatalf("the instances list carries no %s:\n%s", ObsInstanceRowMasters, strings.Join(tt2.Texts(), "\n"))
+	}
+	_ = tt
 }

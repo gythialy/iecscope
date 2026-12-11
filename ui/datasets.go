@@ -541,9 +541,12 @@ func (a *App) datasetRulePanel(p palette, l i18n.Lang) {
 			s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		return
 	}
-	for _, line := range lines {
-		u.Text(line).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
+	for i, line := range lines {
+		el := u.Text(line).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
+		if i == 0 {
+			el.Description(ObsDatasetRules)
+		}
 	}
 }
 

@@ -2751,7 +2751,8 @@
           },
           "test": "TestSidebarDragResizes",
           "board": "workspacea",
-          "failure": "Dragged past the bounds: the width clamps at 200 or 400"
+          "failure": "Dragged past the bounds: the width clamps at 200 or 400",
+          "why": "[信号值（tools/screenshots 与 layout 测试读 sidebarWidthCell）] 框架 Split 的宽度信号即 Sidebar.Split，测试读信号值不读标签元素"
         },
         {
           "id": "S14.13",
@@ -2767,7 +2768,8 @@
           },
           "test": "TestSidebarDoubleClickResetsWidth",
           "board": "workspacea",
-          "failure": "Already 240 wide: nothing changes (the reset is idempotent)"
+          "failure": "Already 240 wide: nothing changes (the reset is idempotent)",
+          "why": "[信号值（同 S14.12）] 框架 Split 的宽度信号即 Sidebar.Split，测试读信号值不读标签元素"
         },
         {
           "id": "S14.14",
@@ -4347,7 +4349,8 @@
           },
           "test": "TestPlanStopsAtFailedAssertion",
           "board": "flow-s26",
-          "failure": "The run continues only when the operator chooses to"
+          "failure": "The run continues only when the operator chooses to",
+          "why": "[CLI 报告行（无窗口面，以报告 Detail 为据）] 计划运行是 CLI 面：失败步的 expected/actual 在报告行上，窗口只显示步骤状态字"
         },
         {
           "id": "S26.3",
