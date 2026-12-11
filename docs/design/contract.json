@@ -11,7 +11,7 @@
   "canvas": {
     "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
     "dir": "artifacts/iecscope-mvp-桌面界面/project",
-    "hash": "sha256:cdd4cc93a873f3b2daa5ae1c9a4442b5025d0087254b7961c3ebf37bc26308ab",
+    "hash": "sha256:5c9da4be9151035629088489c23269fef96658b5ad9b1324b19b26fd7ed7767d",
     "pages": [
       "style-a",
       "flows",
@@ -1012,8 +1012,7 @@
       "features": [
         "F6.1",
         "F6.2",
-        "F6.3",
-        "F7.1"
+        "F6.3"
       ],
       "themes": [
         "light"
@@ -1288,7 +1287,8 @@
       "role": "flow",
       "features": [
         "F7.1"
-      ]
+      ],
+      "interactive": true
     },
     {
       "id": "flow-s26",
@@ -1307,7 +1307,8 @@
       "role": "flow",
       "features": [
         "F10.2"
-      ]
+      ],
+      "interactive": true
     },
     {
       "id": "flow-s28",
@@ -4308,7 +4309,8 @@
           "failure": "Recovery of either plane resumes the session without reconfiguring"
         }
       ],
-      "flowBoard": "flow-s25"
+      "flowBoard": "flow-s25",
+      "prototypeBoard": "flow-s25"
     },
     {
       "id": "S26",
@@ -4328,7 +4330,7 @@
             "expect": "step 2 (line 4): unknown step type \"connnect\""
           },
           "test": "TestPlanSyntaxErrorBeforeRun",
-          "board": "objectsa",
+          "board": "flow-s26",
           "failure": "An unknown step type is refused by name"
         },
         {
@@ -4344,7 +4346,7 @@
             "expect": "expected 12.5 · actual 12.4"
           },
           "test": "TestPlanStopsAtFailedAssertion",
-          "board": "objectsa",
+          "board": "flow-s26",
           "failure": "The run continues only when the operator chooses to"
         },
         {
@@ -4420,7 +4422,8 @@
           "failure": "Reconnect must not double-register objects or counters"
         }
       ],
-      "flowBoard": "flow-s27"
+      "flowBoard": "flow-s27",
+      "prototypeBoard": "flow-s27"
     },
     {
       "id": "S28",
@@ -4724,7 +4727,8 @@
     {
       "screen": "states",
       "state": "default",
-      "board": "objectsa"
+      "board": "objectsa",
+      "why": "由对象页（objectsa）与 SendStates 说明板覆盖，不单独出状态屏板"
     },
     {
       "screen": "commands",
@@ -4869,12 +4873,14 @@
     {
       "screen": "states",
       "state": "listening",
-      "board": "objectsa"
+      "board": "objectsa",
+      "why": "由对象页（objectsa）与 SendStates 说明板覆盖，不单独出状态屏板"
     },
     {
       "screen": "states",
       "state": "failed",
-      "board": "objectsa"
+      "board": "objectsa",
+      "why": "由对象页（objectsa）与 SendStates 说明板覆盖，不单独出状态屏板"
     },
     {
       "screen": "detail",

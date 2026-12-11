@@ -591,7 +591,8 @@
       "w": 1200,
       "h": 1100,
       "page": "flows",
-      "title": "Flow S25 · redundancy switchover"
+      "title": "Flow S25 · redundancy switchover",
+      "is_interactive": true
     },
     "Flow-S26.dc.html": {
       "x": 0,
@@ -607,7 +608,8 @@
       "w": 1200,
       "h": 1100,
       "page": "flows",
-      "title": "Flow S27 · unattended master patrol"
+      "title": "Flow S27 · unattended master patrol",
+      "is_interactive": true
     },
     "Flow-S28.dc.html": {
       "x": 2560,
