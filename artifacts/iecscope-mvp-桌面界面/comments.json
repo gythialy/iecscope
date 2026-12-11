@@ -383,9 +383,9 @@
         "element": "NewSession-Wizard-Light.dc.html#0:0",
         "pageName": "Light"
       },
-      "status": "open",
+      "status": "resolved",
       "createdAt": "2026-12-02T10:50:56.681Z",
-      "updatedAt": "2026-12-02T10:52:29.728Z",
+      "updatedAt": "2026-12-11T13:10:39.785Z",
       "messages": [
         {
           "id": "m_05fc69704f",
@@ -415,6 +415,11 @@
         "deliveredAt": "2026-12-02T10:50:58.215Z",
         "via": "hook",
         "repliedAt": "2026-12-02T10:52:29.728Z"
+      },
+      "resolvedAt": "2026-12-11T13:10:39.785Z",
+      "resolvedBy": {
+        "kind": "agent",
+        "name": "agent"
       }
     },
     {
@@ -818,9 +823,9 @@
         "element": "Connect-Light.dc.html#0:0",
         "pageName": "Light"
       },
-      "status": "open",
+      "status": "resolved",
       "createdAt": "2026-12-02T11:15:06.652Z",
-      "updatedAt": "2026-12-02T11:16:48.498Z",
+      "updatedAt": "2026-12-11T13:10:40.049Z",
       "messages": [
         {
           "id": "m_8dc20de974",
@@ -850,6 +855,11 @@
         "deliveredAt": "2026-12-02T11:15:08.199Z",
         "via": "hook",
         "repliedAt": "2026-12-02T11:16:48.498Z"
+      },
+      "resolvedAt": "2026-12-11T13:10:40.049Z",
+      "resolvedBy": {
+        "kind": "agent",
+        "name": "agent"
       }
     },
     {
@@ -4440,9 +4450,9 @@
         "element": "Wizard2-A.dc.html#157:0/0/1/1/0",
         "pageName": "③ App pages · assets and wizard"
       },
-      "status": "open",
+      "status": "resolved",
       "createdAt": "2026-12-11T08:53:56.882Z",
-      "updatedAt": "2026-12-11T09:13:52.166Z",
+      "updatedAt": "2026-12-11T13:10:40.308Z",
       "messages": [
         {
           "id": "m_dc2aceda79",
@@ -4472,6 +4482,11 @@
         "deliveredAt": "2026-12-11T08:53:58.433Z",
         "via": "hook",
         "repliedAt": "2026-12-11T09:13:52.166Z"
+      },
+      "resolvedAt": "2026-12-11T13:10:40.308Z",
+      "resolvedBy": {
+        "kind": "agent",
+        "name": "agent"
       }
     },
     {
