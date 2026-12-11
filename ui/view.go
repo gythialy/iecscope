@@ -374,6 +374,11 @@ type App struct {
 	// runs (S14.6). Empty id means no dialog.
 	deleteAsk string
 
+	// clearAsk is whether the ledger-clear confirmation is up (S19.2/S19.5):
+	// clearing drops the retained frames, so the press that asks for it
+	// confirms first, like the delete above.
+	clearAsk bool
+
 	// mastersOverride replaces an instance's master count in a headless frame:
 	// a test cannot connect a master, and the sidebar's connection rows only
 	// exist when one is connected. Nil in a real window.
@@ -1108,6 +1113,7 @@ func (a *App) viewScreens() {
 	// Inside a Dynamic because the dialog appears after the tree was built: the
 	// body reads the cell that asks for it, and reading it is what subscribes.
 	u.Dynamic(func() { a.deleteDialog(p) })
+	u.Dynamic(func() { a.clearDialog(p) })
 	// The wizard is opened from the sidebar's plus on every workspace screen,
 	// so it is mounted globally for the same reason the delete confirmation is:
 	// a dialog that only exists on one screen is a dialog that cannot be used

@@ -323,6 +323,8 @@ const (
 	DeleteConfirmTitle   Key = "delete.confirmTitle"
 	DeleteConfirmBody    Key = "delete.confirmBody"
 	DeleteConfirmRunning Key = "delete.confirmRunning"
+	LedgerClearTitle     Key = "ledger.clearTitle"
+	LedgerClearBody      Key = "ledger.clearBody"
 	ActionSendCounter    Key = "action.sendCounter"
 	ActionSendParam      Key = "action.sendParam"
 	ActionSendBytes      Key = "action.sendBytes"
@@ -1326,6 +1328,8 @@ var catalog = map[Key]map[Lang]string{
 	DeleteConfirmTitle:     {ZH: "确认删除该实例？", EN: "Delete this instance?"},
 	DeleteConfirmBody:      {ZH: "「%s」将被移除，删除后不可撤销。", EN: "%q will be removed. This cannot be undone."},
 	DeleteConfirmRunning:   {ZH: "该实例正在运行，将先停止它。", EN: "It is running; it will be stopped first."},
+	LedgerClearTitle:       {ZH: "清空账本？", EN: "Clear the ledger?"},
+	LedgerClearBody:        {ZH: "当前 %d 帧将被清空，清空后不可撤销。", EN: "The current %d frames will be cleared. This cannot be undone."},
 	ActionSendCounter:      {ZH: "发计数器", EN: "Send counter"},
 	ActionSendParam:        {ZH: "发参数", EN: "Send parameter"},
 	ActionSendBytes:        {ZH: "发送这些字节", EN: "Send these bytes"},

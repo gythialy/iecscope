@@ -1,6 +1,6 @@
 # Task breakdown
 
-Derived from `feature-breakdown.md` (73 F-IDs, 16 NFRs). There are no priority
+Derived from `feature-breakdown.md` (74 F-IDs, 16 NFRs; F9.4 is a numbering gap, not a missing row). There are no priority
 tiers: the order is dependency order. A task's acceptance is the acceptance of the
 F-IDs it covers; this file adds none.
 
@@ -113,6 +113,7 @@ Order: T02 → T03 → T04 → T05 → T06 → T07 → T08.
 | E8.4 Theme and layout persistence | F9.3 | E8.1 |
 | E8.5 Application log | F9.8 | — |
 | E8.6 Bilingual catalogues | F9.5 | E8.1 |
+| E8.7 Accessibility: focus order, live regions, reduced motion | F9.9 | E8.1, E10.3 |
 
 ### E9 · Files, redundancy, automation
 

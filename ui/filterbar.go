@@ -100,7 +100,7 @@ func (a *App) filterRow(p palette, l i18n.Lang) {
 		a.pauseAction(p, l)
 		a.pauseCounter(p)
 		clear := btn(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
-		clear.OnClick(func() { a.Rows.Clear() })
+		clear.OnClick(func() { a.askClearLedger() })
 	})
 }
 

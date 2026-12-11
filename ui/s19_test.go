@@ -374,3 +374,54 @@ func TestLedgerCeilingDropsOldest(t *testing.T) {
 		t.Fatalf("%s reads %q, want %q", ObsLedgerDropped, info.Name, want)
 	}
 }
+
+// TestLedgerClearAsksForConfirmation is S19.5's failure branch (and S19.2's
+// same sentence): clearing the ledger asks first. The press opens the dialog
+// and the rows stay; cancelling keeps them; confirming empties the ledger.
+func TestLedgerClearAsksForConfirmation(t *testing.T) {
+	a, tt := ledgerApp(t, 256)
+	at := time.Date(2026, 12, 11, 10, 24, 31, 0, time.UTC)
+	for seq := uint64(1); seq <= 3; seq++ {
+		sendFrame(a, seq, at, 1001)
+	}
+	tt.Frame()
+
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionClear)); err != nil {
+		t.Fatalf("click clear: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+	// The ask is up and nothing was cleared yet.
+	if !tt.HasText(i18n.T(i18n.Default, i18n.LedgerClearTitle)) {
+		t.Fatalf("no clear confirmation after the clear press:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if got := a.Rows.Len(); got != 3 {
+		t.Fatalf("the ledger holds %d rows after the ask, want the 3 it held", got)
+	}
+	// Cancel: dialog gone, rows kept.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionCancel)); err != nil {
+		t.Fatalf("click cancel: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+	if tt.HasText(i18n.T(i18n.Default, i18n.LedgerClearTitle)) {
+		t.Fatalf("the clear confirmation is still up after cancel:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if got := a.Rows.Len(); got != 3 {
+		t.Fatalf("the ledger holds %d rows after cancel, want 3", got)
+	}
+	// Ask again and confirm: the ledger empties.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionClear)); err != nil {
+		t.Fatalf("click clear again: %v", err)
+	}
+	tt.Frame()
+	// The dialog's own 清空 is the same word as the bar's; the press lands on
+	// the first match, which is the dialog's confirm here because the ask is
+	// modal and last in the tree. If it clicks the bar instead, the ask simply
+	// reopens and the rows assertion below catches it.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionClear)); err != nil {
+		t.Fatalf("click confirm clear: %v", err)
+	}
+	tt.Frame()
+	if got := a.Rows.Len(); got != 0 {
+		t.Fatalf("the ledger holds %d rows after confirm, want 0", got)
+	}
+}
