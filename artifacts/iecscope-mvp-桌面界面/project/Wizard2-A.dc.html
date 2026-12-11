@@ -1,16 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>新建实例 · 2 载体与参数</title>
+<title>New instance · 2 carrier and parameters</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="ui.css">
 <style>
-  .step
   .opt .t{font-size:var(--fs);font-weight:600;}
-  .opt .d{font-size:10.5px;color:var(--text-2);line-height:1.5;}
+  .opt .d{font-size:11px;color:var(--text-2);line-height:1.5;}
   .wiz-foot .sp{flex:1 1 auto;}
   .sum b{color:var(--text);font-weight:650;}
 </style>
@@ -104,7 +103,7 @@
           <span class="step-bar"></span>
           <span class="step now"><span class="n">2</span>载体与参数</span>
           <span class="step-bar"></span>
-          <span class="step "><span class="n">3</span>数据与目录</span>
+          <span class="step"><span class="n">3</span>数据与目录</span>
           </div>
           <div class="wiz-body">
             <h3 class="wiz-h">载体与参数</h3>
@@ -143,8 +142,8 @@
 
             <div class="f">
               <span class="field-label">传输层安全</span>
-              <span class="seg-small" style="width:fit-content">
-                <button>关</button><button>TLS</button></span>
+              <span class="segs-pair hug">
+                <button class="segbtn on">关</button><button class="segbtn">TLS</button></span>
             </div>
           </div>
           <div class="wiz-foot">
@@ -156,11 +155,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

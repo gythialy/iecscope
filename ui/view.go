@@ -14,15 +14,19 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 
+	mygoi18n "github.com/egoist/mygo/i18n"
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/trace"
+	"github.com/gythialy/iecscope/internal/applog"
+	"github.com/gythialy/iecscope/internal/config"
 	"github.com/gythialy/iecscope/internal/dataset"
 	"github.com/gythialy/iecscope/internal/filetransfer"
 	"github.com/gythialy/iecscope/internal/i18n"
@@ -146,12 +150,16 @@ type App struct {
 	// ledgerScroll keeps the ledger's sideways offset when the window is
 	// narrower than the table's columns.
 	ledgerScroll *u.ScrollState
+	// inspectorOpen is the narrow ledger's bottom strip expansion (S18/S19).
+	inspectorOpen *u.Signal[bool]
 	// pointSel is the points row the inspector reads: the last row pressed.
 	// Zero means none, which is what an empty table shows.
 	pointSel uint32
 	// objCat is the points table's category filter: 0 is every row, 1–4 are
 	// AI/DI/AO/DO as the board's category list names them.
 	objCat int
+	// objSearch filters point rows by IOA text (empty = every row).
+	objSearch string
 	// fileDir is the file page's direction filter: "" is every operation, else
 	// the operation word the result carries (下载/上传/目录).
 	fileDir string
@@ -238,9 +246,6 @@ type App struct {
 	// cmdMu guards the drawer's own flags: an execute clears them from its
 	// goroutine while a button's binding reads them on the frame's thread.
 	cmdMu sync.Mutex
-	// rowMenuSig is the sidebar's context menu state: one row's menu at a time.
-	rowMenuSig *u.Signal[bool]
-
 	// liveMu guards liveTrackd and reduceMotion: the painter reads them while a
 	// read operation can too.
 	liveMu sync.Mutex
@@ -311,9 +316,11 @@ type App struct {
 
 	// F6: the file transfer client and the section's fields. The client holds no
 	// master: it is pointed at the session's on every operation, so a pane that
-	// is not connected says so instead of transferring into a void.
-	files *filetransfer.Client
-	file  fileForm
+	// is not connected says so instead of transferring into a void. fileMu
+	// guards file (see fileMsgNow); painters already hold mu under drawFrame.
+	files  *filetransfer.Client
+	fileMu sync.Mutex
+	file   fileForm
 
 	// F7.1: the redundant session, nil unless the operator opened one, and the
 	// fields that describe it.
@@ -325,6 +332,10 @@ type App struct {
 	simCancel context.CancelFunc
 	simF      simForm
 	patrol    patrolForm
+
+	// clock is the clock drawer's state (S20): opened from the toolbar, its
+	// cell made with the window so the first frame can mount it.
+	clock clockForm
 
 	// agent is the Agent access group: its switches and the endpoint they own.
 	agent agentPanel
@@ -368,15 +379,59 @@ type App struct {
 	// exist when one is connected. Nil in a real window.
 	mastersOverride *int
 
-	// sidebarW is the sidebar's width as dragged (S14.12/13). It starts at the
-	// canvas's 240 and is clamped to sidebarMin..sidebarMax; the value is
-	// remembered so a width the operator chose survives a restart (F9.3).
-	sidebarW float32
+	// connMock stands in for peers the runtime does not expose (connections.go);
+	// connSelSig is the chosen link per instance, a signal because the row's
+	// selected look and the breadcrumb follow it.
+	connMock   []connRow
+	connSelSig *u.Signal[map[string]int]
+
+	// detailOpen is which frame-detail nodes the operator unfolded; the map
+	// is the window's, not the frame's, so a handler's write survives a redraw.
+	detailOpen map[string]bool
 
 	// connsOpenSig is the set of stations whose full master list is showing. The
 	// canvas draws the folded line as a button, so it has to open: a station
 	// with more than connRowsShown masters had no way to reach the rest.
 	connsOpenSig *u.Signal[map[string]bool]
+
+	// The inspector's copy line (S19.3): what the last copy took, readable
+	// without rebuilding the ledger.
+	copiedSig *u.Signal[string]
+	// ledgerPicked is the ledger's several-row choice, keyed by sequence.
+	ledgerPicked *u.Set[uint64]
+	// pulse is the live dot's breathing, made once with the window.
+	pulse *u.Animated
+	// hexText is what the detail pane's hex dissector holds.
+	hexText string
+	// recDone is the last recording's closing line, kept so the stop's
+	// answer is still there after the redraw that follows it.
+	recDone string
+
+	// exportNote/exportErr/exportTarget are the objects pane's CSV export:
+	// what the last export wrote, why it could not, and where it writes.
+	exportNote   string
+	exportErr    bool
+	exportTarget string
+
+	// log is the app log: where refusals that outlive the ledger are kept.
+	log *applog.Log
+
+	// sidebarSig is the sidebar's width: the divider drags it and the layout
+	// file remembers it (shell.go).
+	sidebarSig *u.Signal[float32]
+	// reveal, when set, is how 查看数据目录 opens a folder in a test: the
+	// runtime's own way is the fallback (sidebar.go).
+	reveal func(string)
+	// sidebarMenus is one row menu's open state, keyed by row.
+	sidebarMenus map[string]*u.Signal[bool]
+	// layoutRoot is where the layout file lives; layoutWatched keeps the
+	// width watcher single, and layoutCancel stops a pending save.
+	layoutRoot    string
+	layoutWatched bool
+	layoutCancel  func()
+	// themeSynced keeps the system-dark mirror single, like layoutWatched:
+	// workspace() runs per frame, and a watcher made per frame would stack.
+	themeSynced bool
 }
 
 // New returns the window state. It opens on the instance list (F12.1): the
@@ -401,10 +456,11 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		// The canvas makes 命令 the view an instance opens on (viewNotes'
 		// default), and telegrams its resident half.
 		screen: u.NewSignal(screenBootstrap), panel: u.NewSignal(panelCommands),
-		openID:       u.NewSignal(""),
-		lives:        make(map[string]*session.Session),
-		ledgerScroll: u.NewScrollState(),
-		form:         newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+		openID:        u.NewSignal(""),
+		lives:         make(map[string]*session.Session),
+		ledgerScroll:  u.NewScrollState(),
+		inspectorOpen: u.NewSignal(false),
+		form:          newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
 		files: filetransfer.New(nil), file: newFileForm(),
 		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
 		agent: newAgentPanel(),
@@ -414,12 +470,43 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		pausedSig: u.NewSignal(false), ds: newEditorForm(),
 		// Every field's refusal, made up front: the inputs beside them follow
 		// these cells, and a binding must find one, not make one.
-		errCells: newWizardErrCells(),
-		armCell:  u.NewSignal(false),
+		errCells:     newWizardErrCells(),
+		armCell:      u.NewSignal(false),
+		copiedSig:    u.NewSignal(""),
+		ledgerPicked: u.NewSet[uint64](),
 		// The instance drawer's cell, made with the window: a Show that read a nil
 		// cell on the first frame would subscribe to nothing, and the drawer would
 		// never mount.
-		st: newSettingsForm(),
+		st:    newSettingsForm(),
+		clock: newClockForm(),
+	}
+	// The app-wide settings open on what this window already does: the data
+	// root it writes to, the default master ceiling, the catalogue's language.
+	a.global = defaultGlobalSettings(instances.Root())
+	// Appearance persists across launches (Q2): a saved language/theme wins
+	// over the system-follow default.
+	if saved, err := config.LoadSettings(instances.Root()); err == nil {
+		if saved.Language == string(i18n.EN) {
+			a.global.Language = i18n.EN
+		} else if saved.Language == string(i18n.ZH) {
+			a.global.Language = i18n.ZH
+		}
+		if saved.Theme == "light" || saved.Theme == "dark" {
+			a.global.Theme = saved.Theme
+		}
+	}
+	a.log = applog.Open(applog.Options{Dir: appLogDir(instances.Root())})
+	if s != nil {
+		s.SetReconnect(a.global.Reconnect, a.global.Backoff, a.global.ReplayInit)
+		// A refusal is written where it outlives the ledger's buffer. The
+		// closure reads a.log when it fires rather than capturing it, so a
+		// window that swaps in another log does not keep writing into the
+		// old one (S29.3).
+		s.OnProtocolError(func(line string) {
+			if a.log != nil {
+				a.log.Error(line)
+			}
+		})
 	}
 	// The station's answers land in the window's own state (S4.2, S4.3): the
 	// manager runs the station, but only the window can draw what it heard.
@@ -427,6 +514,10 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 	a.wi = newWizardForm(instances)
 	a.refreshSets()
 	a.loadAgent()
+	// The width the last run left, before the first frame lays anything out.
+	// The watcher itself waits for the first frame: a Watch is an effect,
+	// and registering one outside a window panics.
+	a.loadLayout()
 	// Resume: an instance the last run left open reopens in its workspace. This
 	// is why the same list can present as either screen — the difference is
 	// whether there is somewhere to go back to.
@@ -453,6 +544,31 @@ func (a *App) lastInstance() (*instance.Instance, bool) {
 // language is the language the window draws in. The zero App — a TestMain that
 // built one with a struct literal, a test that forgot New — draws in Default
 // rather than in the empty tag, which no catalogue answers.
+// themeMode is the appearance choice: "light", "dark", or "system" ("" = system).
+func (a *App) themeMode() string {
+	if a.global.Theme == "" {
+		return "system"
+	}
+	return a.global.Theme
+}
+
+// applyThemeMode makes the Dark signal match the committed theme choice.
+// System currently mirrors the OS appearance reported by the framework
+// (Dark=false fallback) — kept as the single resolution point.
+func (a *App) applyThemeMode() {
+	if a.Dark == nil {
+		return
+	}
+	switch a.themeMode() {
+	case "dark":
+		a.Dark.Set(true)
+	case "light":
+		a.Dark.Set(false)
+	default:
+		// system: keep current effective value (topbar toggle / OS sync owned elsewhere)
+	}
+}
+
 func (a *App) language() i18n.Lang {
 	// The zero App — a test that does not build a window — draws in the default
 	// language: it has no cell, and a nil read is not a language.
@@ -465,6 +581,11 @@ func (a *App) language() i18n.Lang {
 	if l := a.lang.Peek(); l != "" {
 		return l
 	}
+	// System: follow the OS language the framework reports (App.Locale);
+	// anything outside the shipped pair falls back to the default.
+	if tag := mygoi18n.Locale(); strings.HasPrefix(tag, "en") {
+		return i18n.EN
+	}
 	return i18n.Default
 }
 
@@ -472,6 +593,16 @@ func (a *App) language() i18n.Lang {
 // that redraws it. Nothing restarts: the next frame reads the new tag out of the
 // catalogue, and the pane that has already been drawn keeps the language it was
 // drawn in until then.
+// SeedSystemLanguage resolves the System choice once at startup (production
+// entry only): an en-prefixed framework locale opens in English, anything
+// else in the default. Tests never call it, so their windows stay in the
+// default language regardless of host.
+func (a *App) SeedSystemLanguage() {
+	if strings.HasPrefix(mygoi18n.Locale(), "en") {
+		a.setLanguage(i18n.EN)
+	}
+}
+
 func (a *App) setLanguage(l i18n.Lang) {
 	a.lang.Set(l)
 	if a.langCell != nil {
@@ -526,7 +657,10 @@ func (a *App) View() {
 	// The deferred copies run at the start of each frame, before the tree is
 	// rebuilt: they close over the values the last build made, and running them
 	// while those are still current is the whole point.
-	a.drawFrame(func() { a.view() })
+	a.drawFrame(func() {
+		a.watchLayout()
+		a.view()
+	})
 }
 
 // drawFrame runs one drawing pass under the window's lock. Every read of the
@@ -734,9 +868,15 @@ func (a *App) sessionFor(inst *instance.Instance) *session.Session {
 	}
 	s := session.New(a.Rows)
 	s.SetParams(paramsForInstance(inst.Spec))
+	s.SetReconnect(a.global.Reconnect, a.global.Backoff, a.global.ReplayInit)
 	a.lives[inst.ID] = s
 	return s
 }
+
+// replayRunning reports whether a replay holds the ledger. It reads the
+// replay's signal (painter side), so a Disabled binding that asks is re-run
+// when the replay starts or stops (S18.3).
+func (a *App) replayRunning() bool { return a.replay.running() }
 
 // closeSession drops the session of an instance that stopped or was removed, so
 // a later start dials with the parameters the instance has then.
@@ -979,18 +1119,30 @@ func (a *App) viewScreens() {
 // rail, the frame list with its inspector, and the status bar.
 func (a *App) workspace() {
 	p := paletteFor(a.Dark.Peek())
-	u.Current().SetTheme(theme(a.Dark.Peek()))
+	if a.themeMode() == "system" {
+		u.Current().SetThemes(theme(false), theme(true))
+		// The Dark mirror follows the OS appearance through a Watch, made
+		// once: a write in the view body is what mygo vet reports, and a
+		// mirror made per frame would stack one watcher per frame.
+		if a.Dark != nil && !a.themeSynced {
+			a.themeSynced = true
+			dark := a.Dark
+			u.Watch(func() bool { return u.Current().Theme().Dark }, func(v, _ bool) {
+				dark.Set(v)
+			})
+		}
+	} else {
+		u.Current().SetTheme(theme(a.Dark.Peek()))
+	}
 	// Alma's shape: one sidebar down the whole left edge, holding the lights, the
 	// instances and the panes; the topbar then starts where it ends instead of
 	// running under it. A sidebar that stopped below a full-width topbar left the
 	// window with two top-left corners, and the second one held the brand.
 	u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
 		s.Width(s.Percent(100))).Children(func() {
-		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-			s.Width(s.Percent(100))).Children(func() {
-			a.sidebar(p)
-			// S14.12/13: the drag edge between the sidebar and the workspace.
-			a.sidebarSplitter(p)
+		// One shell for every screen: the sidebar, its drag edge and the
+		// content column (see shell.go).
+		a.shell(p, func() {
 			u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
 				// A flex item's automatic minimum is its content's width, so a
 				// column without MinWidth(0) cannot be narrower than its longest
@@ -1062,6 +1214,9 @@ func (a *App) workspace() {
 		a.advancedFilterDialog(p, a.language())
 		// 设置是独立窗口（骨架 §1）：画在整帧之上，盖住主框架。
 		a.settingsWindow(p)
+		// The clock drawer is a sheet on the same layer: the toolbar opens it,
+		// and it holds the C_CS_NA_1 write and read of the open link (S20).
+		a.clockDrawer(p)
 	})
 }
 
@@ -1069,29 +1224,83 @@ func (a *App) workspace() {
 // inspector beside it. It was the switch's default arm; it has its own case
 // now so every panel in the enum is wired — an enum entry without a case is a
 // tab that opens onto nothing.
+// narrowInspectorStrip is the <1280 form of the inspector: one collapsed
+// line, expanding to the same inspector content below the table.
+func (a *App) narrowInspectorStrip(p palette, rows []ledger.Row) {
+	l := a.language()
+	if a.inspectorOpen == nil {
+		a.inspectorOpen = u.NewSignal(false)
+	}
+	u.Column().Style(s.Width(s.Percent(100)), s.NoShrink(true),
+		s.Background(p.Panel), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
+		u.Row().Style(s.Height(28), s.Width(s.Percent(100)), s.Padding(0, 12),
+			s.Align(s.Center), s.Gap(8)).Children(func() {
+			row, _, ok := a.pickRow(rows)
+			_ = row
+			_ = ok
+			u.Text(i18n.T(l, i18n.InspectorSelected)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			u.Row().Style(s.Grow(1), s.Basis(0))
+			arrow := "▸"
+			if a.inspectorOpen.Peek() {
+				arrow = "▾"
+			}
+			b := btn(arrow).Style(s.Height(22), s.PaddingX(8))
+			b.OnClick(func() {
+				a.inspectorOpen.Set(!a.inspectorOpen.Peek())
+				a.bump()
+			})
+		})
+		u.Show(func() bool { return a.inspectorOpen.Get() }, func() {
+			// The expanded strip is sized by the window at draw time; the
+			// Show above already re-runs on resize, so a one-shot size read
+			// here is the size of this very frame.
+			size := u.Untrack(func() u.Size { return u.Current().Size().Get() })
+			h := size.Height * 0.4
+			w := size.Width
+			u.Box().Style(s.Width(s.Percent(100)), s.Height(h), s.Overflow(s.ScrollBoth)).Children(func() {
+				a.inspectorSized(p, rows, w)
+			})
+		})
+	})
+}
+
 func (a *App) ledgerPanel(p palette) {
 	// One snapshot for the table and the inspector: a full copy of the ring
 	// twice a frame is what a 50k-row ledger cannot afford.
 	rows := a.viewRows()
-	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100))).Children(func() {
-		u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
-			s.MinHeight(0)).Children(func() {
-			// The bar and the milestone line follow the frame counter: they are a
-			// few controls, and their words move on their own. The table below is
-			// remade only when its frames change, because a table rebuilt per
-			// frame cannot keep the focus its keys need.
-			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
-				a.interrogateLine(p, a.language())
-				a.filterbar(p)
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+			s.Width(s.Percent(100))).Children(func() {
+			u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+				s.MinHeight(0)).Children(func() {
+				// The bar and the milestone line follow the frame counter: they are a
+				// few controls, and their words move on their own. The table below is
+				// remade only when its frames change, because a table rebuilt per
+				// frame cannot keep the focus its keys need.
+				u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+					a.interrogateLine(p, a.language())
+					a.filterbar(p)
+				})
+				u.Box().TrackScroll(a.ledgerScroll).Style(
+					s.Grow(1), s.Basis(0), s.MinHeight(0), s.Overflow(s.ScrollX),
+				).Children(func() {
+					a.telegrams(p, rows)
+				})
 			})
-			u.Box().TrackScroll(a.ledgerScroll).Style(
-				s.Grow(1), s.Basis(0), s.MinHeight(0), s.Overflow(s.ScrollX),
-			).Children(func() {
-				a.telegrams(p, rows)
+			// Below 1280 the inspector's 388 would leave the table no floor to
+			// scroll on, so it moves to the bottom strip below (骨架 §4) instead
+			// of being squeezed beside the table.
+			u.Show(func() bool { return u.Current().Size().Get().Width >= 1280 }, func() {
+				a.inspector(p, rows)
 			})
 		})
-		a.inspector(p, rows)
+		// Narrow strip: collapsed one line; expanded shows the same inspector
+		// content (same rows snapshot) capped at 40% of the window height.
+		u.Show(func() bool { return u.Current().Size().Get().Width < 1280 }, func() {
+			a.narrowInspectorStrip(p, rows)
+		})
 	})
 }
 
@@ -1106,7 +1315,10 @@ func (a *App) topbar(p palette) {
 		// live in the toolbar below, which is what B owns.
 		a.breadcrumb(p, l)
 		u.Row().Style(s.Grow(1), s.Basis(0))
-		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() { a.Dark.Set(!a.Dark.Peek()) })
+		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() {
+			a.Dark.Set(!a.Dark.Peek())
+			a.global.Theme = map[bool]string{true: "dark", false: "light"}[a.Dark.Peek()]
+		})
 		// 骨架 §2: A topbar owns app.help. It says the manual is not
 		// written yet rather than opening nothing: a button that does
 		// nothing is worse than one that says so.
@@ -1145,13 +1357,15 @@ func (a *App) breadcrumb(p palette, l i18n.Lang) {
 		// The ink is stated: a bare button over the bar's own background draws its
 		// label in the button ink, which on this surface is the ground's colour
 		// and reads as nothing.
-		b := u.Button(inst.Spec.Name).Style(s.NoShrink(true),
+		b := btn(inst.Spec.Name).Style(s.NoShrink(true),
 			s.Padding(4, 2), s.MinHeight(20), s.BorderWidth(0),
 			s.Background(p.Panel), s.TextColor(p.Text), s.FontSize(typeLabel))
 		b.Tooltip(observableText(l, ObsWorkspaceTopbar))
 		b.OnClick(func() { a.screen.Set(screenInstances) })
 		u.Text("/").Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.Text(a.breadcrumbTail(l, inst)).Style(
+		// A function value: the tail follows the chosen connection (S14.3),
+		// which is a signal the chrome above does not rebuild on.
+		u.Text(func() string { return a.breadcrumbTail(l, inst) }).Style(
 			s.FontSize(typeLabel), s.TextColor(p.Text))
 	})
 }
@@ -1171,11 +1385,11 @@ func instanceSummary(l i18n.Lang, inst *instance.Instance) string {
 }
 
 // breadcrumbTail is what the breadcrumb says after the instance: the connection
-// the window is on, which for a station is its first master and for a client is
-// its own link.
+// the window is on. A station shows its chosen master (S14.3), defaulting to
+// the first; a client shows its own link's pane.
 func (a *App) breadcrumbTail(l i18n.Lang, inst *instance.Instance) string {
 	if inst.Spec.Role == instance.Slave {
-		return i18n.Tf(l, i18n.SidebarMasterRow, 1)
+		return i18n.Tf(l, i18n.SidebarMasterRow, a.connSelected(inst.ID)+1)
 	}
 	return i18n.T(l, i18n.PaneInstances)
 }
@@ -1228,6 +1442,7 @@ func (a *App) connectionChip(p palette, state func() session.State) {
 			Ink: ink, BG: bg, Height: 22, PadX: 9, Radius: 999,
 			Font: typeLabel, Dot: true, Bold: true,
 			Tooltip: observableText(l, ObsConnectionBarState),
+			Desc:    []string{ObsConnectionBarState},
 		})
 	})
 }
@@ -1425,9 +1640,17 @@ func (a *App) strip(p palette) {
 func (a *App) stripActions(p palette, l i18n.Lang) {
 	state, _ := a.link().State()
 	a.interrogateAction(p, l, state)
-	a.action(p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
+	a.clockAction(l)
 	a.recordAction(p, l)
 	a.stripConnect(p, l, state)
+}
+
+// clockAction is the toolbar's clock button. It opens the drawer rather than
+// starting an exchange: the drawer is where the write, the read and the two
+// result lines live, and one press should not do two jobs.
+func (a *App) clockAction(l i18n.Lang) {
+	b := btn(i18n.T(l, i18n.ActionClockSync)).Style(s.NoShrink(true))
+	b.OnClick(func() { a.openClock() })
 }
 
 // stripOverflow is the same four behind one button. It is a popover, not a
@@ -1455,7 +1678,7 @@ func (a *App) stripOverflow(p palette, l i18n.Lang) {
 			a.interrogateAction(p, l, st)
 		})
 		m.Item(i18n.T(l, i18n.ActionClockSync)).OnClick(func() {
-			a.action(p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
+			a.openClock()
 		})
 		m.Item(i18n.T(l, i18n.ActionRecord)).OnClick(func() { a.recordAction(p, l) })
 		m.Item(i18n.T(l, i18n.ActionDisconnect)).OnClick(func() {
@@ -1474,7 +1697,7 @@ func (a *App) stripConnect(p palette, l i18n.Lang, state session.State) {
 		// reason beside it: removing the button made the three before it move,
 		// and the operator then pressed the neighbour of the one they meant.
 		// (Workspace-A was corrected to draw exactly this, 2026-12-08.)
-		b := u.Button(i18n.T(l, i18n.ActionConnect)).Style(s.NoShrink(true))
+		b := btn(i18n.T(l, i18n.ActionConnect)).Style(s.NoShrink(true))
 		b.Disabled(true)
 		u.Text(i18n.T(l, i18n.NoticeStationNoLink)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	} else if state == session.Ready || state == session.Degraded {
@@ -1493,7 +1716,7 @@ func (a *App) stripConnect(p palette, l i18n.Lang, state session.State) {
 // answer with the first, and the object count in S2.5 would then be two
 // stations' worth.
 func (a *App) interrogateAction(p palette, l i18n.Lang, state session.State) {
-	b := u.Button(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
+	b := btn(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
 	// A binding: the button exists from the first frame, when the link is not up
 	// yet, and has to become pressable the moment the link is ready.
 	b.Disabled(func() bool {
@@ -1521,7 +1744,7 @@ func (a *App) connectAction(p palette, l i18n.Lang, state session.State) {
 	// window's own flag, and a frame drawn a moment after the dial started has
 	// busy set while the state has not moved yet. Either one being in flight is
 	// enough to disable the button.
-	b := u.Button(i18n.T(l, i18n.ActionConnect)).Style(s.NoShrink(true))
+	b := btn(i18n.T(l, i18n.ActionConnect)).Style(s.NoShrink(true))
 	// ActionConnect (S2.1) is a widget id, not a message: it names the control
 	// the step watches for its disabled state, so it goes where a widget's id
 	// goes — on the tooltip, which does not replace the words the button shows.
@@ -1551,31 +1774,27 @@ func (a *App) connectAction(p palette, l i18n.Lang, state session.State) {
 }
 
 // recordAction is the strip's record toggle. A recording belongs to the whole
-// window, so it lives here rather than in a pane.
+// window, so it lives here rather than in a pane. Once stopped, the button
+// carries what stopping wrote (S18.1): the count and the directory, so the
+// answer is where the press was.
 func (a *App) recordAction(p palette, l i18n.Lang) {
 	label := i18n.T(l, i18n.ActionRecord)
 	if a.rec != nil {
 		label = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
+	} else if a.recDone != "" {
+		label = a.recDone
 	}
-	b := u.Button(label).Style(s.NoShrink(true))
+	b := btn(label).Style(s.NoShrink(true))
+	if a.rec == nil && a.recDone != "" {
+		b.Description(ObsRecordingStatus)
+	}
 	b.OnClick(func() { a.toggleRecord() })
-}
-
-func (a *App) action(p palette, label string, fn func()) {
-	b := u.Button(label).Style(s.NoShrink(true))
-	b.OnClick(func() {
-		if a.busy {
-			return
-		}
-		a.setBusy(true)
-		go fn()
-	})
 }
 
 // dangerAction is the disconnect button: the canvas outlines it in the error
 // colour instead of filling it.
 func (a *App) dangerAction(p palette, label string, fn func()) {
-	b := u.Button(label).Style(s.NoShrink(true),
+	b := btn(label).Style(s.NoShrink(true),
 		s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 	b.OnClick(func() {
 		if a.busy {
@@ -1617,7 +1836,7 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 	cols := []u.TableColumn{
 		{Title: i18n.T(a.language(), i18n.ColTime), Width: colTime},
 		{Title: i18n.T(a.language(), i18n.ColDir), Width: colDir},
-		{Title: i18n.T(a.language(), i18n.ColPath), Width: colPath},
+		{Title: i18n.T(a.language(), i18n.ColSeq), Width: colSeq},
 		{Title: i18n.T(a.language(), i18n.ColType), Width: colType},
 		{Title: i18n.T(a.language(), i18n.ColCause), Width: colCause},
 		{Title: i18n.T(a.language(), i18n.ColCA), Width: colCA},
@@ -1650,13 +1869,18 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 
 	// v1's table takes the rows and a key: the frame's sequence is its identity,
 	// which is what keeps the choice on a row when a filter drops others.
+	placeOf := make(map[uint64]int, len(rows))
+	for i, r := range rows {
+		placeOf[r.Seq] = i
+	}
 	tbl := u.Table(rows, func(r ledger.Row) uint64 { return r.Seq }, cols,
 		func(r ledger.Row, col int) {
-			a.ledgerCell(p, r, col)
+			place := placeOf[r.Seq]
+			a.ledgerCell(p, r, col, place, place == len(rows)-1)
 		})
 	// The fixed columns have a floor: below it the table scrolls sideways
 	// instead of squeezing a column into an ellipsis.
-	const ledgerMinW = colTime + colDir + colPath + colType + colCause + colCA + colIOA + colLen + 80
+	const ledgerMinW = colSeq + colTime + colDir + colType + colCause + colCA + colIOA + colLen + 80
 	tbl.Style(s.Grow(1), s.Basis(0), s.MinWidth(ledgerMinW))
 	// The table's choice is the window's: bound to one signal, the row a press
 	// chooses is the row the inspector, the detail page and the firmware view
@@ -1665,6 +1889,10 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 	// the field is copied here — in the painter, not through a watch — because a
 	// watch registered per frame is a watch added again every frame.
 	tbl.Select(a.selCell())
+	// Cmd+A chooses every visible row (S19.3): the set the copy action reads.
+	if a.ledgerPicked != nil {
+		tbl.SelectMany(a.ledgerPicked)
+	}
 	// Enter (or a double click) opens the frame: the table hears the key and
 	// hands the row over, which is what S14.9's last step drives.
 	tbl.OnActivate(func(r ledger.Row) {
@@ -1718,21 +1946,38 @@ func indexOfSeq(rows []ledger.Row, seq uint64) int {
 	return -1
 }
 
-// ledgerCell builds one cell of the ledger.
-func (a *App) ledgerCell(p palette, r ledger.Row, col int) {
+// ledgerRowID names a ledger row by its place in the buffer: the first row
+// is Ledger.Row.1, the identity the flow watches.
+func ledgerRowID(place int) string { return fmt.Sprintf("Ledger.Row.%d", place+1) }
+
+// ledgerRowTruncatedID is the description a truncated row carries.
+const ledgerRowTruncatedID = ObsLedgerTruncated
+
+// ledgerCell builds one cell of the ledger. place is the row's index in the
+// rows the table was given, and last whether it is the newest row: both ride
+// descriptions, because the visible words are the frame's own.
+func (a *App) ledgerCell(p palette, r ledger.Row, col, place int, last bool) {
 	ink := p.Rx
 	if r.Dir == ledger.Tx {
 		ink = p.Tx
 	}
 	switch col {
 	case 0:
-		a.dataCell(p, r.At.Format("15:04:05.000"), colTime)
+		a.dataCell(p, fmt.Sprint(r.Seq), colSeq)
 	case 1:
+		t := u.Text(r.At.Format("15:04:05.000")).Style(
+			s.Width(colTime), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
+		if place == 0 {
+			t.Description(ledgerRowID(place))
+		}
+		if r.Truncated {
+			t.Description(ledgerRowTruncatedID)
+		}
+	case 2:
 		u.Text(r.Dir.String()).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold),
 			s.TextColor(ink), s.SingleLine(true))
-	case 2:
-		a.dataCell(p, pathLabel(r.Path), colPath)
 	case 3:
 		a.typeBadge(p, r.Type)
 	case 4:
@@ -1742,11 +1987,19 @@ func (a *App) ledgerCell(p palette, r ledger.Row, col int) {
 	case 6:
 		a.dataCell(p, r.IOA, colIOA)
 	case 7:
-		a.dataCell(p, fmt.Sprint(r.Length), colLen)
+		length := u.Text(fmt.Sprint(r.Length)).Style(
+			s.Width(colLen), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
+		if last {
+			length.Description(ObsLedgerLastLength)
+		}
 	case 8:
-		u.Text(r.Summary).Style(
+		sum := u.Text(r.Summary).Style(
 			s.FontSize(typeData), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
+		if last {
+			sum.Description(ObsLedgerLastRow)
+		}
 	}
 }
 
@@ -1755,9 +2008,12 @@ func (a *App) ledgerCell(p palette, r ledger.Row, col int) {
 // shared pill is what keeps this one on surface-3.
 func (a *App) typeBadge(p palette, name string) {
 	u.Row().Style(s.Width(colType), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+		// Ledger.Row.Type (S30.1): the type cell announces itself, because
+		// for an unassigned type the hex id is the whole answer.
 		pill(name, pillStyle{
 			Ink: p.Text, BG: p.Pressed, Height: 18, PadX: 5, Radius: 4,
 			Font: typeHint, Bold: true, Mono: true,
+			Desc: []string{ObsLedgerRowType},
 		})
 	})
 }
@@ -1779,6 +2035,24 @@ func (a *App) status(p palette) {
 	).Children(func() {
 		// 1. state: the pause chip while paused, the connection chip otherwise
 		// (S10.4 — ConnectionBar.State is the chip).
+		// The reason a connect died (S23.1): a certificate refusal is named
+		// here, in the catalogue's own sentence, so the state chip's
+		// "disconnected" is not the whole diagnosis.
+		u.Show(func() bool {
+			_ = a.tick.Get()
+			_, reason := a.link().State()
+			// The session's own words, checked against both languages'
+			// catalogue entries — the reason may be in either, depending on
+			// which language dialled it.
+			return strings.Contains(reason, i18n.T(i18n.ZH, i18n.ErrCertRefused)) ||
+				strings.Contains(reason, i18n.T(i18n.EN, i18n.ErrCertRefused))
+		}, func() {
+			u.Text(func() string {
+				_, reason := a.link().State()
+				return reason
+			}).Description(ObsConnectionBarCertError).Style(
+				s.FontSize(typeLabel), s.TextColor(p.ErrInk))
+		})
 		u.Show(func() bool { return a.pausedSig.Get() }, func() {
 			a.statusChip(p, p.WarnInk, p.WarnBG, i18n.T(l, i18n.StatePaused))
 		}, func() {
@@ -1809,7 +2083,7 @@ func (a *App) status(p palette) {
 			if err != nil || inst.Spec.Role != instance.Slave {
 				return ""
 			}
-			return i18n.Tf(l, i18n.StatusLinks, inst.Masters, inst.Masters)
+			return mastersLine(l, inst.Masters)
 		}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
 		a.statusSep(p)
 
@@ -1830,6 +2104,20 @@ func (a *App) status(p palette) {
 				i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity))
 		}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 			s.SingleLine(true))
+		// The ceiling's drops (S19.5): only when there are some, because a
+		// zero is not a reading an operator needs. ObsLedgerDropped names the
+		// line, and its message is the catalogue's.
+		u.Show(func() bool {
+			_ = a.tick.Get()
+			return a.Rows.Dropped() > 0
+		}, func() {
+			a.statusSep(p)
+			u.Text(func() string {
+				_ = a.tick.Get()
+				return i18n.Tf(l, i18n.StatusDropped, a.Rows.Dropped())
+			}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true)).Description(ObsLedgerDropped)
+		})
 		a.statusSep(p)
 
 		// 6. the clock: a readout with no setting behind it.
@@ -1856,16 +2144,6 @@ func (a *App) statusChip(p palette, ink, bg s.Color, label string) {
 // the status bar must not fall back to zero when it rolls.
 func (a *App) resultCounts() (errors, timeouts uint64) {
 	return a.Sess.ResultCounts()
-}
-
-// pathLabel renders the connection a frame came through. A single-plane session
-// has no planes to tell apart, so the column says so once rather than pretending
-// every frame came through an unnamed one.
-func pathLabel(path string) string {
-	if path == "" {
-		return "—"
-	}
-	return path
 }
 
 // stateLabel names a connection state in the window's language. session.State
@@ -1912,10 +2190,14 @@ func (a *App) connect() {
 	a.mu.Unlock()
 
 	// The timeout bounds the handshake; the link itself is the session's until
-	// Disconnect (see Session.Connect: the caller's context is not the link's).
+	// Disconnect. WithoutCancel keeps the deadline off the link's context,
+	// so a later exchange is not read against a dead handshake.
+	// The timeout bounds the handshake only: the link's own context is
+	// derived without the deadline inside Connect, so a healthy link is
+	// not killed 45s after it came up.
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	err := sess.Connect(ctx, sess.Params())
+	err := sess.Connect(context.WithoutCancel(ctx), sess.Params())
 
 	a.mu.Lock()
 	if err != nil {
@@ -1938,9 +2220,14 @@ func (a *App) disconnect() {
 
 	a.mu.Lock()
 	a.connectedWith = ""
+	// The strip disconnects the open instance's link, which is a.link(), not
+	// the window's fallback session: with an instance open the two differ,
+	// and stopping the fallback left the live chain up (and its watcher
+	// would have read the drop as accidental and re-dialled).
+	sess := a.link()
 	a.mu.Unlock()
 
-	err := a.Sess.Disconnect(ctx)
+	err := sess.Disconnect(ctx)
 
 	a.mu.Lock()
 	if err != nil {
@@ -2016,26 +2303,6 @@ func (a *App) interrogate() {
 	a.redraw()
 }
 
-func (a *App) clockSync() {
-	a.mu.Lock()
-	sess := a.link()
-	a.mu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	err := sess.ClockSync(ctx)
-
-	a.mu.Lock()
-	if err != nil {
-		a.notice = err.Error()
-	} else {
-		a.notice = i18n.T(a.language(), i18n.NoticeClockSync)
-	}
-	a.setBusy(false)
-	a.mu.Unlock()
-	a.redraw()
-}
-
 // selCell is the ledger's chosen frame, as a signal: the table writes it and the
 // window reads it.
 func (a *App) selCell() *u.Signal[uint64] {
@@ -2087,14 +2354,6 @@ func (a *App) busyNow() bool {
 	return a.busy
 }
 
-// commandGated reports whether 选择 is already pressed or a command is running.
-func (a *App) commandGated() bool {
-	a.cmdMu.Lock()
-	chosen := a.cmd.selected
-	a.cmdMu.Unlock()
-	return chosen || a.busyNow()
-}
-
 // commandChosen reports whether the station has confirmed the selection.
 func (a *App) commandChosen() bool {
 	a.cmdMu.Lock()
@@ -2130,6 +2389,13 @@ func (a *App) cmdErrNow() string {
 	a.cmdMu.Lock()
 	defer a.cmdMu.Unlock()
 	return a.cmd.err
+}
+
+// setCmdResult writes the last command result under the same lock.
+func (a *App) setCmdResult(msg string) {
+	a.cmdMu.Lock()
+	a.cmd.result = msg
+	a.cmdMu.Unlock()
 }
 
 // setCmdErr writes the drawer's refusal under the same lock.

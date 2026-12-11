@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S24 · directory, download, upload</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S24</span>
+    <span class="t">directory, download, upload</span>
+    <span class="sub">US15 · 4 步 · 板 flow-s24</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Files-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S24.1</div>
+      <div>读取目录<div class="ann-note mono">TestDirectoryReadListsEntries</div></div>
+      <div class="state">ready → ready</div>
+      <div>Files.Entry.1 text = "firmware.bin · 2097152"<div class="ann-note">板 filesa</div></div>
+      <div class="ann-note">Empty directory: NO_DATA is stated. Unsupported / timeout / negative confirmation: stated per cause</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S24.2</div>
+      <div>下载一个 2MB 文件<div class="ann-note mono">TestDownloadChecksumMatches</div></div>
+      <div class="state">ready → ready</div>
+      <div>Files.Checksum text = "match"<div class="ann-note">板 filesa</div></div>
+      <div class="ann-note">Checksum failure: explicit, retryable. Link drop / disk full: transfer stops, memory does not grow with file size</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S24.3</div>
+      <div>上传一个被站端拒绝的文件<div class="ann-note mono">TestUploadRefusalShowsCause</div></div>
+      <div class="state">listening → listening</div>
+      <div>Files.UploadResult text = "拒绝: F_LS_NA_1 cause 44"<div class="ann-note">板 filesa</div></div>
+      <div class="ann-note">Station storage full: stated, not silently truncated</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S24.4</div>
+      <div>再次上传，成功<div class="ann-note mono">TestUploadVisibleInDirectory</div></div>
+      <div class="state">listening → listening</div>
+      <div>Files.Entry.New text = "firmware.bin · 2097152"<div class="ann-note">板 filesa</div></div>
+      <div class="ann-note">Link drop mid-transfer: the partial segment state is shown, resumable by retry</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">4 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

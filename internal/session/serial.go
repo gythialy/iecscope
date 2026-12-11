@@ -86,13 +86,22 @@ func (c Carrier) Protocol() trace.Protocol {
 // transport is chosen, so Connect has no transport branch of its own: a 104
 // socket dials, a TLS session dials behind a verified handshake, and a 101
 // carrier brings its own link.
-func (c Carrier) masterOptions(ctx context.Context, p Params, rec *capture.Recorder) (sdk.MasterOptions, error) {
+func (c Carrier) masterOptions(ctx context.Context, p Params, rec *capture.Recorder, replayInit ...bool) (sdk.MasterOptions, error) {
 	opts := sdk.MasterOptions{
 		CA:       p.CA,
 		Profile:  p.Profile,
 		Fields:   p.Profile.Fields(),
 		Timeout:  p.Timeout,
 		Recorder: rec,
+	}
+	if len(replayInit) > 0 && !replayInit[0] {
+		// The sheet's switch off: the re-dialed link starts its transfer
+		// without the interrogation and clock sync, the half-open state
+		// the why line warns about. STARTDT still runs, or no data moves.
+		opts.InitSteps = []station.InitStep{station.StepStartDT}
+		if c.Protocol() == trace.Proto101 {
+			opts.InitSteps = []station.InitStep{station.StepLinkReset}
+		}
 	}
 	switch {
 	case c.Kind == CarrierTLS:
@@ -396,7 +405,7 @@ func row101(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 			r.Summary = fmt.Sprintf("链路地址 %d · %s", f.Addr, hexHead(f.ASDU))
 			return r, nil
 		}
-		r.Type = "FT1.2 · " + a.Type.String()
+		r.Type = "FT1.2 · " + typeLabel(a.Type)
 		r.Cause = a.Cause.String()
 		r.CA = fmt.Sprint(a.CA)
 		if n := len(a.Objects); n > 0 {
@@ -405,7 +414,9 @@ func row101(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 				r.Summary = fmt.Sprintf("%d 个对象 · 链路地址 %d", n, f.Addr)
 			}
 		}
-		if r.Summary == "" {
+		if unknownType(a.Type) {
+			r.Summary = fmt.Sprintf("%s · 链路地址 %d", hexHead(f.ASDU), f.Addr)
+		} else if r.Summary == "" {
 			r.Summary = fmt.Sprintf("%s · 链路地址 %d", summarize(a), f.Addr)
 		}
 		return r, a

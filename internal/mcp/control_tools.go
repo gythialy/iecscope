@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -570,15 +571,31 @@ func (a *App) ready() *Error {
 // a tool that reported "no cause" here would be reporting its own race.
 const confirmWait = 500 * time.Millisecond
 
+// actConCauses is an activation confirmation's cause as the ledger spells it:
+// COT 7, with or without the P/N bit. The termination (ACT_TERM, COT 10) arrives
+// for the same type and address right after it, so the last matching row is not
+// the answer to "what did the station say about my command".
+var actConCauses = []string{
+	(iec.Cause{Reason: iec.COTActivationConfirm}).String(),
+	(iec.Cause{Reason: iec.COTActivationConfirm, PN: true}).String(),
+}
+
 // confirm looks for the station's answer in the rows the call produced. The
 // cause and the sequence then come from the wire rather than from a summary, so
 // a caller can open the frame and see the same thing.
+//
+// The confirmation wins over anything that follows it, and the last one wins
+// over the first: a select-before-execute command is confirmed twice, and the
+// execute is the second. A row that is not a confirmation is kept only as the
+// fallback for an answer that never reached the ledger in that form.
 func (a *App) confirm(typeID iec.TypeID, ioa uint32, since uint64) (row bool, cot string, seq uint64) {
 	name := typeID.String()
 	deadline := time.Now().Add(confirmWait)
 	for {
+		var conf rowData
+		var confFound bool
+		var last rowData
 		var found bool
-		var row0 rowData
 		for _, r := range a.rows.Since(since) {
 			if r.Dir != ledger.Rx || r.Type != name {
 				continue
@@ -586,12 +603,18 @@ func (a *App) confirm(typeID iec.TypeID, ioa uint32, since uint64) (row bool, co
 			if ioa != 0 && r.IOA != strconv.FormatUint(uint64(ioa), 10) {
 				continue
 			}
-			row0, found = rowOf(r), true
+			last, found = rowOf(r), true
+			if slices.Contains(actConCauses, r.Cause) {
+				conf, confFound = last, true
+			}
 		}
-		if found {
-			return true, row0.Cause, row0.Seq
+		if confFound {
+			return true, conf.Cause, conf.Seq
 		}
 		if time.Now().After(deadline) {
+			if found {
+				return true, last.Cause, last.Seq
+			}
 			return false, "", 0
 		}
 		time.Sleep(5 * time.Millisecond)

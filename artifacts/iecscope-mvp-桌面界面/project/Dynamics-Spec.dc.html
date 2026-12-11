@@ -1,31 +1,33 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <title>动态交互标注与验收项</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
 <style>
   *{box-sizing:border-box;}
   html,body{margin:0;height:100%;}
   body{font-family:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;
-        font-size:12.5px;color:#16202a;background:#f4f6f8;-webkit-font-smoothing:antialiased;
+        font-size:12.5px;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;
         padding:20px 22px;overflow:auto;}
   .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;}
   h1{margin:0 0 4px;font-size:16px;font-weight:700;letter-spacing:-.01em;}
-  .sub{color:#6b7a87;font-size:11.5px;margin-bottom:14px;}
-  .sub b{color:#16202a;}
-  th{background:#eef2f6;text-align:left;font-size:10px;font-weight:700;letter-spacing:.06em;
-      text-transform:uppercase;color:#5c6a73;padding:8px 10px;border-bottom:1px solid #dde4ea;}
-  td{padding:7px 10px;border-bottom:1px solid #edf1f5;vertical-align:top;line-height:1.5;}
+  .sub{color:var(--text-2);font-size:11.5px;margin-bottom:14px;}
+  .sub b{color:var(--text);}
+  th{background:var(--surface-2);text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;
+      text-transform:uppercase;color:var(--text-2);padding:8px 10px;border-bottom:1px solid var(--line);}
+  td{padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.5;}
   tr:last-child td{border-bottom:0;}
-  .acc{font-size:10.5px;color:#1e4bb8;white-space:nowrap;}
+  .acc{font-size:11px;color:var(--accent-text);white-space:nowrap;}
   .c{text-align:center;}
-  .try{display:inline-block;padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:700;
-        background:#e2f5ec;color:#17915a;}
-  .try.no{background:#eef1f4;color:#8b97a1;}
-  .legend{margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#5c6a73;}
-  .legend b{color:#16202a;}
+  .try{display:inline-block;padding:1px 6px;border-radius:var(--r-card);font-size:11px;font-weight:700;
+        background:var(--ok-container);color:var(--ok);}
+  .try.no{background:var(--surface-2);color:var(--text-2);}
+  .legend{margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--text-2);}
+  .legend b{color:var(--text);}
   .key{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px;}
 </style>
 </head>
@@ -197,7 +199,7 @@
   </table>
 
   <div class="legend">
-    <span><span class="key" style="background:#17915a"></span><b>可试</b> — 在 Style-A 板上用鼠标即可验证</span>
+    <span><span class="key" style="background:var(--ok)"></span><b>可试</b> — 在 Style-A 板上用鼠标即可验证</span>
     <span><b>—</b> — 需真实链路 / 系统设置 / 运行态才能验证</span>
     <span><b>减动效</b> — 系统「减弱动态效果」开启时，全部动画降级为静态</span>
   </div>

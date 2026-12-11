@@ -33,6 +33,7 @@ func runWindow(ctx context.Context, rows *ledger.Buffer, sess *session.Session, 
 	defer func() { _ = instances.Close() }()
 
 	app := ui.New(rows, sess, opts.Sets, instances)
+	app.SeedSystemLanguage()
 	sess.OnFrame(app.Redraw)
 
 	mygo.App.SetName("iecscope")

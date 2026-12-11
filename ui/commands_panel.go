@@ -13,11 +13,12 @@ import (
 
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
+	"github.com/gythialy/iecscope/internal/session"
 )
 
 // commandsPanel is the canvas's 命令 view (Workspace-A: main > section.cmd +
 // section.log): a heading over the form card, the form's fields in it, what will
-// be sent, then the send row and the target line. The result history sits beside
+// be sent, then the send row. The result history sits beside
 // it, which is the board's .log half.
 func (a *App) commandsPanel(p palette) {
 	l := a.language()
@@ -34,99 +35,122 @@ func (a *App) commandsPanel(p palette) {
 		// 900px tall those last blocks were pushed to the bottom and squeezed —
 		// 发参数 ended up 2px high at y=898, inside the window and impossible to
 		// press. A column that cannot scroll cannot show its fourth block.
-		u.ScrollView().Style(
+		// The left column is a card, like resultsTable on the right: one
+		// bordered surface holding heading, form card, send row and the two
+		// extra families. It scrolls as a whole when the families below the
+		// fold need room; the send row is part of that scroll surface, not
+		// a second one beside it.
+		u.Column().Style(
 			s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinWidth(0), s.MinHeight(0),
+			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Radius(cardRadius),
 		).Children(func() {
-			u.Column().Style(
-				s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0),
-				s.Padding(16), s.Gap(12),
+			u.ScrollView().Style(
+				s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0), s.MinHeight(0),
 			).Children(func() {
-				// .cmd-h: the family and its one-line hint.
-				u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Baseline)).Children(func() {
-					// The board's section heading is 过程命令; the family on
-					// screen is named again by the card's own picker below.
-					u.Text(i18n.T(l, i18n.CommandsTitle)).Style(
-						s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-					u.Text(a.commandHint(l)).Style(
-						s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-				})
-
-				// .card: the fields, on the panel surface with the canvas's radius.
-				// No Grow: the card takes the height its fields need, and the send row
-				// below it stays on screen. A card that grows pushes everything after
-				// it out of the column.
 				u.Column().Style(
-					s.Width(s.Percent(100)), s.NoShrink(true),
-					s.Background(p.Panel), s.Radius(cardRadius),
-					s.BorderWidth(1), s.BorderColor(p.Hairline),
-					s.Padding(14, 16), s.Gap(10),
+					s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0),
+					s.Padding(16), s.Gap(12),
 				).Children(func() {
-					a.commandKindField(p, l)
-					u.Row().Style(s.Width(s.Percent(100)), s.Gap(12), s.NoShrink(true)).Children(func() {
-						u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
-							u.Text(i18n.T(l, i18n.FieldCA)).Style(
-								s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-							// The instance's own CA, not the link's: a station answers
-							// masters on its own address, and a master's link carries
-							// the address it dials. Reading the link here showed 0 on a
-							// station, which is the one case where the two differ.
-							u.Text(func() string {
-								_ = a.tick.Get()
-								return fmt.Sprint(a.instanceCA())
-							}).Style(s.FontSize(typeData), s.TextColor(p.Text))
-						})
-						u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
-							u.Text(i18n.T(l, i18n.FieldIOA)).Style(
-								s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-							ioaIn := u.TextInput(a.textCell(&a.cmd.ioa, "cmd.ioa"))
-							ioaIn.Label(i18n.T(l, i18n.FieldIOA))
-							// The ink is stated: over the card's own surface an input's
-							// default colour is the ground's, and the value reads as an
-							// empty box.
-							ioaIn.Style(s.Width(s.Percent(100)), s.Height(fieldHeight),
-								s.TextColor(p.Text), s.Background(p.Sunken))
-						})
+					// .cmd-h: the family and its one-line hint.
+					u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Baseline)).Children(func() {
+						// The board's section heading is 过程命令; the family on
+						// screen is named again by the card's own picker below.
+						u.Text(i18n.T(l, i18n.CommandsTitle)).Style(
+							s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+						u.Text(a.commandHint(l)).Style(
+							s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 					})
-					a.commandValueField(p, l)
-					a.commandQualifierRow(p, l)
-					if a.cmd.kind.allowSBE() {
-						u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-							u.Text(i18n.T(l, i18n.CmdSBE)).Style(
-								s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-							sbe := u.Button(sbeLabel(l, a.cmd.sbe)).Style(s.NoShrink(true))
-							sbe.OnClick(func() { a.cmd.sbe = !a.cmd.sbe })
-							u.Text(i18n.T(l, i18n.CmdSBEHint)).Style(
-								s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+
+					// .card: the fields, on the panel surface with the canvas's radius.
+					// No Grow: the card takes the height its fields need, and the send row
+					// below it stays on screen. A card that grows pushes everything after
+					// it out of the column.
+					u.Column().Style(
+						s.Width(s.Percent(100)), s.NoShrink(true),
+						s.Background(p.Panel), s.Radius(cardRadius),
+						s.BorderWidth(1), s.BorderColor(p.Hairline),
+						s.Padding(14, 16), s.Gap(10),
+					).Children(func() {
+						a.commandKindField(p, l)
+						u.Row().Style(s.Width(s.Percent(100)), s.Gap(12), s.NoShrink(true)).Children(func() {
+							u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
+								u.Text(i18n.T(l, i18n.FieldCA)).Style(
+									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+								// The instance's own CA, not the link's: a station answers
+								// masters on its own address, and a master's link carries
+								// the address it dials. Reading the link here showed 0 on a
+								// station, which is the one case where the two differ.
+								u.Text(func() string {
+									_ = a.tick.Get()
+									return fmt.Sprint(a.instanceCA())
+								}).Style(s.FontSize(typeData), s.TextColor(p.Text))
+							})
+							u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
+								u.Text(i18n.T(l, i18n.FieldIOA)).Style(
+									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+								ioaIn := u.TextInput(a.textCell(&a.cmd.ioa, "cmd.ioa"))
+								ioaIn.Label(i18n.T(l, i18n.FieldIOA))
+								// The ink is stated: over the card's own surface an input's
+								// default colour is the ground's, and the value reads as an
+								// empty box.
+								ioaIn.Style(s.Width(s.Percent(100)), s.Height(fieldHeight),
+									s.TextColor(p.Text), s.Background(p.Sunken))
+							})
 						})
-					}
-					a.commandPreview(p, l)
-				})
+						a.commandValueField(p, l)
+						a.commandQualifierRow(p, l)
+						if a.cmd.kind.allowSBE() {
+							u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+								u.Text(i18n.T(l, i18n.CmdSBE)).Style(
+									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+								sbe := btn(sbeLabel(l, a.cmd.sbe)).Style(s.NoShrink(true))
+								sbe.OnClick(func() { a.cmd.sbe = !a.cmd.sbe })
+								u.Text(i18n.T(l, i18n.CmdSBEHint)).Style(
+									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+							})
+						}
+						a.commandPreview(p, l)
+					})
 
-				// .sendrow: the primary action and its one companion.
-				u.Row().Style(s.NoShrink(true), s.Gap(10), s.Align(s.Center)).Children(func() {
-					a.commandSendRow(p, l)
-				})
-				// .to: where the command goes.
-				// .to: where the command goes — the connection's name and its address,
-				// as the board draws it ("→ 主站-1 · 192.168.5.20:51234").
-				u.Text(func() string {
-					_ = a.tick.Get()
-					return "→ " + a.commandTarget(l)
-				}).Style(s.Font("monospace"), s.FontSize(10.5), s.TextColor(p.TextMuted),
-					s.SingleLine(true), s.Ellipsis("…"))
-
-				if msg := a.cmdErrNow(); msg != "" {
-					u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
+					// .sendrow: the primary action and its one companion.
+					u.Row().Style(s.NoShrink(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+						a.commandSendRow(p, l)
+					})
+					// Recipient chip: the logical connection name only. The ephemeral
+					// port changes on every reconnect, so it cannot be the thing an
+					// operator checks before sending; the endpoint stays in the
+					// sidebar row and the chip tooltip.
+					u.Text(func() string {
+						_ = a.tick.Get()
+						return a.commandTargetChip(l)
+					}).Description(ObsCommandTarget).Tooltip(a.commandTarget(l)).Style(
+						s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 						s.SingleLine(true), s.Ellipsis("…"))
-				}
 
-				// The two request families that share this panel but not the wire:
-				// the counter interrogation (F4.7) and the parameter operations
-				// (F4.8). The board draws only the process command, but the contract
-				// gives these their own flows and a panel that lost them would fail
-				// steps S3 and S4.
-				a.counterSection(p)
-				a.parameterSection(p)
+					if msg := a.cmdErrNow(); msg != "" {
+						u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
+							s.SingleLine(true), s.Ellipsis("…"))
+					} else if res := a.lastCommandLine(l); res != "" {
+						// Persistent result line: the session's newest Record,
+						// formatted here — the same record the history below lists.
+						u.Text(res).Style(s.FontSize(typeLabel), s.TextColor(p.Text),
+							s.SingleLine(true), s.Ellipsis("…"))
+					}
+
+					// Command history (read-only): the session keeps the last
+					// maxResults outcomes; the panel shows the newest few so a
+					// completed send stays auditable after the button resets.
+					a.commandHistory(p, l)
+
+					// The two request families that share this panel but not the wire:
+					// the counter interrogation (F4.7) and the parameter operations
+					// (F4.8). The board draws only the process command, but the contract
+					// gives these their own flows and a panel that lost them would fail
+					// steps S3 and S4.
+					a.counterSection(p)
+					a.parameterSection(p)
+				})
 			})
 		})
 
@@ -165,9 +189,54 @@ func (a *App) commandTarget(l i18n.Lang) string {
 		return a.link().Params().Addr
 	}
 	if inst.Spec.Role == instance.Slave {
-		return i18n.Tf(l, i18n.SidebarMasterRow, 1) + " · " + inst.Endpoint
+		return i18n.Tf(l, i18n.SidebarMasterRow, a.connSelected(inst.ID)+1) + " · " + inst.Endpoint
 	}
 	return inst.Spec.Name + " · " + a.link().Params().Addr
+}
+
+// commandTargetChip is the send-row recipient: the logical connection name
+// only (the ephemeral port is checkable nowhere and changes on reconnect).
+// A station names its selected master; a master names its own link pane.
+func (a *App) commandTargetChip(l i18n.Lang) string {
+	inst, err := a.instances.Get(a.openID.Peek())
+	if err != nil {
+		return i18n.Tf(l, i18n.CommandSendTo, "—")
+	}
+	if inst.Spec.Role == instance.Slave {
+		if inst.Masters == 0 {
+			return i18n.Tf(l, i18n.CommandSendTo, "—")
+		}
+		return i18n.Tf(l, i18n.CommandSendTo, i18n.Tf(l, i18n.SidebarMasterRow, a.connSelected(inst.ID)+1))
+	}
+	return i18n.Tf(l, i18n.CommandSendTo, inst.Spec.Name)
+}
+
+// commandHistory draws the newest few session results, newest first.
+func (a *App) commandHistory(p palette, l i18n.Lang) {
+	results := a.link().Results()
+	if len(results) == 0 {
+		return
+	}
+	n := len(results)
+	for i := n - 1; i >= 0 && i >= n-5; i-- {
+		u.Text(commandResultLine(l, results[i])).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
+	}
+}
+
+// commandResultLine formats one session Record for the persistent line,
+// the history and the drawer — one shape everywhere.
+func commandResultLine(l i18n.Lang, r session.Result) string {
+	return i18n.Tf(l, i18n.CommandResult, commandOutcome(l, r.Out), r.Detail)
+}
+
+// lastCommandLine is the newest Record as one line, or "" before any.
+func (a *App) lastCommandLine(l i18n.Lang) string {
+	results := a.link().Results()
+	if len(results) == 0 {
+		return ""
+	}
+	return commandResultLine(l, results[len(results)-1])
 }
 
 // commandHint is the line beside the heading: what this family does, in the words
@@ -193,7 +262,7 @@ func (a *App) commandKindField(p palette, l i18n.Lang) {
 				if chosen {
 					bg, ink = p.Selection, p.Text
 				}
-				b := u.Button(label).Style(s.NoShrink(true), s.Radius(fieldRadius),
+				b := btn(label).Style(s.NoShrink(true), s.Radius(fieldRadius),
 					s.Background(bg), s.TextColor(ink), s.Padding(8, 6),
 					s.FontSize(typeLabel))
 				b.OnClick(func() {
@@ -211,9 +280,8 @@ func (a *App) commandValueField(p palette, l i18n.Lang) {
 	if !a.cmd.kind.carriesValue() {
 		return
 	}
-	// The column takes the card's width: without it the 合/分 pair sized itself
-	// to its words and sat in the corner, while the board draws the pair across
-	// the whole row.
+	// The pair sizes to its words: two short states do not need the whole row,
+	// and a full-width stretched pair was all track and no signal.
 	u.Column().Style(s.Gap(4), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		u.Text(a.commandValueLabel(l)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
@@ -253,7 +321,7 @@ func (a *App) commandQualifierRow(p palette, l i18n.Lang) {
 
 // commandValuePair is 合/分 for a single or double point command.
 func (a *App) commandValuePair(p palette, l i18n.Lang) {
-	u.Row().Style(s.NoShrink(true), s.Gap(0), s.Width(s.Percent(100))).Children(func() {
+	u.Row().Style(s.NoShrink(true), s.Gap(0)).Children(func() {
 		for _, on := range []bool{true, false} {
 			label := i18n.T(l, i18n.ValueOn)
 			if !on {
@@ -264,7 +332,7 @@ func (a *App) commandValuePair(p palette, l i18n.Lang) {
 			if chosen {
 				bg, ink = p.Panel, p.Text
 			}
-			b := u.Button(label).Style(s.Grow(1), s.Basis(0), s.Height(fieldHeight),
+			b := btn(label).Style(s.Height(fieldHeight), s.PaddingX(segPadX),
 				s.Justify(s.Center), s.Align(s.Center), s.Background(bg),
 				s.TextColor(ink), s.BorderWidth(1), s.BorderColor(p.Hairline),
 				s.FontSize(typeData))
@@ -295,8 +363,8 @@ func (a *App) commandPreview(p palette, l i18n.Lang) {
 // and 执行 instead.
 func (a *App) commandSendRow(p palette, l i18n.Lang) {
 	if a.cmd.kind.allowSBE() && a.cmd.sbe {
-		selectBtn := u.Button(i18n.T(l, i18n.CommandSelect)).Style(s.NoShrink(true))
-		selectBtn.Disabled(func() bool { return a.commandGated() })
+		selectBtn := btn(i18n.T(l, i18n.CommandSelect)).Style(s.NoShrink(true))
+		selectBtn.Disabled(func() bool { return a.busyNow() || a.replayRunning() })
 		selectBtn.OnClick(func() {
 			if a.busyNow() {
 				return
@@ -304,8 +372,8 @@ func (a *App) commandSendRow(p palette, l i18n.Lang) {
 			a.setBusy(true)
 			a.doSelect()
 		})
-		execBtn := u.Button(i18n.T(l, i18n.CommandExecute)).Style(s.NoShrink(true))
-		execBtn.Disabled(func() bool { return !a.commandChosen() || a.busyNow() })
+		execBtn := btn(i18n.T(l, i18n.CommandExecute)).Style(s.NoShrink(true))
+		execBtn.Disabled(func() bool { return !a.commandChosen() || a.busyNow() || a.replayRunning() })
 		execBtn.OnClick(func() {
 			if a.busyNow() {
 				return
@@ -317,8 +385,17 @@ func (a *App) commandSendRow(p palette, l i18n.Lang) {
 			u.Text(observableText(l, ObsCommandDrawerState)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
 		}
-		// No return: the board draws 发送 and 复制报文 in this mode too, and
-		// the send path already runs the select/execute pair itself.
+		// The drawer's way out stays in this mode too (S3.5): closing keeps
+		// the value the command put there.
+		if a.cmd.open {
+			closeBtn := btn(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
+			closeBtn.OnClick(func() {
+				a.setChosen(false)
+				a.cmd.open = false
+				a.bump()
+			})
+		}
+		return
 	}
 	// A button placed straight in the column takes its whole width: the column's
 	// cross axis stretches, so 发送 came out as wide as the panel and read as a
@@ -329,7 +406,7 @@ func (a *App) commandSendRow(p palette, l i18n.Lang) {
 		// pasting them into a ticket.
 		// The ink and ground are stated: over the page's own surface a bare
 		// button draws its label in the ground's colour and reads as empty.
-		copyBtn := u.Button(i18n.T(l, i18n.CmdCopyFrame)).Style(
+		copyBtn := btn(i18n.T(l, i18n.CmdCopyFrame)).Style(
 			s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Panel),
 			s.BorderWidth(1), s.BorderColor(p.Hairline), s.Radius(fieldRadius))
 		copyBtn.OnClick(func() {
@@ -341,7 +418,7 @@ func (a *App) commandSendRow(p palette, l i18n.Lang) {
 		// table, and the board's send row has one companion action; here it is
 		// the way out, because this panel is the drawer (S3.5).
 		if a.cmd.open {
-			closeBtn := u.Button(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
+			closeBtn := btn(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
 			closeBtn.OnClick(func() {
 				a.setChosen(false)
 				a.cmd.open = false
@@ -368,6 +445,33 @@ func (a *App) commandValueLabel(l i18n.Lang) string {
 	return i18n.T(l, i18n.ColValue)
 }
 
+// withSelectBit returns a copy of a control object with its S/E select bit
+// set, for previewing the select frame. The session's Select does the same
+// on the wire; the preview formerly differed only in cause (both activation)
+// and so showed two identical frames.
+func withSelectBit(obj iec.Object) iec.Object {
+	switch x := obj.(type) {
+	case *iec.SingleCommand:
+		c := *x
+		c.Qual.Select = true
+		return &c
+	case *iec.DoubleCommand:
+		c := *x
+		c.Qual.Select = true
+		return &c
+	case *iec.RegulatingStep:
+		c := *x
+		c.Qual.Select = true
+		return &c
+	case *iec.Setpoint:
+		c := *x
+		c.Qual.Select = true
+		return &c
+	default:
+		return obj
+	}
+}
+
 // previewLines is 将要发送: the frames this press puts on the wire. With SBE on there
 // are two — the reservation and the execution — and the board draws both so the
 // operator can see the pair before committing.
@@ -384,15 +488,18 @@ func (a *App) previewLines(l i18n.Lang) []string {
 		return nil
 	}
 	frame := func(sbeSelect bool) string {
-		cause := iec.COTActivation
+		// The select frame differs from execute in the S/E bit (0x80 of the
+		// qualifier byte), not the cause: the session's Select sets it, so
+		// the preview must too or the pair reads identical.
+		previewObj := obj
 		if sbeSelect {
-			cause = iec.COTActivation
+			previewObj = withSelectBit(obj)
 		}
 		asdu := iec.ASDU{
 			Type:    a.cmd.kind.typeOf(),
-			Cause:   iec.Cause{Reason: cause},
+			Cause:   iec.Cause{Reason: iec.COTActivation},
 			CA:      a.instanceCA(),
-			Objects: []iec.Object{obj},
+			Objects: []iec.Object{previewObj},
 		}
 		blob, err := asdu.AppendTo(nil, iec.IEC104Fields())
 		if err != nil {

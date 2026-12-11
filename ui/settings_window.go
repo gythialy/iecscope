@@ -153,11 +153,11 @@ func (a *App) settingsFooter(p palette, l i18n.Lang) {
 	u.Row().Style(s.Height(settingsFooterH), s.NoShrink(true), s.Width(s.Percent(100)),
 		s.Padding(0, 20), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
-		cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+		cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 		cancel.Label(observableText(l, ObsSettingsDiscard))
 		cancel.OnClick(func() { a.closeSettingsWindow() })
 		u.Row().Style(s.Grow(1), s.Basis(0))
-		save := u.Button(i18n.T(l, i18n.ActionSaveSettings)).Style(s.NoShrink(true))
+		save := primaryBtn(i18n.T(l, i18n.ActionSaveSettings)).Style(s.NoShrink(true))
 		save.Label(observableText(l, ObsSettingsFoot))
 		save.OnClick(func() { a.saveSettingsWindow() })
 	})
@@ -178,13 +178,22 @@ func settingsGroup(p palette, title i18n.Key, l i18n.Lang, rows func()) {
 func (a *App) settingsNetwork(p palette, l i18n.Lang) {
 	d := &a.settings.draft
 	settingsGroup(p, i18n.SettingsGroupConnection, l, func() {
-		settingsRow(p, i18n.T(l, i18n.FieldCA), i18n.T(l, i18n.DescCA), func() {
+		settingsRow(p, i18n.T(l, i18n.SettingsMasterCeiling), i18n.T(l, i18n.SettingsMasterCeilingWhy), func() {
 			in := u.TextInput(a.intCell(&d.MasterCeiling, "set.ceiling")).
 				Style(s.Width(90), s.Height(28))
-			in.Label(i18n.T(l, i18n.FieldCA))
+			in.Label(i18n.T(l, i18n.SettingsMasterCeiling))
 			grow()
 			hint(p, "1–64")
 		})
+		// What the station answered when a master past the ceiling arrived.
+		// The line is the observable, and it exists only after a refusal: a
+		// "refused: ceiling 4" shown before anything was refused would be a
+		// warning about a thing that did not happen.
+		if count, ceiling := a.refusedMasters(); count > 0 {
+			u.Text(observableText(l, ObsSettingsMastersCeiling, ceiling)).Style(
+				s.FontSize(typeHint), s.TextColor(p.Warning), s.Padding(4, 0)).
+				Description(ObsSettingsMastersCeiling)
+		}
 	})
 	settingsGroup(p, i18n.SettingsGroupReconnect, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsBackoff), "", func() {
@@ -202,12 +211,20 @@ func (a *App) settingsData(p palette, l i18n.Lang) {
 	d := &a.settings.draft
 	settingsGroup(p, i18n.SettingsGroupStorage, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsDataRoot), "", func() {
-			// No directory picker: MyGo v1 has none, and a button that cannot
-			// open one is worse than a path to read.
-			u.Text(d.DataRoot).Style(s.FontSize(typeData), s.TextColor(p.Text))
+			// A path is typed rather than picked: MyGo v1 has no directory
+			// picker, and a button that cannot open one is worse than a field.
+			in := u.TextInput(a.textCell(&d.DataRoot, "set.dataRoot")).
+				Style(s.Width(dataRootW), s.Height(28))
+			in.Label(i18n.T(l, i18n.SettingsDataRoot))
 			grow()
-			hint(p, i18n.T(l, i18n.SettingsDataRoot))
 		})
+		// The notice under the field: what a root change reaches. It is the
+		// same sentence the catalogue gives the row, drawn through the
+		// observable so the screen and the contract cannot say different
+		// things.
+		u.Text(observableText(l, ObsSettingsDataRootNotice)).Style(
+			s.FontSize(typeHint), s.TextColor(p.TextMuted), s.Padding(0, 0, 4, 0)).
+			Description(ObsSettingsDataRootNotice)
 	})
 	settingsGroup(p, i18n.SettingsGroupLedger, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsLedgerCap), "", func() {
@@ -217,6 +234,45 @@ func (a *App) settingsData(p palette, l i18n.Lang) {
 			grow()
 		})
 	})
+	a.settingsLog(p, l)
+}
+
+// settingsLog is the app log's section: where it writes, the newest refusal it
+// kept, and the rotation it did. Each line is drawn only when it has something
+// to say, so an untouched log is one path and nothing else.
+func (a *App) settingsLog(p palette, l i18n.Lang) {
+	settingsGroup(p, i18n.PaneLogs, l, func() {
+		path := "—"
+		if a.log != nil && a.log.Path() != "" {
+			path = a.log.Path()
+		}
+		u.Text(path).Style(s.Font("monospace"), s.FontSize(typeHint),
+			s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
+		if a.log == nil {
+			return
+		}
+		if last := a.log.LastError(); last != "" {
+			u.Text(observableText(l, ObsAppLogLastError, last)).Style(
+				s.FontSize(typeHint), s.TextColor(p.Danger),
+				s.SingleLine(true), s.Ellipsis("…")).
+				Description(ObsAppLogLastError)
+		}
+		if rotated, kept := a.log.Rotation(); rotated {
+			u.Text(observableText(l, ObsSettingsLogRotated, kept)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted)).
+				Description(ObsSettingsLogRotated)
+		}
+	})
+}
+
+// refusedMasters is the station's ceiling refusal, if a master has hit one: the
+// count and the ceiling. The settings page draws it because a master turned
+// away without a word looks like a wrong address.
+func (a *App) refusedMasters() (count, ceiling int) {
+	if a.sim == nil {
+		return 0, 0
+	}
+	return a.sim.Refusals()
 }
 
 func (a *App) settingsRecords(p palette, l i18n.Lang) {
@@ -235,21 +291,58 @@ func (a *App) settingsRecords(p palette, l i18n.Lang) {
 func (a *App) settingsAppearance(p palette, l i18n.Lang) {
 	d := &a.settings.draft
 	settingsGroup(p, i18n.SettingsGroupGeneral, l, func() {
+		settingsRow(p, i18n.T(l, i18n.FieldTheme), i18n.T(l, i18n.SettingsThemeWhy), func() {
+			codes := []string{i18n.T(l, i18n.ThemeLight), i18n.T(l, i18n.ThemeDark), i18n.T(l, i18n.ThemeSystem)}
+			idx := 2
+			switch d.Theme {
+			case "light":
+				idx = 0
+			case "dark":
+				idx = 1
+			}
+			a.segmented(p, &idx, i18n.T(l, i18n.FieldTheme), codes...)
+			a.deferred(func() {
+				var want string
+				switch idx {
+				case 0:
+					want = "light"
+				case 1:
+					want = "dark"
+				default:
+					want = "system"
+				}
+				if d.Theme != want {
+					d.Theme = want
+				}
+			})
+		})
 		settingsRow(p, i18n.T(l, i18n.FieldLanguage), i18n.T(l, i18n.DescLanguage), func() {
 			// The two names come from the catalogue: 中文 is the key that is the same
 			// in both languages by design, because a language names itself.
-			codes := []string{i18n.T(l, i18n.LangZH), i18n.T(l, i18n.LangEN)}
-			idx := 0
-			if d.Language == i18n.EN {
+			codes := []string{i18n.T(l, i18n.LangZH), i18n.T(l, i18n.LangEN), i18n.T(l, i18n.LangSystem)}
+			idx := 2
+			switch d.Language {
+			case i18n.ZH:
+				idx = 0
+			case i18n.EN:
 				idx = 1
 			}
-			a.segmented(p, &idx, i18n.T(l, i18n.FieldLanguage), codes...)
+			// The control carries the observable: the chosen segment's word is
+			// what the step reads, and it is the language's own name.
+			a.segmented(p, &idx, i18n.T(l, i18n.FieldLanguage), codes...).
+				Description(ObsSettingsLanguage)
 			a.deferred(func() {
-				v := idx
-				if v == 1 && d.Language != i18n.EN {
-					d.Language = i18n.EN
-				} else if v != 1 && d.Language != i18n.ZH {
-					d.Language = i18n.ZH
+				var want i18n.Lang
+				switch idx {
+				case 0:
+					want = i18n.ZH
+				case 1:
+					want = i18n.EN
+				default:
+					want = i18n.System
+				}
+				if d.Language != want {
+					d.Language = want
 				}
 			})
 		})

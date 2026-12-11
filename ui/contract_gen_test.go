@@ -70,6 +70,9 @@ func TestContractGeometry(t *testing.T) {
 		{"inspectorWide", inspectorWide, 388},
 		{"cardRadius", cardRadius, 12},
 		{"fieldRadius", fieldRadius, 8},
+		{"btnHeight", btnHeight, 30},
+		{"btnPadX", btnPadX, 12},
+		{"btnRadius", btnRadius, 6},
 		{"settingsCardWidth", settingsCardWidth, 584},
 		{"settingsLabelWidth", settingsLabelWidth, 200},
 		{"asideMinWidth", asideMinWidth, 1280},
@@ -85,6 +88,8 @@ func TestContractGeometry(t *testing.T) {
 		{"settingsFooterH", settingsFooterH, 52},
 		{"fieldHeight", fieldHeight, 30},
 		{"settingsWindowH", settingsWindowH, 700},
+		{"InstanceSettingsDrawerWidth", InstanceSettingsDrawerWidth, 480},
+		{"segMinWidth", segMinWidth, 64},
 	}
 	for _, c := range cases {
 		if c.got != c.want {

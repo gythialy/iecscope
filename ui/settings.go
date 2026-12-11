@@ -132,8 +132,13 @@ func (a *App) setInput(p palette, caption, name i18n.Key, value *string, key str
 		}
 	}
 	if msg, bad := a.form.errs[key]; bad {
-		u.Text(msg).Style(s.FontSize(typeHint), s.TextColor(p.Danger),
+		errText := u.Text(msg).Style(s.FontSize(typeHint), s.TextColor(p.Danger),
 			s.SingleLine(true), s.Ellipsis("…"))
+		// Params.K (S22.1) names this field's refusal: the error line is the
+		// observable, so a step can ask for it by id rather than by wording.
+		if key == "k" {
+			errText.Description(ObsParamsK)
+		}
 	}
 }
 
@@ -201,6 +206,7 @@ func (a *App) windowRows(p palette, l i18n.Lang) {
 	settingsRow(p, i18n.T(l, i18n.FieldWindows), i18n.T(l, i18n.DescWindow), func() {
 		a.short(p, i18n.FieldK, &a.form.k, "k")
 		a.short(p, i18n.FieldW, &a.form.w, "w")
+		a.short(p, i18n.FieldCOTLen, &a.form.cotLen, "cotLen")
 		grow()
 		hint(p, i18n.T(l, i18n.HintWindow))
 	})
@@ -321,7 +327,7 @@ func (a *App) deviceRow(p palette, l i18n.Lang) {
 		u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(6)).Children(func() {
 			u.Row().Style(s.Width(s.Percent(100)), s.Gap(8)).Children(func() {
 				a.setInput(p, "", i18n.FieldDevice, &a.form.device, "device", 300)
-				refresh := u.Button(i18n.T(l, i18n.ActionRefresh)).Style(s.NoShrink(true))
+				refresh := btn(i18n.T(l, i18n.ActionRefresh)).Style(s.NoShrink(true))
 				refresh.OnClick(func() { a.pollDevices(true) })
 			})
 			if len(a.form.devices) == 0 {
@@ -339,7 +345,7 @@ func (a *App) deviceRow(p palette, l i18n.Lang) {
 						break
 					}
 					dev := d
-					pick := u.Button(dev.Name).Style(s.NoShrink(true))
+					pick := btn(dev.Name).Style(s.NoShrink(true))
 					pick.OnClick(func() { a.form.device = dev.Path })
 				}
 			})
@@ -382,7 +388,7 @@ func (a *App) languageRow(p palette, l i18n.Lang) {
 func (a *App) applyRow(p palette, l i18n.Lang) {
 	u.Row().Style(s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(16)).Children(func() {
 		u.Column().Style(s.Width(settingsLabelWidth), s.NoShrink(true))
-		apply := u.PrimaryButton(i18n.T(l, i18n.ActionApplyConnect)).Style(s.NoShrink(true))
+		apply := primaryBtn(i18n.T(l, i18n.ActionApplyConnect)).Style(s.NoShrink(true))
 		apply.OnClick(func() {
 			if a.busy {
 				return

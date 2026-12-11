@@ -30,8 +30,8 @@ QUICK=0
 
 # 风格 A 的主界面板集合（改了名字要同步这里）
 BOARDS="Overview-A.dc.html OverviewEdit-A.dc.html Workspace-A.dc.html Objects-A.dc.html
-Telegrams-A.dc.html Files-A.dc.html InstanceSettings-A.dc.html SidebarMenus-A.dc.html"
-APP="Instances-A.dc.html Wizard1-A.dc.html Wizard2-A.dc.html Wizard3-A.dc.html
+Telegrams-A.dc.html Telegrams-Narrow-A.dc.html Files-A.dc.html InstanceSettings-A.dc.html SidebarMenus-A.dc.html"
+APP="Instances-A.dc.html Wizard1-A.dc.html Wizard2-A.dc.html Wizard3-A.dc.html Wizard2-101-A.dc.html Workspace101-A.dc.html
 Settings-A.dc.html SettingsAppearance-A.dc.html SettingsData-A.dc.html
 SettingsRecords-A.dc.html SettingsAgent-A.dc.html Assets-A.dc.html
 DatasetEditor-A.dc.html Detail-A.dc.html"

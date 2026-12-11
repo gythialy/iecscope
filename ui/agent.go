@@ -10,6 +10,7 @@ package ui
 // right, and a state pill that carries a word as well as a colour.
 
 import (
+	"errors"
 	"os"
 	"time"
 
@@ -30,6 +31,10 @@ const (
 	agentOK agentFailure = iota
 	agentTokenFailed
 	agentListenFailed
+	// agentRemoteRefused is a non-loopback bind. It is not a port problem and
+	// must not be reported as one: the endpoint has no TLS, so it refuses to
+	// leave the machine unless the caller says so out loud.
+	agentRemoteRefused
 )
 
 // agentPanel is the group's state. It is written by handlers on the frame
@@ -39,8 +44,10 @@ const (
 // and a nil cell there is a panic rather than a default.
 func newAgentPanel() agentPanel {
 	return agentPanel{
-		on:      u.NewSignal(false),
-		addr:    u.NewSignal("127.0.0.1:18221"),
+		on:   u.NewSignal(false),
+		addr: u.NewSignal(config.DefaultMCPAddr),
+		// The gate starts closed: a switch that can move equipment is opened
+		// by the operator, not by a default.
 		control: u.NewSignal(false),
 	}
 }
@@ -126,12 +133,29 @@ func (a *App) startAgent() {
 	})
 	if err != nil {
 		a.agent.on.Set(false)
+		if errors.Is(err, mcp.ErrRemoteBind) {
+			// Not a port problem: the bind itself is refused, and the hint
+			// beside the switch already says what would allow it.
+			a.agent.fail, a.agent.err = agentRemoteRefused, ""
+			return
+		}
 		a.agent.fail, a.agent.err = agentListenFailed, err.Error()
 		return
 	}
 	a.agent.rt, a.agent.token = rt, token
 	a.agent.started = time.Now()
 	a.agent.fail, a.agent.err = agentOK, ""
+}
+
+// boundAddr is the address the endpoint answers on: the one the kernel chose
+// while it is listening, the configured one while it is not. Port 0 in the
+// field means "ask the kernel", so the field alone is not an address a client
+// could use.
+func (a *App) boundAddr() string {
+	if a.agent.rt != nil {
+		return a.agent.rt.Addr()
+	}
+	return a.agent.addr.Peek()
 }
 
 // stopAgent closes the endpoint and the session it served.
@@ -241,11 +265,7 @@ func (a *App) agentSection(p palette) {
 	// only makes sense while it is listening and the field is read-only.
 	settingsRow(p, i18n.T(l, i18n.FieldMCPAddr), i18n.Tf(l, i18n.MCPEndpoint, a.agent.addr.Peek()), func() {
 		if a.agent.on.Peek() {
-			shown := a.agent.addr.Peek()
-			if a.agent.rt != nil {
-				shown = a.agent.rt.Addr()
-			}
-			u.Text(shown).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
+			u.Text(a.boundAddr()).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
 			grow()
 			hint(p, i18n.T(l, i18n.MCPAddrHint))
 			return
@@ -269,7 +289,9 @@ func (a *App) agentSection(p palette) {
 	})
 
 	if msg := a.agentMessage(l); msg != "" {
-		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16))
+		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16)).Children(func() {
+			u.Text(msg).Style(s.FontSize(typeHint), s.TextColor(p.Danger))
+		})
 	}
 
 	// The confirmation is an overlay, so it covers the card it was opened from.
@@ -291,12 +313,13 @@ func (a *App) agentMessage(l i18n.Lang) string {
 func (a *App) agentTokenRow(p palette, l i18n.Lang) {
 	settingsRow(p, i18n.T(l, i18n.FieldMCPToken), i18n.T(l, i18n.TokenDesc), func() {
 		u.Text(maskToken(a.agent.token)).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
-		copy := u.Button(i18n.T(l, i18n.ActionCopy)).Style(s.NoShrink(true))
+		copy := btn(i18n.T(l, i18n.ActionCopy)).Style(s.NoShrink(true))
 		copy.OnClick(func() {
 			u.Current().Clipboard().SetText(a.agent.token)
 			a.notice = i18n.T(l, i18n.MCPCopied)
 		})
-		regen := u.Button(i18n.T(l, i18n.ActionRegen)).Style(s.NoShrink(true))
+		regen := btn(i18n.T(l, i18n.ActionRegen)).Style(s.NoShrink(true),
+			s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 		regen.OnClick(func() {
 			if a.agent.armed {
 				a.agent.armed = false
@@ -345,13 +368,18 @@ func (a *App) agentControlRow(p palette, l i18n.Lang) {
 // failure that kept it down. The pill carries a word, not only a colour.
 func (a *App) agentStatusRow(p palette, l i18n.Lang) {
 	settingsRow(p, i18n.T(l, i18n.MCPStatus), i18n.T(l, i18n.StatusDesc), func() {
+		// The chip is the contract's AgentSwitch.Status: the word for what the
+		// endpoint is doing, then the address it is doing it on. A failure
+		// replaces the word with the reason, in the error's colour.
 		switch a.agent.fail {
 		case agentListenFailed:
 			statusChip(i18n.T(l, i18n.MCPPortTaken), p.ErrBG, p.ErrInk, false)
 		case agentTokenFailed:
 			statusChip(i18n.T(l, i18n.MCPTokenBad), p.ErrBG, p.ErrInk, false)
+		case agentRemoteRefused:
+			statusChip(i18n.T(l, i18n.AgentHintOn), p.WarnBG, p.WarnInk, false)
 		default:
-			statusChip(i18n.T(l, i18n.MCPListening), p.OkBG, p.OkInk, true)
+			statusChip(observableText(l, ObsAgentSwitchStatus)+" · "+a.boundAddr(), p.OkBG, p.OkInk, true)
 		}
 		if a.agent.on.Peek() && a.agent.rt != nil {
 			clients := a.agent.rt.Clients()
@@ -368,7 +396,7 @@ func (a *App) agentStatusRow(p palette, l i18n.Lang) {
 			u.Text(line).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		}
 		grow()
-		audit := u.Button(i18n.T(l, i18n.ActionViewAudit)).Style(s.NoShrink(true))
+		audit := btn(i18n.T(l, i18n.ActionViewAudit)).Style(s.NoShrink(true))
 		audit.OnClick(func() {
 			a.panel.Set(panelLogs)
 			a.viewCellSync()
@@ -420,12 +448,12 @@ func (a *App) agentDialog(p palette, l i18n.Lang) {
 			u.Text(i18n.T(l, i18n.MCPConfirm)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 			u.Text(i18n.T(l, i18n.MCPConfirmBody)).Style(s.FontSize(typeCaption), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0)).Children(func() {
-				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 				cancel.OnClick(func() {
 					a.agent.confirm = false
 					open.Set(false)
 				})
-				on := u.Button(i18n.T(l, i18n.MCPControlOn)).Style(s.NoShrink(true), s.BorderWidth(1), s.BorderColor(p.Danger),
+				on := btn(i18n.T(l, i18n.MCPControlOn)).Style(s.NoShrink(true), s.BorderWidth(1), s.BorderColor(p.Danger),
 					s.TextColor(p.Danger))
 				on.OnClick(func() {
 					a.setAgentControl(true)

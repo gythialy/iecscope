@@ -14,14 +14,16 @@ const (
 // Layout, in px where MyGo takes px and in the theme's 4px spacing unit where it
 // takes Space(). The boards are drawn at these exact heights.
 const (
-	topbarHeight   = 44
-	stripHeight    = 40
-	filterHeight   = 42
-	statusHeight   = 28
-	rowHeight      = 30 // 列表行（实例/资产/命令表）
-	tableRowHeight = 24 // 数据表行（点表/账本/目录/数据集）
-	headerHeight   = 28
-	cardRadius     = 12
+	topbarHeight = 44
+	// InstanceSettingsDrawerWidth 与骨架 §5.2 的 480 一致（契约 instanceDrawerWidth）。
+	InstanceSettingsDrawerWidth = 480
+	stripHeight                 = 40
+	filterHeight                = 42
+	statusHeight                = 28
+	rowHeight                   = 30 // 列表行（实例/资产/命令表）
+	tableRowHeight              = 24 // 数据表行（点表/账本/目录/数据集）
+	headerHeight                = 28
+	cardRadius                  = 12
 
 	// 设置窗口（骨架 §1：设置是独立窗口，不是主框架内的面板）
 	settingsWindowW = 760
@@ -36,6 +38,9 @@ const (
 	settingsNavRow  = 30
 	settingsFooterH = 52
 	fieldHeight     = 30
+	btnHeight       = 30
+	btnPadX         = 12
+	btnRadius       = 6
 	fieldRadius     = 8
 	railWidth       = 72
 	inspectorWide   = 388 // 对象视图右侧详情条
@@ -55,13 +60,14 @@ const (
 	segPadX        = 12
 	segGap         = 2
 	segTrackRadius = 10
+	segMinWidth    = 64
 )
 
 // Column widths of the telegram list, in the order they are drawn.
 const (
 	colTime      = 104
 	colDir       = 38
-	colPath      = 44
+	colSeq       = 56
 	colType      = 124
 	colCause     = 92
 	colCA        = 44

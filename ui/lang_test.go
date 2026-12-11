@@ -8,15 +8,34 @@ import (
 	"strings"
 	"testing"
 
+	u "github.com/egoist/mygo/ui"
 	"github.com/gythialy/iecscope/internal/i18n"
 )
 
 // TestWindowOpensInTheDefaultLanguage pins the starting point: a window built by
-// New draws Chinese, which is what the other pane tests assert their literals in.
+// New follows the system (empty tag), which resolves to the default in tests
+// (no Tester locale set), which is what the other pane tests assert in.
 func TestWindowOpensInTheDefaultLanguage(t *testing.T) {
 	a := panelApp()
+	// The seed is the concrete default (tests stay host-independent); the
+	// System choice resolves live in language() once selected in settings,
+	// and once at startup via SeedSystemLanguage in production entry.
 	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.Default {
-		t.Fatalf("the window opens in %q, want the default %q", got, i18n.Default)
+		t.Fatalf("the window seeds %q, want the default %q", got, i18n.Default)
+	}
+	if got := a.language(); got != i18n.Default {
+		t.Fatalf("the window resolves to %q, want the default %q", got, i18n.Default)
+	}
+	// Selecting System resolves through the framework locale (pinned here).
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.SetLocale("en")
+	edit(a, func() { a.lang.Set(i18n.System) })
+	if got := a.language(); got != i18n.EN {
+		t.Fatalf("System under en locale resolves to %q, want %q", got, i18n.EN)
+	}
+	tt.SetLocale("zh")
+	if got := a.language(); got != i18n.ZH {
+		t.Fatalf("System under zh locale resolves to %q, want %q", got, i18n.ZH)
 	}
 }
 

@@ -8,7 +8,7 @@
 判据（对着规格的措辞）：
   1. field-enum  规格写 "a set of / one of / choose" → 用 ▾ 下拉
   2. field-number 规格写 "default N / 1–N / configurable" → 用宽固定的数值框
-  3. switch      规格写 "switch ... on/off" → 用 seg-small
+  3. switch      规格写 "switch ... on/off" → 用分段控件（segs-pair/segbtn）
   4. 数值框不许出现 ▾；下拉必须有 ▾
 """
 import re, sys, pathlib
@@ -108,7 +108,7 @@ def audit(path: pathlib.Path) -> list[str]:
 
         has_chev = 'class="chev"' in blk
         has_stepper = 'class="stepper"' in blk
-        has_seg = 'class="seg-small"' in blk
+        has_seg = ('segbtn' in blk or 'segs-pair' in blk)
 
         if want == 'number':
             if has_chev:

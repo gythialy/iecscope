@@ -1,25 +1,24 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>文件 · 风格 A</title>
+<title>Files · style A</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="ui.css">
 <style>
-  .filews{flex:1 1 auto;display:grid;grid-template-columns:1fr 300px;min-height:0;min-width:0;overflow:hidden;}
-  .fmain{display:flex;flex-direction:column;min-height:0;min-width:0;}
+  .filews{flex:1 1 auto;display:grid;grid-template-columns:1fr 388px;gap:12px;min-height:0;min-width:0;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
+  .fmain{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;}
   .fhead{display:flex;align-items:center;gap:8px;height:38px;flex:0 0 auto;padding:0 12px;white-space:nowrap;
          border-bottom:1px solid var(--line);background:var(--surface);}
   .fhead b{font-size:var(--fs-sm);font-weight:700;}
   .fhead .sp{flex:1 1 auto;}
   .ftbl{flex:1 1 auto;min-height:0;overflow:auto;}
-  .prog{height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden;width:120px;}
+  .prog{height:4px;border-radius:var(--r-xs);background:var(--surface-3);overflow:hidden;width:120px;}
   .prog i{display:block;height:100%;background:var(--accent);}
-  .fside{display:flex;flex-direction:column;gap:12px;padding:16px;border-left:1px solid var(--line);
-         background:var(--surface);overflow:auto;}
-  .fside .sec{padding:0;border:0;background:transparent;box-shadow:none;}
+  .fside{display:flex;flex-direction:column;gap:12px;padding:0;
+         background:var(--bg);overflow:auto;box-sizing:border-box;}
 </style>
 </head>
 <body class="light">
@@ -122,8 +121,8 @@
             <b>文件传输</b>
             <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>全部方向</span>
             <span class="sp"></span>
-            <button class="act"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>导出</button>
-            <button class="act"><svg viewBox="0 0 24 24"><path d="M4.5 7.5h15M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/></svg>清空</button>
+            <button class="btn">导出</button>
+            <button class="btn">清空</button>
           </div>
           <div class="ftbl">
             <table>
@@ -170,7 +169,7 @@
             </table>
           </div>
           <div style="flex:0 0 auto;padding:12px 14px;border-top:1px solid var(--line);
-                      background:var(--surface-2);font-size:10.5px;color:var(--text-2);">
+                      background:var(--surface-2);font-size:11px;color:var(--text-2);">
             共 8 个文件 · 完成 5 · 传输中 1 · 排队 1 · 失败 1（可续传）
           </div>
         </section>
@@ -188,8 +187,8 @@
           <div class="sec">
             <div class="sec-h" style="margin-bottom:8px"><b>当前失败</b></div>
             <div class="preview" style="margin:0">
-              <div style="color:var(--danger);font-size:10.5px">对端无响应 · 段 3 重传超时</div>
-              <div style="color:var(--text-2);font-size:10.5px">可点该行重试，不必重传整个文件。</div>
+              <div style="color:var(--danger);font-size:11px">对端无响应 · 段 3 重传超时</div>
+              <div style="color:var(--text-2);font-size:11px">可点该行重试，不必重传整个文件。</div>
             </div>
             <button class="btn" style="width:100%;margin-top:8px;justify-content:center">重试该段</button>
           </div>
@@ -198,11 +197,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

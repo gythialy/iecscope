@@ -10,9 +10,13 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/gythialy/iecscope/internal/config"
 	"github.com/gythialy/iecscope/internal/i18n"
+	"github.com/gythialy/iecscope/internal/ledger"
 )
 
 // globalSettings is the committed app-wide configuration.
@@ -43,9 +47,34 @@ type globalSettings struct {
 	AgentAllow bool
 }
 
-// defaults is the configuration a fresh install starts from: a station accepts a
-// ceiling of masters, the data root is where the app is told to write, and the
-// window opens on the system's language.
+// defaultGlobalSettings is the configuration a fresh install starts from: a
+// station accepts a ceiling of masters, the data root is where the app is
+// already writing, and the window opens on the system's language. The values
+// are the ones the rows describe (1–64 for the ceiling, 1–300 s for the
+// backoff), so a window that is opened and saved without an edit is valid.
+func defaultGlobalSettings(root string) globalSettings {
+	return globalSettings{
+		MasterCeiling: 16,
+		Reconnect:     true,
+		ReplayInit:    true,
+		Backoff:       30 * time.Second,
+		LedgerCap:     ledger.DefaultCapacity,
+		DataRoot:      root,
+		FileCap:       10,
+		Language:      i18n.System,
+	}
+}
+
+// appLogDir is where the app log lives: under the configuration root beside the
+// instances, so one directory holds everything a run wrote. A window with no
+// root gets no directory, and its log stays in memory.
+func appLogDir(root string) string {
+	if root == "" {
+		return ""
+	}
+	return filepath.Join(root, "logs")
+}
+
 // globalDraft is the window's working copy.
 type globalDraft struct {
 	open bool
@@ -105,12 +134,62 @@ func (a *App) saveSettingsWindow() {
 	case d.FileCap < 1:
 		a.settings.err = i18n.T(l, i18n.ErrFileCap)
 		return
+	case strings.TrimSpace(d.DataRoot) == "":
+		a.settings.err = i18n.T(l, i18n.ErrDataRoot)
+		return
+	}
+
+	// The data root is the one setting that reaches the disk: a new root is
+	// taken only when it is usable, and an unwritable one keeps the old value and
+	// says why (F9.6).
+	if a.instances != nil && d.DataRoot != a.instances.Root() {
+		if err := a.instances.SetRoot(d.DataRoot); err != nil {
+			a.settings.err = err.Error()
+			return
+		}
 	}
 
 	a.global = d
+	// Appearance persists beside the agent settings; a write failure keeps
+	// the in-memory choice working for this run.
+	if root := instancesRootOf(a); root != "" {
+		if cur, err := config.LoadSettings(root); err == nil {
+			cur.Language = string(d.Language)
+			cur.Theme = d.Theme
+			_ = config.SaveSettings(root, cur)
+		}
+	}
+	a.applyReconnectPolicy()
 	a.settings.committed = d
 	a.settings.err = ""
 	a.settings.open = false
 	a.bump()
-	a.setLanguage(d.Language)
+	// System (empty) resolves through the framework Locale at read time
+	// (language() in view.go); saving the default keeps the language already
+	// showing rather than flipping the window under the operator.
+	if d.Language == i18n.System {
+		a.setLanguage(a.language())
+	} else {
+		a.setLanguage(d.Language)
+	}
+	a.applyThemeMode()
+}
+
+// instancesRootOf is the config root the window writes appearance to.
+func instancesRootOf(a *App) string {
+	if a.instances == nil {
+		return ""
+	}
+	return a.instances.Root()
+}
+
+// applyReconnectPolicy pushes the committed switch and backoff onto every
+// live session, so a save takes effect without a reconnect.
+func (a *App) applyReconnectPolicy() {
+	if a.Sess != nil {
+		a.Sess.SetReconnect(a.global.Reconnect, a.global.Backoff, a.global.ReplayInit)
+	}
+	for _, s := range a.lives {
+		s.SetReconnect(a.global.Reconnect, a.global.Backoff, a.global.ReplayInit)
+	}
 }

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>概览 · 编辑态 · 风格 A</title>
+<title>Overview · edit mode · style A</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
@@ -14,7 +14,7 @@
   .kv dd{margin:0;font-size:var(--fs);min-width:0;overflow:hidden;text-overflow:ellipsis;
          white-space:nowrap;}
   .kv dd.mono{font-variant-numeric:tabular-nums;}
-  .kv .ro{font-size:10.5px;color:var(--text-2);white-space:nowrap;}
+  .kv .ro{font-size:11px;color:var(--text-2);white-space:nowrap;}
   .ov-warn b{font-weight:700;}
 </style>
 </head>
@@ -132,8 +132,8 @@
             <div class="kv"><dt>运行状态</dt><dd class="mono">listening · 已运行 1 小时 41 分</dd>
               <dd class="ro">只读</dd></div>
 
-            <div class="kv"><dt>连接</dt><dd>2 个主站在线</dd>
-              <dd class="ro">2 / 2</dd></div>
+            <div class="kv"><dt>连接</dt><dd>2 个主站已连接</dd>
+              <dd class="ro">2 个主站已连接</dd></div>
 
             <div class="kv"><dt>监听端口</dt>
               <dd><span class="inp mono">2404</span>
@@ -173,11 +173,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

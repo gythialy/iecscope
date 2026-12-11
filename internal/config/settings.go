@@ -23,6 +23,10 @@ type Settings struct {
 	MCPEnabled bool   `json:"mcp_enabled"`
 	MCPAddr    string `json:"mcp_addr"`
 	MCPControl bool   `json:"mcp_control"`
+	// Language and Theme are the appearance choices ("", "zh", "en" /
+	// "system", "light", "dark"); empty follows the system.
+	Language string `json:"language,omitempty"`
+	Theme    string `json:"theme,omitempty"`
 }
 
 // settingsFile is the on-disk shape. The version lets a later build recognise a
@@ -32,7 +36,7 @@ type settingsFile struct {
 	Settings
 }
 
-const settingsVersion = 1
+const settingsVersion = 2
 
 // AppDir is the per-OS directory that holds settings, the token and the sets.
 func AppDir() (string, error) {

@@ -46,12 +46,14 @@ const screenOf = (boardId) => {
 // this generator dropped them, so regenerating the flow page silently produced
 // boards the host cannot present.
 const head = (title) => `<!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
 </head>
 <body class="light ann-page">
 <x-dc>
@@ -59,7 +61,7 @@ const head = (title) => `<!doctype html>
 `;
 
 const foot = (right) => `
-  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">${esc(right)}</span></footer>
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">${esc(right)}</span></footer>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
@@ -83,9 +85,9 @@ const flowBoards = (c.flows || []).map((f) => {
       const seen = obs.kind === 'text' ? obs.expect : `${obs.id} ${obs.prop || ''} = ${JSON.stringify(obs.expect)}`;
       return `    <div class="ann-step">
       <div class="id">${esc(s.id)}</div>
-      <div>${esc(s.action)}<div class="ann-note mono" style="font-size:11px">${esc(s.test)}</div></div>
+      <div>${esc(s.action)}<div class="ann-note mono">${esc(s.test)}</div></div>
       <div class="state">${esc(s.from)} → ${esc(s.to)}</div>
-      <div>${esc(seen)}<div class="ann-note" style="font-size:11px">板 ${esc(s.board)}</div></div>
+      <div>${esc(seen)}<div class="ann-note">板 ${esc(s.board)}</div></div>
       <div class="ann-note">${esc(fail)}</div>
     </div>`;
     })
@@ -99,10 +101,10 @@ const flowBoards = (c.flows || []).map((f) => {
   <header class="ann-head">
     <span class="ann-chip">${esc(f.id)}</span>
     <span class="t">${esc(f.name)}</span>
-    <span class="sub">${esc(f.story)} · ${steps.length} 步${f.prototypeBoard ? ` · 原型 ${esc(f.prototypeBoard)}` : ''}</span>
+    <span class="sub">${esc(f.story)} · ${steps.length} 步${f.flowBoard ? ` · 板 ${esc(f.flowBoard)}` : ''}${f.prototypeBoard ? ` · 原型 ${esc(f.prototypeBoard)}` : ''}</span>
   </header>
   <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
-    <div class="ann-note" style="font-size:12px">路径：${chainLine}</div>
+    <div class="ann-note">路径：${chainLine}</div>
     <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
       <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
     </div>

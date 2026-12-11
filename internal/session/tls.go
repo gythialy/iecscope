@@ -49,11 +49,11 @@ func (t TLSSettings) Warning() string {
 func (t TLSSettings) Config() (*tls.Config, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: t.ServerName}
 	if t.SkipVerify {
-		// The name still travels as SNI; only the check is skipped.
+		// The name still travels as SNI; only the check is skipped. A client
+		// certificate is still loaded below: skipping the peer's check must
+		// not silently drop our own identity.
 		cfg.InsecureSkipVerify = true
-		return cfg, nil
-	}
-	if t.CAFile != "" {
+	} else if t.CAFile != "" {
 		pool, err := loadCA(t.CAFile)
 		if err != nil {
 			return nil, err

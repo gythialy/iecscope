@@ -8,19 +8,22 @@ package ui
 // is empty — so the three names below existed only as text in contract.json.
 // This file is the first place they are real.
 //
-// A caveat a reader must know, because it is the contract's defect and not this
-// file's: the trace package never produces a field called "Time tag". A CP56Time2a's
-// time is part of the "information element" hex, so S15.2's observable
-// (`Compare.Field.TimeTag`) is reachable only on a frame this test builds by hand.
-// That is recorded in docs/verification/README.md.
+// The panels are driven through the real detail pane with real bytes (mtf1,
+// shared with S17.5): the pure-function checks stay as the row arithmetic's
+// guard, and each step also asks the rendered tree for its observable — the
+// summary line, the single marked row, the refusal at the limit.
 
 import (
 	"strings"
 	"testing"
+	"time"
+
+	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/trace"
 
 	"github.com/gythialy/iecscope/internal/i18n"
+	"github.com/gythialy/iecscope/internal/ledger"
 )
 
 // field is one row of a decoded frame: the layer and the name the trace gives it.
@@ -160,4 +163,127 @@ func TestCompareWithoutFramesAsksForOne(t *testing.T) {
 func framePair1() []trace.Field {
 	first, _ := framePair()
 	return first
+}
+
+// s15RenderApp is a window on the detail pane holding the given raw frames,
+// the first selected — the same posture S17's tests use.
+func s15RenderApp(t *testing.T, frames ...[]byte) (*App, *u.Tester) {
+	t.Helper()
+	a := panelApp()
+	a.panel.Set(panelDetail)
+	for i, raw := range frames {
+		a.Rows.Append(ledger.Row{
+			Seq: uint64(i + 1), At: time.Date(2026, 12, 10, 10, 24, 31+i, 0, time.UTC),
+			Dir: ledger.Rx, Path: "1", Length: len(raw), Raw: raw,
+		})
+	}
+	a.selSeq = 1
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.Frame()
+	return a, tt
+}
+
+// TestComparePanelRendersSummaryLine is S15.1 at the surface: pinning through
+// the pane's own 对比… button draws the count line, and Compare.Summary names
+// it on the access tree.
+func TestComparePanelRendersSummaryLine(t *testing.T) {
+	first := mtf1([7]byte{0x19, 0x7B, 0x18, 0x0A, 0x41, 0x0C, 0x1A})
+	second := mtf1([7]byte{0x1A, 0x7B, 0x18, 0x0A, 0x41, 0x0C, 0x1A})
+	a, tt := s15RenderApp(t, first, second)
+
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionCompare)); err != nil {
+		t.Fatalf("pin the first frame: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionNext)); err != nil {
+		t.Fatalf("read the second frame: %v", err)
+	}
+	tt.Frame()
+
+	// The frames are pinned, so the panel is a comparison: its summary line
+	// says how many frames, how many fields, and how many differ. The id
+	// rides that line's Label, and its own words are its accessible name —
+	// the heading beside it (CompareTitle) resolves to the same catalogue
+	// words, so the line is told apart by carrying the numbers.
+	if !hasSubstr(tt.Texts(), "2 帧") {
+		t.Fatalf("the summary does not name the two frames:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	// The id resolves to the heading's words (字段对比), and both the heading
+	// and the summary line carry it — so the line is counted by carrying
+	// the numbers, not by its name alone.
+	summary := observableText(i18n.Default, ObsCompareSummary)
+	nodes := 0
+	for _, ai := range tt.AccessAll() {
+		if ai.Name == summary {
+			nodes++
+		}
+	}
+	if nodes != 2 {
+		t.Fatalf("%d nodes carry %s (heading + summary), want 2:\n%s", nodes, ObsCompareSummary, strings.Join(tt.Texts(), "\n"))
+	}
+	if !hasSubstr(tt.Texts(), "2 帧") || !hasSubstr(tt.Texts(), "处不同") {
+		t.Fatalf("the summary does not name frames, fields and differences:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	_ = a
+}
+
+// TestCompareRenderMarksOnlyTimeTag is S15.2 at the surface: exactly one row
+// carries the time-tag observable, and it is the information-element row.
+func TestCompareRenderMarksOnlyTimeTag(t *testing.T) {
+	first := mtf1([7]byte{0x19, 0x7B, 0x18, 0x0A, 0x41, 0x0C, 0x1A})
+	second := mtf1([7]byte{0x1A, 0x7B, 0x18, 0x0A, 0x41, 0x0C, 0x1A})
+	_, tt := s15RenderApp(t, first, second)
+
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionCompare)); err != nil {
+		t.Fatalf("pin the first frame: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionNext)); err != nil {
+		t.Fatalf("read the second frame: %v", err)
+	}
+	tt.Frame()
+
+	name := observableText(i18n.Default, ObsCompareTimeTag)
+	if got := countNamed(tt, name); got != 1 {
+		t.Fatalf("%d rows carry %s, want exactly the differing one:\n%s",
+			got, ObsCompareTimeTag, strings.Join(tt.Texts(), "\n"))
+	}
+}
+
+// TestCompareRenderRefusalAtLimit is S15.3 at the surface: with three frames
+// pinned (the fourth column is the one being read), the pane states the
+// limit instead of offering a fifth comparison.
+func TestCompareRenderRefusalAtLimit(t *testing.T) {
+	frames := make([][]byte, 0, 5)
+	for i := range 5 {
+		tag := [7]byte{byte(0x19 + i), 0x7B, 0x18, 0x0A, 0x41, 0x0C, 0x1A}
+		frames = append(frames, mtf1(tag))
+	}
+	a, tt := s15RenderApp(t, frames...)
+
+	// Pin three through the pane's own button, moving to the next frame
+	// between presses the way an operator would.
+	for range 3 {
+		if err := tt.Click(i18n.T(i18n.Default, i18n.ActionCompare)); err != nil {
+			t.Fatalf("pin a frame: %v", err)
+		}
+		tt.Frame()
+		if err := tt.Click(i18n.T(i18n.Default, i18n.ActionNext)); err != nil {
+			t.Fatalf("move on: %v", err)
+		}
+		tt.Frame()
+	}
+	if got := len(a.cmp); got != compareLimit-1 {
+		t.Fatalf("pinned %d frames, want %d", got, compareLimit-1)
+	}
+
+	// The refusal is drawn in place of the button, with the limit in it.
+	want := observableText(i18n.Default, ObsCompareAtLimit, compareLimit)
+	if !tt.HasText(want) {
+		t.Fatalf("the pane does not state %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
+	}
+	// And the press it replaced is gone: no 对比… button remains to push.
+	if _, ok := tt.Find(i18n.T(i18n.Default, i18n.ActionCompare)); ok {
+		t.Fatalf("the compare button is still offered at the limit:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
 }

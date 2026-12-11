@@ -101,6 +101,7 @@ type patrolForm struct {
 	running bool
 	cancel  context.CancelFunc
 	report  sim.Report
+	cycle   int
 	done    bool
 	msg     string
 }
@@ -132,7 +133,7 @@ func (a *App) simulationPanel(p palette) {
 			u.Row().Style(s.Height(30), s.NoShrink(true),
 				s.Width(s.Percent(100))).Children(func() {
 				if a.sim == nil {
-					start := u.Button(i18n.T(l, i18n.ActionStartSim)).Style(s.NoShrink(true))
+					start := btn(i18n.T(l, i18n.ActionStartSim)).Style(s.NoShrink(true))
 					start.OnClick(func() {
 						if a.simF.busy {
 							return
@@ -142,7 +143,7 @@ func (a *App) simulationPanel(p palette) {
 					})
 					return
 				}
-				stop := u.Button(i18n.T(l, i18n.ActionStopSim)).Style(s.NoShrink(true))
+				stop := btn(i18n.T(l, i18n.ActionStopSim)).Style(s.NoShrink(true))
 				stop.OnClick(func() {
 					if a.simF.busy {
 						return
@@ -199,9 +200,9 @@ func (a *App) simEditor(p palette) {
 	u.Row().Style(s.Height(30), s.NoShrink(true), s.MinHeight(30),
 		s.Width(s.Percent(100))).Children(func() {
 		kind := simKinds[a.simF.kind%len(simKinds)]
-		cycle := u.Button(simKindName(l, kind)).Style(s.NoShrink(true))
+		cycle := btn(simKindName(l, kind)).Style(s.NoShrink(true))
 		cycle.OnClick(func() { a.simF.kind = (a.simF.kind + 1) % len(simKinds) })
-		add := u.Button(i18n.T(l, i18n.ActionAddPoint)).Style(s.NoShrink(true))
+		add := btn(i18n.T(l, i18n.ActionAddPoint)).Style(s.NoShrink(true))
 		add.OnClick(func() {
 			if a.simF.busy {
 				return
@@ -287,17 +288,17 @@ func (a *App) patrolPanel(p palette) {
 		u.Row().Style(s.Height(30), s.NoShrink(true),
 			s.Width(s.Percent(100))).Children(func() {
 			if !a.patrol.running {
-				start := u.Button(i18n.T(l, i18n.ActionStartPatrol)).Style(s.NoShrink(true))
+				start := btn(i18n.T(l, i18n.ActionStartPatrol)).Style(s.NoShrink(true))
 				start.OnClick(func() { a.startPatrol() })
 				return
 			}
-			stop := u.Button(i18n.T(l, i18n.ActionStopPatrol)).Style(s.NoShrink(true))
+			stop := btn(i18n.T(l, i18n.ActionStopPatrol)).Style(s.NoShrink(true))
 			stop.OnClick(func() {
 				if a.patrol.cancel != nil {
 					a.patrol.cancel()
 				}
 			})
-			u.Text(i18n.T(l, i18n.PatrolRunning)).Style(
+			u.Text(observableText(l, ObsPatrolState, a.patrol.cycle)).Description(ObsPatrolState).Style(
 				s.FontSize(typeLabel), s.TextColor(p.Warning))
 		})
 		u.Text(i18n.T(l, i18n.PatrolExpect)).Style(
@@ -315,6 +316,9 @@ func (a *App) patrolPanel(p palette) {
 			}
 			u.Text(a.patrol.report.String()).Style(
 				s.FontSize(typeData), s.FontWeight(s.Bold), s.TextColor(ink))
+			u.Text(observableText(l, ObsPatrolFailureLog, a.patrol.report.Deviations)).Description(ObsPatrolFailureLog).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
 			u.Text(i18n.Tf(l, i18n.PatrolExitCode, a.patrol.report.Code)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 				s.SingleLine(true), s.Ellipsis("…"))
@@ -391,6 +395,9 @@ func (a *App) startSim() {
 	// F10.1's "an explicit empty answer, not silence".
 	point, perr := a.pointFromForm()
 	addr := strings.TrimSpace(a.simF.addr)
+	// The ceiling the settings page configured: a station serves at most that
+	// many masters and refuses the next one by name.
+	masters := a.global.MasterCeiling
 	a.mu.Unlock()
 	if perr != nil {
 		a.simNotice(perr.Error())
@@ -399,9 +406,10 @@ func (a *App) startSim() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	o, err := sim.Listen(ctx, sim.Options{
-		Addr:   addr,
-		CA:     uint16(ca),
-		Points: []sim.Point{point},
+		Addr:       addr,
+		CA:         uint16(ca),
+		Points:     []sim.Point{point},
+		MaxMasters: masters,
 	})
 	if err != nil {
 		cancel()
@@ -543,6 +551,7 @@ func (a *App) startPatrol() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.patrol.cancel = cancel
 	a.patrol.running = true
+	a.patrol.cycle = 0
 	a.patrol.done = false
 	a.patrol.msg = ""
 	a.patrol.log = path
@@ -554,6 +563,12 @@ func (a *App) startPatrol() {
 		Iterations: rounds,
 		Expect:     expect,
 		Log:        f,
+		OnCycle: func(n int) {
+			a.mu.Lock()
+			a.patrol.cycle = n
+			a.mu.Unlock()
+			a.redraw()
+		},
 	}
 	go func() {
 		report, perr := sim.Patrol(ctx, opts)

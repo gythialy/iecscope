@@ -278,3 +278,50 @@ func TestQueryRejectsMalformed(t *testing.T) {
 		})
 	}
 }
+
+// TestFilterPathKeepsOneConnection: the connection filter is judged on the row,
+// not the ASDU, so it keeps a frame the decoder rejected as long as it came
+// through the named link. That is what the sidebar's 只看该连接的报文 means.
+func TestFilterPathKeepsOneConnection(t *testing.T) {
+	rows := samples(t)
+	for i := range rows {
+		if i%2 == 0 {
+			rows[i].Path = "A"
+		} else {
+			rows[i].Path = "B"
+		}
+	}
+	// The last row is the one the decoder rejects; it belongs to A on purpose.
+	rows[len(rows)-1].Path = "A"
+
+	f := Filter{Paths: []string{"A"}}
+	var want []uint64
+	for _, r := range rows {
+		if r.Path == "A" {
+			want = append(want, r.Seq)
+		}
+	}
+	eq(t, "path A", kept(f, rows), want)
+
+	if (Filter{Paths: []string{"A"}}).Empty() {
+		t.Fatal("a path filter reports itself empty")
+	}
+	if !(Filter{Paths: []string{""}}).Match(rows[0]) {
+		t.Fatal("a blank path string hid a row")
+	}
+}
+
+// TestQueryPathCompiles: the sidebar writes the field, the dialog shows it, and
+// the two values are an OR like every other list field.
+func TestQueryPathCompiles(t *testing.T) {
+	f, err := Query{Path: "A, B"}.Compile()
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if !slices.Equal(f.Paths, []string{"A", "B"}) {
+		t.Fatalf("Paths = %v, want [A B]", f.Paths)
+	}
+	if !(Query{Path: "A"}).Empty() == false {
+		t.Fatal("a query holding a path reports itself empty")
+	}
+}

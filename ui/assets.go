@@ -19,8 +19,10 @@ func (a *App) assetsScreen() {
 	u.Column().Style(s.Height(s.Percent(100)), s.Width(s.Percent(100)),
 		s.Background(p.Surface), s.Gap(0)).Children(func() {
 		entries := a.datasets.Entries()
-		a.assetsTopbar(p, a.language(), len(entries))
-		a.assetsTable(p, a.language(), entries)
+		a.shell(p, func() {
+			a.assetsTopbar(p, a.language(), len(entries))
+			a.assetsTable(p, a.language(), entries)
+		})
 		a.assetsStatus(p, a.language(), len(entries))
 	})
 }
@@ -31,7 +33,7 @@ func (a *App) assetsTopbar(p palette, l i18n.Lang, count int) {
 		s.Background(p.Panel),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(14), s.Align(s.Center)).Children(func() {
-		back := u.Button(i18n.T(l, i18n.ActionBack)).Style(s.NoShrink(true))
+		back := btn(i18n.T(l, i18n.ActionBack)).Style(s.NoShrink(true))
 		back.OnClick(func() {
 			a.screen.Set(screenInstances)
 		})
@@ -40,7 +42,7 @@ func (a *App) assetsTopbar(p palette, l i18n.Lang, count int) {
 		u.Text(i18n.Tf(l, i18n.AssetsCount, count)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		u.Row().Style(s.Grow(1), s.Basis(0))
 
-		newBtn := u.PrimaryButton(i18n.T(l, i18n.ActionNewDataset)).Style(s.NoShrink(true)).
+		newBtn := primaryBtn(i18n.T(l, i18n.ActionNewDataset)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsAssetsNew))
 		newBtn.OnClick(func() {
 			a.ds.resetDraft()
@@ -117,13 +119,13 @@ func (a *App) assetsSummary(p palette, l i18n.Lang, e dataset.Entry) {
 func (a *App) assetsActions(p palette, l i18n.Lang, e dataset.Entry) {
 	u.Row().Style(s.NoShrink(true), s.Gap(4), s.Align(s.Center)).Children(func() {
 		if e.Usable() {
-			edit := u.Button(i18n.T(l, i18n.ActionEdit)).Style(s.NoShrink(true))
+			edit := btn(i18n.T(l, i18n.ActionEdit)).Style(s.NoShrink(true))
 			edit.OnClick(func() {
 				a.ds.loadDraft(e.Dataset)
 				a.screen.Set(screenDataset)
 			})
 		}
-		del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(s.NoShrink(true),
+		del := btn(i18n.T(l, i18n.ActionDelete)).Style(s.NoShrink(true),
 			s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 		del.OnClick(func() {
 			if err := a.datasets.Delete(e.Name); err != nil {

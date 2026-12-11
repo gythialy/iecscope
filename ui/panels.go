@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -117,8 +118,9 @@ const maxDeviceButtons = 8
 // connectForm keeps the connection fields as typed text: parsing happens on
 // submit so a half-typed number never becomes a parameter.
 type connectForm struct {
-	host, port, ca, oa   string
-	k, w, t0, t1, t2, t3 string
+	host, port, ca, oa string
+	k, w, cotLen       string
+	t0, t1, t2, t3     string
 
 	// proto and carrier select the transmission: IEC 104 over a socket or TLS,
 	// IEC 101 over a socket or a serial port.
@@ -152,16 +154,17 @@ func newConnectForm() connectForm {
 	q := profile.IEC101
 	line := session.DefaultSerialSettings()
 	return connectForm{
-		host: "127.0.0.1",
-		port: "2404",
-		ca:   "1",
-		oa:   "0",
-		k:    strconv.Itoa(p.K),
-		w:    strconv.Itoa(p.W),
-		t0:   seconds(p.T0),
-		t1:   seconds(p.T1),
-		t2:   seconds(p.T2),
-		t3:   seconds(p.T3),
+		host:   "127.0.0.1",
+		port:   "2404",
+		ca:     "1",
+		oa:     "0",
+		k:      strconv.Itoa(p.K),
+		w:      strconv.Itoa(p.W),
+		cotLen: strconv.Itoa(p.COTLen),
+		t0:     seconds(p.T0),
+		t1:     seconds(p.T1),
+		t2:     seconds(p.T2),
+		t3:     seconds(p.T3),
 
 		proto:   proto104,
 		carrier: carrierPlain,
@@ -311,11 +314,17 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 		bad("oa", "0–255")
 	}
 	k, w := num("k", a.form.k), num("w", a.form.w)
-	if k < 1 || k > 32767 {
+	if k <= 0 {
+		bad("k", i18n.T(l, i18n.ErrKPositive))
+	} else if k > 32767 {
 		bad("k", "1–32767")
 	}
 	if w < 1 || w > 32767 {
 		bad("w", "1–32767")
+	}
+	cotLen := num("cotLen", a.form.cotLen)
+	if cotLen != 1 && cotLen != 2 {
+		bad("cotLen", i18n.T(l, i18n.ErrCOTLen))
 	}
 	t0, t1 := num("t0", a.form.t0), num("t1", a.form.t1)
 	t2, t3 := num("t2", a.form.t2), num("t3", a.form.t3)
@@ -336,6 +345,7 @@ func (a *App) validate() (host string, port int, sp session.Params, ok bool) {
 
 	prof := profile.IEC104
 	prof.K, prof.W = k, w
+	prof.COTLen = cotLen
 	prof.T0 = time.Duration(t0) * time.Second
 	prof.T1 = time.Duration(t1) * time.Second
 	prof.T2 = time.Duration(t2) * time.Second
@@ -568,6 +578,15 @@ func (a *App) objectsTable(p palette) {
 		}
 		rows = kept
 	}
+	if q := strings.TrimSpace(a.objSearch); q != "" {
+		kept := rows[:0]
+		for _, o := range rows {
+			if strings.Contains(fmt.Sprint(o.IOA), q) {
+				kept = append(kept, o)
+			}
+		}
+		rows = kept
+	}
 	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100)), s.Background(p.Panel)).Children(func() {
 		u.Row().Style(
@@ -577,22 +596,24 @@ func (a *App) objectsTable(p palette) {
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.ObjectsTitle)).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-			u.Text(i18n.Tf(l, i18n.ObjectsCount, len(rows))).Style(
+			u.Text(i18n.Tf(l, i18n.ObjectsCount, len(rows))).Description(ObsPointsObjectCount).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			search := u.TextInput(a.textCell(&a.objSearch, "obj.search")).Style(s.Width(140), s.Height(28))
+			search.Label("objSearch")
 			u.Row().Style(s.Grow(1), s.Basis(0))
 			u.Text(i18n.T(l, i18n.StatusUTC)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			// A station's answer becomes a point table in the library (F5.5,
 			// S8.2): a dataset whose rules are empty, in the same store, so an
 			// operator has one place to look for "the devices I know".
-			save := u.Button(i18n.T(l, i18n.ActionSavePointTable)).Style(s.NoShrink(true)).
+			save := btn(i18n.T(l, i18n.ActionSavePointTable)).Style(s.NoShrink(true)).
 				Label(observableText(l, ObsActionSavePointTable))
 			save.OnClick(func() {
 				if len(rows) > 0 {
 					a.savePointTable(rows)
 				}
 			})
-			exp := u.Button(i18n.T(l, i18n.ActionExport)).Style(s.NoShrink(true))
+			exp := btn(i18n.T(l, i18n.ActionExport)).Style(s.NoShrink(true))
 			exp.OnClick(func() { a.exportCSV() })
 		})
 		// The board prints what the two buttons need to know before they are
@@ -603,6 +624,22 @@ func (a *App) objectsTable(p palette) {
 				s.FontSize(typeHint), s.TextColor(p.TextMuted),
 				s.SingleLine(true), s.Ellipsis("…"))
 		})
+		// What the last export did: the lines it wrote, or why it could not.
+		// It is the observable S30.3/S30.4 watch, so the widget carries the id
+		// and the text is the answer itself.
+		if a.exportNote != "" {
+			noteInk := p.TextMuted
+			if a.exportErr {
+				noteInk = p.Danger
+			}
+			u.Row().Style(s.Height(18), s.NoShrink(true), s.Width(s.Percent(100)),
+				s.Padding(0, 14)).Children(func() {
+				u.Text(a.exportNote).Style(
+					s.FontSize(typeHint), s.TextColor(noteInk),
+					s.SingleLine(true), s.Ellipsis("…")).
+					Description(ObsPointsExport)
+			})
+		}
 
 		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
 			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).
@@ -686,7 +723,7 @@ func (a *App) categoryList(p palette, l i18n.Lang) {
 		for i := 1; i <= 4; i++ {
 			cat := i
 			label := i18n.Tf(l, labels[i], counts[i])
-			btn := u.Button(label).Style(s.NoShrink(true))
+			btn := btn(label).Style(s.NoShrink(true))
 			if a.objCat == cat {
 				btn.Style(s.Background(p.Accent))
 			}
@@ -727,7 +764,10 @@ func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 		s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
 		s.Padding(0, 8),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).
-		Label(i18n.Tf(l, i18n.PointsRowLabel, o.IOA))
+		Label(i18n.Tf(l, i18n.PointsRowLabel, o.IOA)).
+		// The row is the widget S30.2 watches; the count it carries is one of
+		// its cells, drawn below.
+		Description(ObsPointsRowChangeCount)
 	rowBtn.OnClick(func() {
 		// The inspector reads the same press: one row is both the drawer's
 		// subject and the selected point, and two selections would disagree.
@@ -764,10 +804,16 @@ func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 		a.dataCell(p, stamp, 180)
 		a.dataCell(p, o.COT.String(), colCause)
 		// The updates count takes the slack, so the fixed columns before it keep
-		// their widths.
+		// their widths. It is the observable S30.2 watches, and it takes the
+		// accent when the newest observation changed the value: an identical
+		// repeat moves the number and not the colour.
+		updInk := p.TextMuted
+		if o.Changed {
+			updInk = p.Accent
+		}
 		u.Text(fmt.Sprint(o.Updates)).Style(
 			s.Font("monospace"), s.FontSize(typeData),
-			s.TextColor(p.TextMuted), s.Grow(1))
+			s.TextColor(updInk), s.Grow(1))
 	})
 	// A station's rows carry the force switch (F5.4, S11). It is outside the
 	// row's button so pressing it does not also open the command drawer.
@@ -834,10 +880,10 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 		}
 		u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
 			forced := a.instances.Forced(a.openID.Peek(), sel.IOA)
-			force := u.Button(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
+			force := btn(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
 			force.Disabled(func() bool { return forced })
 			force.OnClick(func() { a.setForce(sel, true) })
-			release := u.Button(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
+			release := btn(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
 			release.Disabled(func() bool { return !forced })
 			release.OnClick(func() { a.setForce(sel, false) })
 		})
@@ -900,27 +946,64 @@ func (a *App) sourceLabel(l i18n.Lang, src session.Source) string {
 	return i18n.T(l, i18n.SourceUnknown)
 }
 
-// exportCSV writes the table next to the user's home directory and reports the
-// path. A failure never leaves a half file: the writer buffers and flushes.
+// exportCSV writes the points table as CSV and reports what it wrote beside the
+// button. The file is built in memory and moved into place, so a target that
+// cannot be written leaves neither a half file nor the previous one truncated.
 func (a *App) exportCSV() {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		a.notice = err.Error()
+	l := a.language()
+	path := a.exportTarget
+	if path == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			a.setExportError(err.Error())
+			return
+		}
+		path = filepath.Join(home, fmt.Sprintf("iecscope-objects-%s.csv", time.Now().Format("20060102-150405")))
+	}
+
+	var buf bytes.Buffer
+	if err := a.Sess.Objects().WriteCSV(&buf); err != nil {
+		a.setExportError(err.Error())
 		return
 	}
-	path := filepath.Join(home, fmt.Sprintf("iecscope-objects-%s.csv", time.Now().Format("20060102-150405")))
-	f, err := os.Create(path)
-	if err != nil {
-		a.notice = err.Error()
+	// One record per line, header included: the tester's "4 lines" for a
+	// three-row table is this count.
+	lines := strings.Count(buf.String(), "\n")
+	if err := writeFileAtomic(path, buf.Bytes()); err != nil {
+		a.setExportError(i18n.Tf(l, i18n.PointsExportError, path))
 		return
 	}
-	defer func() { _ = f.Close() }()
-	if err := a.Sess.Objects().WriteCSV(f); err != nil {
-		a.notice = err.Error()
-		return
-	}
-	a.notice = i18n.Tf(a.language(), i18n.NoticeExport, path)
+	a.exportNote = i18n.Tf(l, i18n.PointsExportLines, lines)
+	a.exportErr = false
 	a.redraw()
+}
+
+// setExportError puts a failure under the export button. The line is the
+// observable S30.4 watches, so it says what failed and where.
+func (a *App) setExportError(msg string) {
+	a.exportNote = msg
+	a.exportErr = true
+	a.redraw()
+}
+
+// writeFileAtomic writes data beside path and renames it over the target: a
+// failed write removes its temporary file and leaves whatever was at path
+// untouched.
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".iecscope-export-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer func() { _ = os.Remove(name) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
 }
 
 // applyAndConnect validates the form and opens the session on a goroutine: the
@@ -939,7 +1022,11 @@ func (a *App) applyAndConnect() {
 	} else {
 		sp.Addr = fmt.Sprintf("%s:%d", host, port)
 	}
-	a.Sess.SetParams(sp)
+	// connect() dials a.link(), so the validated params land there: with an
+	// instance open, writing the fallback session would dial the old ones.
+	a.mu.Lock()
+	a.link().SetParams(sp)
+	a.mu.Unlock()
 	a.setBusy(true)
 	go a.connect()
 }

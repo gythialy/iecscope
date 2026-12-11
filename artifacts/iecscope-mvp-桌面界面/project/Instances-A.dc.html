@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>实例列表</title>
+<title>Instance list</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
@@ -14,16 +14,16 @@
   .inst-h .cnt{font-size:11.5px;color:var(--text-2);}
   .inst-h .sp{flex:1 1 auto;}
   .inst-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 320px;
-             gap:0;overflow:hidden;}
-  .inst-list{min-width:0;overflow:auto;padding:0 20px 20px;}
+             gap:12px;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
+  .inst-list{min-width:0;overflow:auto;padding:0;}
   .irow{display:grid;grid-template-columns:16px 1fr 130px 110px 90px;
-        gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r);
+        gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r-card);
         border:1px solid var(--line);background:var(--surface);margin-bottom:8px;
         box-shadow:var(--shadow);cursor:default;}
   .irow:hover{background:var(--surface-2);}
   .irow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow);}
   .irow .nm{font-size:var(--fs);font-weight:600;}
-  .irow .sub{font-size:10.5px;color:var(--text-2);margin-top:2px;}
+  .irow .sub{font-size:11px;color:var(--text-2);margin-top:2px;}
   .irow .ep{font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums;}
   .irow .stt{justify-self:start;}
   .irow .acts{display:flex;gap:4px;justify-self:end;}
@@ -33,7 +33,7 @@
   .irow .acts .ra:hover{background:var(--surface-3);color:var(--text);}
   .irow .acts .ra svg{width:13px;height:13px;fill:none;stroke:currentColor;
                       stroke-width:1.7;stroke-linecap:round;}
-  .inst-side{border-left:1px solid var(--line);background:var(--surface);overflow:auto;padding:16px;}
+  .inst-side{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:auto;padding:16px;}
   .kvrow .k{color:var(--text-2);}
 </style>
 </head>
@@ -124,7 +124,7 @@
           <h2>实例</h2>
           <span class="cnt mono">5 / 10</span>
           <span class="sp"></span>
-          <button class="btn"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg>新建实例</button>
+          <button class="btn on">新建实例</button>
         </div>
         <div class="inst-body">
           <div class="inst-list">
@@ -184,11 +184,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

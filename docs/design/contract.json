@@ -11,7 +11,7 @@
   "canvas": {
     "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
     "dir": "artifacts/iecscope-mvp-桌面界面/project",
-    "hash": "sha256:54f99dbf490f6a7893e87ea6b7065eaee2abb7bafe12f66e9c3adb444a114e4d",
+    "hash": "sha256:cdd4cc93a873f3b2daa5ae1c9a4442b5025d0087254b7961c3ebf37bc26308ab",
     "pages": [
       "style-a",
       "flows",
@@ -122,15 +122,6 @@
       ]
     },
     {
-      "id": "flow-s9",
-      "file": "Flow-S9.dc.html",
-      "page": "flows",
-      "role": "flow",
-      "features": [
-        "F12.1"
-      ]
-    },
-    {
       "id": "flow-s10",
       "file": "Flow-S10.dc.html",
       "page": "flows",
@@ -203,9 +194,11 @@
         "US9"
       ],
       "features": [
+        "F10.1",
         "F12.1",
         "F12.2",
-        "F12.5"
+        "F12.5",
+        "F13.2"
       ],
       "themes": [
         "light"
@@ -293,9 +286,11 @@
         "US1"
       ],
       "features": [
+        "F1.3",
         "F12.4",
         "F13.4",
-        "F14.1"
+        "F14.1",
+        "F5.5"
       ],
       "themes": [
         "light"
@@ -322,10 +317,14 @@
       "file": "Settings-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US18"
+      ],
       "features": [
         "F9.6",
-        "F9.5"
+        "F9.5",
+        "F9.8",
+        "F9.9"
       ],
       "themes": [
         "light"
@@ -342,7 +341,9 @@
       "file": "SettingsAppearance-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US18"
+      ],
       "features": [
         "F9.6",
         "F9.3"
@@ -362,7 +363,10 @@
       "file": "SettingsData-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US12",
+        "US18"
+      ],
       "features": [
         "F9.6",
         "F2.7",
@@ -370,7 +374,6 @@
         "F2.2",
         "F2.3",
         "F2.4",
-        "F2.5",
         "F2.6"
       ],
       "themes": [
@@ -388,7 +391,10 @@
       "file": "SettingsRecords-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US12",
+        "US18"
+      ],
       "features": [
         "F9.6",
         "F2.8",
@@ -409,7 +415,9 @@
       "file": "SettingsAgent-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US17"
+      ],
       "features": [
         "F11.12",
         "F11.13"
@@ -430,7 +438,7 @@
       "page": "app",
       "role": "screen",
       "us": [
-        "US10"
+        "US6"
       ],
       "features": [
         "F13.3",
@@ -447,7 +455,7 @@
       "page": "app",
       "role": "screen",
       "us": [
-        "US10"
+        "US4"
       ],
       "features": [
         "F13.1",
@@ -486,11 +494,16 @@
       "file": "Detail-A.dc.html",
       "page": "app",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US2",
+        "US12"
+      ],
       "features": [
         "F3.1",
         "F3.2",
-        "F3.3"
+        "F3.3",
+        "F3.4",
+        "F3.5"
       ],
       "themes": [
         "light"
@@ -508,10 +521,11 @@
       ],
       "features": [
         "F1.6",
-        "F5.2",
-        "F9.2",
         "F10.1",
-        "F10.2"
+        "F10.2",
+        "F5.2",
+        "F7.1",
+        "F9.2"
       ],
       "themes": [
         "light"
@@ -622,7 +636,8 @@
           "label": "录制",
           "source": "dt"
         }
-      ]
+      ],
+      "why": "概览编辑态交互板，由概览步（修改进入编辑态）引用"
     },
     {
       "id": "workspacea",
@@ -630,18 +645,29 @@
       "page": "style-a",
       "role": "screen",
       "us": [
-        "US1",
-        "US10"
+        "US1"
       ],
       "features": [
         "F1.1",
         "F1.2",
+        "F1.3",
+        "F1.6",
+        "F1.7",
+        "F10.1",
+        "F12.1",
+        "F2.9",
+        "F4.1",
+        "F4.4",
+        "F4.5",
+        "F4.6",
         "F5.2",
-        "F1.7"
+        "F9.1",
+        "F9.2",
+        "F9.3",
+        "F9.9"
       ],
       "themes": [
-        "light",
-        "dark"
+        "light"
       ],
       "presentation": "page",
       "fields": [
@@ -699,6 +725,10 @@
         },
         {
           "label": "将要发送",
+          "source": "board"
+        },
+        {
+          "label": "选中—执行",
           "source": "board"
         },
         {
@@ -718,11 +748,7 @@
           "source": "board"
         },
         {
-          "label": "发送",
-          "source": "board"
-        },
-        {
-          "label": "复制报文",
+          "label": "执行",
           "source": "board"
         },
         {
@@ -732,93 +758,23 @@
       ]
     },
     {
-      "id": "workspace-dark",
-      "file": "Workspace-Dark.dc.html",
-      "page": "style-a",
-      "role": "screen",
-      "presentation": "page",
-      "themes": [
-        "dark"
-      ],
-      "why": "主窗口的暗色渲染：同一块板的 .dark 一份，用来核对暗色下的对比度与层级。其他屏不出整屏暗色板，配色见 Palettes-A。",
-      "fields": [
-        {
-          "label": "时间",
-          "source": "th"
-        },
-        {
-          "label": "向",
-          "source": "th"
-        },
-        {
-          "label": "类型",
-          "source": "th"
-        },
-        {
-          "label": "COT",
-          "source": "th"
-        },
-        {
-          "label": "CA",
-          "source": "th"
-        },
-        {
-          "label": "IOA",
-          "source": "th"
-        },
-        {
-          "label": "摘要",
-          "source": "th"
-        },
-        {
-          "label": "命令类型",
-          "source": "form"
-        },
-        {
-          "label": "公共地址 CA",
-          "source": "form"
-        },
-        {
-          "label": "信息对象 IOA",
-          "source": "form"
-        },
-        {
-          "label": "命令值 SCS",
-          "source": "form"
-        },
-        {
-          "label": "限定词 QU",
-          "source": "form"
-        },
-        {
-          "label": "超时 T1",
-          "source": "form"
-        },
-        {
-          "label": "将要发送",
-          "source": "form"
-        }
-      ],
-      "features": [
-        "F1.4"
-      ]
-    },
-    {
       "id": "objectsa",
       "file": "Objects-A.dc.html",
       "page": "style-a",
       "role": "screen",
       "us": [
+        "US2",
+        "US3",
         "US4",
-        "US5"
+        "US5",
+        "US8",
+        "US12",
+        "US13",
+        "US16"
       ],
       "features": [
-        "F5.1",
-        "F5.3",
-        "F5.4",
-        "F5.5",
+        "F13.2",
         "F4.1",
-        "F4.10",
         "F4.11",
         "F4.2",
         "F4.3",
@@ -828,8 +784,12 @@
         "F4.7",
         "F4.8",
         "F4.9",
-        "F8.1",
-        "F8.2"
+        "F5.1",
+        "F5.2",
+        "F5.3",
+        "F5.4",
+        "F5.5",
+        "F8.1"
       ],
       "themes": [
         "light"
@@ -924,9 +884,19 @@
       "page": "style-a",
       "role": "screen",
       "us": [
-        "US6"
+        "US12",
+        "US15"
       ],
       "features": [
+        "F1.4",
+        "F2.1",
+        "F2.2",
+        "F2.3",
+        "F2.4",
+        "F2.6",
+        "F2.7",
+        "F2.8",
+        "F2.9",
         "F3.1",
         "F3.4",
         "F3.5",
@@ -966,11 +936,31 @@
           "source": "board"
         },
         {
+          "label": "通道",
+          "source": "board"
+        },
+        {
+          "label": "启动",
+          "source": "board"
+        },
+        {
+          "label": "参数集",
+          "source": "board"
+        },
+        {
+          "label": "录制",
+          "source": "board"
+        },
+        {
           "label": "时间",
           "source": "board"
         },
         {
           "label": "向",
+          "source": "board"
+        },
+        {
+          "label": "#",
           "source": "board"
         },
         {
@@ -990,11 +980,23 @@
           "source": "board"
         },
         {
+          "label": "打开详情",
+          "source": "board"
+        },
+        {
           "label": "帧内容",
           "source": "board"
         },
         {
           "label": "字段解析",
+          "source": "board"
+        },
+        {
+          "label": "命令结果",
+          "source": "board"
+        },
+        {
+          "label": "针对选中对象",
           "source": "board"
         }
       ]
@@ -1005,11 +1007,12 @@
       "page": "style-a",
       "role": "screen",
       "us": [
-        "US7"
+        "US15"
       ],
       "features": [
         "F6.1",
         "F6.2",
+        "F6.3",
         "F7.1"
       ],
       "themes": [
@@ -1077,12 +1080,14 @@
       "page": "style-a",
       "role": "screen",
       "us": [
-        "US8"
+        "US9",
+        "US14"
       ],
       "features": [
-        "F9.1",
-        "F9.4",
+        "F1.4",
         "F1.5",
+        "F13.4",
+        "F14.1",
         "F9.7"
       ],
       "themes": [
@@ -1160,7 +1165,9 @@
           "label": "命令类型",
           "source": "form"
         }
-      ]
+      ],
+      "why": "侧栏菜单浮层样板，由打开工作区/实例菜单的步内动作引用，不单独成步",
+      "interactive": true
     },
     {
       "id": "dynamics-spec",
@@ -1175,12 +1182,6 @@
       "page": "specs"
     },
     {
-      "id": "simulation-a",
-      "file": "Simulation-A.dc.html",
-      "role": "notes",
-      "page": "specs"
-    },
-    {
       "id": "spec-answering",
       "file": "Spec-Answering.dc.html",
       "role": "notes",
@@ -1191,6 +1192,453 @@
       "file": "Palettes-A.dc.html",
       "page": "specs",
       "role": "notes"
+    },
+    {
+      "id": "flow-s17",
+      "file": "Flow-S17.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F3.1",
+        "F3.2",
+        "F3.3",
+        "F3.5",
+        "F3.4"
+      ]
+    },
+    {
+      "id": "flow-s18",
+      "file": "Flow-S18.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F2.8",
+        "F2.9"
+      ]
+    },
+    {
+      "id": "flow-s19",
+      "file": "Flow-S19.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F2.1",
+        "F2.3",
+        "F2.4",
+        "F2.6",
+        "F2.7"
+      ]
+    },
+    {
+      "id": "flow-s20",
+      "file": "Flow-S20.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F4.3"
+      ]
+    },
+    {
+      "id": "flow-s21",
+      "file": "Flow-S21.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F4.7",
+        "F4.8",
+        "F4.9",
+        "F4.11"
+      ]
+    },
+    {
+      "id": "flow-s22",
+      "file": "Flow-S22.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F1.4",
+        "F1.5"
+      ]
+    },
+    {
+      "id": "flow-s23",
+      "file": "Flow-S23.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F1.2",
+        "F1.7"
+      ]
+    },
+    {
+      "id": "flow-s24",
+      "file": "Flow-S24.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F6.1",
+        "F6.2",
+        "F6.3"
+      ]
+    },
+    {
+      "id": "flow-s25",
+      "file": "Flow-S25.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F7.1"
+      ]
+    },
+    {
+      "id": "flow-s26",
+      "file": "Flow-S26.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F8.1",
+        "F8.2"
+      ]
+    },
+    {
+      "id": "flow-s27",
+      "file": "Flow-S27.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F10.2"
+      ]
+    },
+    {
+      "id": "flow-s28",
+      "file": "Flow-S28.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F11.12",
+        "F11.13"
+      ]
+    },
+    {
+      "id": "flow-s29",
+      "file": "Flow-S29.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F9.5",
+        "F9.6",
+        "F9.8"
+      ]
+    },
+    {
+      "id": "flow-s30",
+      "file": "Flow-S30.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F2.2",
+        "F5.2",
+        "F5.3",
+        "F13.6"
+      ]
+    },
+    {
+      "id": "wizardfailurea",
+      "file": "Wizard-Failure-A.dc.html",
+      "page": "windows",
+      "role": "screen",
+      "us": [
+        "US2",
+        "US7",
+        "US11"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "features": [
+        "F1.6",
+        "F1.3",
+        "F14.2"
+      ]
+    },
+    {
+      "id": "workspacemina",
+      "file": "Workspace-Min-1080-A.dc.html",
+      "page": "app",
+      "role": "screen",
+      "us": [
+        "US1"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "features": [
+        "F9.9"
+      ]
+    },
+    {
+      "id": "wizard2-101a",
+      "file": "Wizard2-101-A.dc.html",
+      "page": "app",
+      "role": "screen",
+      "us": [
+        "US1"
+      ],
+      "features": [
+        "F12.4",
+        "F1.3",
+        "F14.2"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "sheet",
+      "presentationWhy": "新建实例向导第 2 步，同一 sheet 的下一页",
+      "dismiss": [
+        "action.cancel",
+        "action.back"
+      ],
+      "fields": [
+        {
+          "label": "监听端口",
+          "source": "form"
+        },
+        {
+          "label": "公共地址 CA",
+          "source": "form"
+        },
+        {
+          "label": "K · 未确认帧上限",
+          "source": "form"
+        },
+        {
+          "label": "W · 确认窗口",
+          "source": "form"
+        },
+        {
+          "label": "T0 · 建链",
+          "source": "form"
+        },
+        {
+          "label": "T1 · 发送或测试",
+          "source": "form"
+        },
+        {
+          "label": "传输层安全",
+          "source": "form"
+        }
+      ]
+    },
+    {
+      "id": "workspace101a",
+      "file": "Workspace101-A.dc.html",
+      "page": "app",
+      "role": "screen",
+      "us": [
+        "US1"
+      ],
+      "features": [
+        "F1.1",
+        "F1.2",
+        "F1.3",
+        "F1.6",
+        "F1.7",
+        "F10.1",
+        "F12.1",
+        "F2.9",
+        "F4.1",
+        "F4.4",
+        "F4.5",
+        "F4.6",
+        "F5.2",
+        "F9.1",
+        "F9.2",
+        "F9.3",
+        "F9.9"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "时间",
+          "source": "board"
+        },
+        {
+          "label": "向",
+          "source": "board"
+        },
+        {
+          "label": "类型",
+          "source": "board"
+        },
+        {
+          "label": "COT",
+          "source": "board"
+        },
+        {
+          "label": "CA",
+          "source": "board"
+        },
+        {
+          "label": "IOA",
+          "source": "board"
+        },
+        {
+          "label": "摘要",
+          "source": "board"
+        },
+        {
+          "label": "命令类型",
+          "source": "board"
+        },
+        {
+          "label": "公共地址 CA",
+          "source": "board"
+        },
+        {
+          "label": "信息对象 IOA",
+          "source": "board"
+        },
+        {
+          "label": "命令值 SCS",
+          "source": "board"
+        },
+        {
+          "label": "限定词 QU",
+          "source": "board"
+        },
+        {
+          "label": "超时 T1",
+          "source": "board"
+        },
+        {
+          "label": "将要发送",
+          "source": "board"
+        },
+        {
+          "label": "总召",
+          "source": "board"
+        },
+        {
+          "label": "时钟同步",
+          "source": "board"
+        },
+        {
+          "label": "录制",
+          "source": "board"
+        },
+        {
+          "label": "连接",
+          "source": "board"
+        },
+        {
+          "label": "发送",
+          "source": "board"
+        },
+        {
+          "label": "复制报文",
+          "source": "board"
+        },
+        {
+          "label": "过程命令",
+          "source": "board"
+        }
+      ]
+    },
+    {
+      "id": "telegramsnarrowa",
+      "file": "Telegrams-Narrow-A.dc.html",
+      "page": "style-a",
+      "role": "screen",
+      "us": [
+        "US12",
+        "US15"
+      ],
+      "features": [
+        "F1.4",
+        "F2.1",
+        "F2.2",
+        "F2.3",
+        "F2.4",
+        "F2.6",
+        "F2.7",
+        "F2.8",
+        "F2.9",
+        "F3.1",
+        "F3.4",
+        "F3.5",
+        "F6.3"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "类型",
+          "source": "board"
+        },
+        {
+          "label": "原因",
+          "source": "board"
+        },
+        {
+          "label": "CA/IOA",
+          "source": "board"
+        },
+        {
+          "label": "值",
+          "source": "board"
+        },
+        {
+          "label": "品质",
+          "source": "board"
+        },
+        {
+          "label": "时标",
+          "source": "board"
+        },
+        {
+          "label": "长度",
+          "source": "board"
+        },
+        {
+          "label": "时间",
+          "source": "board"
+        },
+        {
+          "label": "向",
+          "source": "board"
+        },
+        {
+          "label": "COT",
+          "source": "board"
+        },
+        {
+          "label": "CA",
+          "source": "board"
+        },
+        {
+          "label": "IOA",
+          "source": "board"
+        },
+        {
+          "label": "摘要",
+          "source": "board"
+        },
+        {
+          "label": "帧内容",
+          "source": "board"
+        },
+        {
+          "label": "字段解析",
+          "source": "board"
+        }
+      ]
     }
   ],
   "tokens": {
@@ -1650,6 +2098,18 @@
       "go": "fieldRadius",
       "note": "输入框自身的圆角；表单行 .fld 的圆角是 0"
     },
+    "btnHeight": {
+      "value": 30,
+      "go": "btnHeight"
+    },
+    "btnPadX": {
+      "value": 12,
+      "go": "btnPadX"
+    },
+    "btnRadius": {
+      "value": 6,
+      "go": "btnRadius"
+    },
     "settingsCardWidth": {
       "value": 584,
       "go": "settingsCardWidth",
@@ -1733,6 +2193,14 @@
       "value": 700,
       "go": "settingsWindowH",
       "note": "设置窗口高；内容超出时窗口内滚动"
+    },
+    "instanceDrawerWidth": {
+      "value": 480,
+      "go": "InstanceSettingsDrawerWidth"
+    },
+    "segMinWidth": {
+      "value": 64,
+      "go": "segMinWidth"
     }
   },
   "window": {
@@ -1752,34 +2220,34 @@
   },
   "typography": {
     "title": {
-      "size": 15,
+      "size": 16,
       "weight": 650,
-      "lineHeight": 20
+      "lineHeight": 22
     },
     "body": {
-      "size": 13,
+      "size": 14,
       "weight": 400,
-      "lineHeight": 19
+      "lineHeight": 20
     },
     "data": {
-      "size": 12,
+      "size": 13,
       "weight": 400,
-      "lineHeight": 17
+      "lineHeight": 18
     },
     "caption": {
-      "size": 12.5,
+      "size": 13,
       "weight": 600,
       "lineHeight": 18
     },
     "hint": {
-      "size": 11.5,
+      "size": 12.5,
       "weight": 400,
-      "lineHeight": 16
+      "lineHeight": 17
     },
     "label": {
-      "size": 11,
+      "size": 12,
       "weight": 600,
-      "lineHeight": 15
+      "lineHeight": 16
     }
   },
   "states": [
@@ -1806,8 +2274,14 @@
     "US7",
     "US8",
     "US9",
-    "US10",
-    "US11"
+    "US11",
+    "US12",
+    "US13",
+    "US14",
+    "US15",
+    "US16",
+    "US17",
+    "US18"
   ],
   "features": [
     "F1.1",
@@ -1821,7 +2295,6 @@
     "F2.2",
     "F2.3",
     "F2.4",
-    "F2.5",
     "F2.6",
     "F2.7",
     "F2.8",
@@ -1840,7 +2313,6 @@
     "F4.7",
     "F4.8",
     "F4.9",
-    "F4.10",
     "F4.11",
     "F5.1",
     "F5.2",
@@ -1856,10 +2328,11 @@
     "F9.1",
     "F9.2",
     "F9.3",
-    "F9.4",
     "F9.5",
     "F9.6",
     "F9.7",
+    "F9.8",
+    "F9.9",
     "F10.1",
     "F10.2",
     "F11.1",
@@ -1872,20 +2345,16 @@
     "F11.8",
     "F11.9",
     "F11.10",
-    "F11.11",
     "F11.12",
     "F11.13",
-    "F11.14",
     "F12.1",
     "F12.2",
-    "F12.3",
     "F12.4",
     "F12.5",
     "F13.1",
     "F13.2",
     "F13.3",
     "F13.4",
-    "F13.5",
     "F13.6",
     "F14.1",
     "F14.2"
@@ -1930,22 +2399,6 @@
     {
       "id": "F11.10",
       "why": "审计日志文件，无界面"
-    },
-    {
-      "id": "F11.11",
-      "why": "MCP resources 与订阅，无界面"
-    },
-    {
-      "id": "F11.14",
-      "why": "MCP workflow prompts，纯文本契约"
-    },
-    {
-      "id": "F13.5",
-      "why": "从站应答策略是引擎行为，只在点面板与账本上可见"
-    },
-    {
-      "id": "F12.3",
-      "why": "retired 2026-12-07: 实例数不再受限，设置页不出现「实例上限」；只保留 104 主站上限"
     }
   ],
   "flows": [
@@ -1953,10 +2406,12 @@
       "id": "S1",
       "name": "two server instances running",
       "story": "US1",
+      "why": "The wizard's text assertions are the product contract: the subtitle, the port hint, the dataset summary and the row state are exactly what the operator reads.",
       "prototypeBoard": "wizard1a",
       "steps": [
         {
           "id": "S1.1",
+          "feature": "F12.4",
           "action": "点「新建实例」",
           "from": "none",
           "to": "draft",
@@ -1967,10 +2422,12 @@
             "expect": true
           },
           "test": "TestWizardOpensFromEmptyList",
-          "board": "wizard1a"
+          "board": "wizard1a",
+          "failure": "The entry stays enabled; a duplicate name or a taken port is caught in step 2"
         },
         {
           "id": "S1.2",
+          "feature": "F12.4",
           "action": "选 104 + 从站",
           "from": "draft",
           "to": "draft",
@@ -1981,10 +2438,12 @@
             "scope": "wizard"
           },
           "test": "TestWizardRoleBranchesFields",
-          "board": "wizard2a"
+          "board": "wizard2a",
+          "failure": "Cancel → back to none, the list unchanged"
         },
         {
           "id": "S1.3",
+          "feature": "F14.2",
           "action": "端口填 2404",
           "from": "draft",
           "to": "draft",
@@ -1995,10 +2454,12 @@
             "scope": "fieldport"
           },
           "test": "TestPortHintShowsFree",
-          "board": "wizard2a"
+          "board": "wizard2a",
+          "failure": "Taken: the field is red + \"2404 is used by RTU-1\", next disabled"
         },
         {
           "id": "S1.4",
+          "feature": "F13.4",
           "action": "选数据集「装置 A」",
           "from": "draft",
           "to": "draft",
@@ -2009,10 +2470,12 @@
             "scope": "wizard"
           },
           "test": "TestWizardSummaryCountsBlocks",
-          "board": "wizard3a"
+          "board": "wizard3a",
+          "failure": "Not chosen: defaults to an empty point table, 0 points, and it can still continue"
         },
         {
           "id": "S1.5",
+          "feature": "F12.1",
           "action": "点「保存并启动」",
           "from": "draft",
           "to": "listening",
@@ -2024,10 +2487,12 @@
             "prop": "label"
           },
           "test": "TestSaveStartsInstance",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Port taken by another process: the row reads failed + the reason, and the instance stays idle"
         },
         {
           "id": "S1.6",
+          "feature": "F12.2",
           "action": "再建 RTU-3（2405）",
           "from": "listening",
           "to": "listening",
@@ -2038,9 +2503,27 @@
             "scope": "instancerow"
           },
           "test": "TestTwoOutstationsRunIndependently",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Enter 2404 → back to the conflict state of S1.3"
+        },
+        {
+          "id": "S1.7",
+          "action": "行菜单「复制」RTU-2，改端口 2406 保存",
+          "from": "listening",
+          "to": "listening",
+          "feature": "F12.5",
+          "observable": {
+            "kind": "widget",
+            "id": "InstanceRow.RTU2copy.State",
+            "prop": "label",
+            "expect": "listening"
+          },
+          "test": "TestDuplicateInstanceStartsWithEmptyLedger",
+          "board": "instancesa",
+          "failure": "Saving the same port → refused by F14.2; with 2406 → the copy keeps RTU-2's parameters and dataset and starts with an empty ledger"
         }
-      ]
+      ],
+      "flowBoard": "flow-s1"
     },
     {
       "id": "S13",
@@ -2049,6 +2532,7 @@
       "steps": [
         {
           "id": "S13.1",
+          "feature": "F12.1",
           "action": "点实例名称进入工作区",
           "from": "none",
           "to": "ready",
@@ -2059,9 +2543,11 @@
             "expect": true
           },
           "test": "TestInstanceRowOpensWorkspaceOnClick",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Instance already deleted or unusable: the workspace does not open, a notice names it"
         }
-      ]
+      ],
+      "flowBoard": "flow-s13"
     },
     {
       "id": "S14",
@@ -2070,6 +2556,7 @@
       "steps": [
         {
           "id": "S14.1",
+          "feature": "F12.1",
           "action": "鼠标移到实例行上",
           "from": "listening",
           "to": "listening",
@@ -2080,10 +2567,12 @@
             "expect": true
           },
           "test": "TestSidebarRowActionsAppearOnHover",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Row disabled while its instance is being deleted: no actions appear"
         },
         {
           "id": "S14.2",
+          "feature": "F12.1",
           "action": "移出实例行",
           "from": "listening",
           "to": "listening",
@@ -2094,10 +2583,12 @@
             "expect": false
           },
           "test": "TestSidebarRowActionsHideWhenLeft",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Keyboard focus still inside the row: actions stay until focus leaves"
         },
         {
           "id": "S14.3",
+          "feature": "F12.1",
           "action": "鼠标移到活动连接行上",
           "from": "ready",
           "to": "ready",
@@ -2108,10 +2599,12 @@
             "expect": true
           },
           "test": "TestConnRowActionsAppearOnHover",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Connection already closed: no actions appear"
         },
         {
           "id": "S14.4",
+          "feature": "F12.1",
           "action": "悬停时副标题让位给动作按钮",
           "from": "ready",
           "to": "ready",
@@ -2122,10 +2615,12 @@
             "expect": false
           },
           "test": "TestSidebarMetaYieldsOnHover",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Row too narrow: the action buttons wrap instead of squeezing the subtitle"
         },
         {
           "id": "S14.5",
+          "feature": "F12.1",
           "action": "右键实例行",
           "from": "listening",
           "to": "listening",
@@ -2136,10 +2631,12 @@
             "expect": true
           },
           "test": "TestSidebarRowContextMenuOpens",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Menu already open on another row: the old menu closes first"
         },
         {
           "id": "S14.6",
+          "feature": "F12.1",
           "action": "右键菜单里选「删除」",
           "from": "listening",
           "to": "idle",
@@ -2150,10 +2647,12 @@
             "expect": true
           },
           "test": "TestDeleteAsksForConfirmation",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Cancel in the confirmation: nothing is deleted; deleting a running instance stops it first"
         },
         {
           "id": "S14.7",
+          "feature": "F9.2",
           "action": "连接有报文收发",
           "from": "ready",
           "to": "ready",
@@ -2164,10 +2663,12 @@
             "expect": true
           },
           "test": "TestLiveConnShowsPulse",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Reduce motion is on: the indicator does not animate (S14.9)"
         },
         {
           "id": "S14.8",
+          "feature": "F9.2",
           "action": "连接 3 秒内无任何报文",
           "from": "ready",
           "to": "ready",
@@ -2178,10 +2679,12 @@
             "expect": false
           },
           "test": "TestIdleConnStopsPulse",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "A new frame arrives: the indicator animates again"
         },
         {
           "id": "S14.9",
+          "feature": "F9.9",
           "action": "系统开启「减弱动态效果」",
           "from": "ready",
           "to": "ready",
@@ -2192,10 +2695,12 @@
             "expect": false
           },
           "test": "TestReducedMotionStopsPulse",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Setting turned off again: the animation resumes"
         },
         {
           "id": "S14.10",
+          "feature": "F9.1",
           "action": "切换视图段选到「对象」",
           "from": "listening",
           "to": "listening",
@@ -2206,10 +2711,12 @@
             "expect": "objects"
           },
           "test": "TestViewSegmentSwitches",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "The objects view has no data: it shows its empty state, not a blank pane"
         },
         {
           "id": "S14.11",
+          "feature": "F12.1",
           "action": "悬停实例行后点「停止」",
           "from": "listening",
           "to": "idle",
@@ -2221,10 +2728,12 @@
             "prop": "label"
           },
           "test": "TestHoverStopStopsInstance",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Instance already stopped: the stop button is disabled"
         },
         {
           "id": "S14.12",
+          "feature": "F9.3",
           "action": "拖拽侧栏右缘",
           "from": "listening",
           "to": "listening",
@@ -2232,13 +2741,20 @@
             "kind": "widget",
             "id": "Sidebar.Split",
             "prop": "width",
-            "expect": "≥200 且 ≤400"
+            "expect": "≥200 且 ≤400",
+            "comparator": {
+              "kind": "range",
+              "min": 200,
+              "max": 400
+            }
           },
           "test": "TestSidebarDragResizes",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Dragged past the bounds: the width clamps at 200 or 400"
         },
         {
           "id": "S14.13",
+          "feature": "F9.3",
           "action": "双击分隔条",
           "from": "listening",
           "to": "listening",
@@ -2249,10 +2765,12 @@
             "expect": 240
           },
           "test": "TestSidebarDoubleClickResetsWidth",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Already 240 wide: nothing changes (the reset is idempotent)"
         },
         {
           "id": "S14.14",
+          "feature": "F9.1",
           "action": "窗口拉窄到 1180 以下",
           "from": "listening",
           "to": "listening",
@@ -2263,10 +2781,12 @@
             "expect": true
           },
           "test": "TestToolbarOverflowAtNarrowWidth",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Widened past 1180 again: the overflow button disappears"
         },
         {
           "id": "S14.15",
+          "feature": "F4.6",
           "action": "点「发送」",
           "from": "ready",
           "to": "ready",
@@ -2277,10 +2797,12 @@
             "expect": "sending"
           },
           "test": "TestSendShowsProgress",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Not connected: the send button is disabled with the reason"
         },
         {
           "id": "S14.16",
+          "feature": "F4.6",
           "action": "收到 ACT_CON",
           "from": "ready",
           "to": "ready",
@@ -2292,10 +2814,12 @@
             "prop": "label"
           },
           "test": "TestSendSucceedsTurnsToDone",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Negative confirmation: the cause is shown and the button returns to sendable"
         },
         {
           "id": "S14.17",
+          "feature": "F4.6",
           "action": "T1 超时无确认",
           "from": "ready",
           "to": "ready",
@@ -2307,18 +2831,22 @@
             "prop": "label"
           },
           "test": "TestSendTimeoutTurnsToRetry",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Retries exhausted: a failed state with the reason, not a stuck retry"
         }
-      ]
+      ],
+      "flowBoard": "flow-s14",
+      "prototypeBoard": "sidebarmenusa"
     },
     {
       "id": "S2",
       "name": "client connects and interrogates",
       "story": "US2",
-      "why": "S2.3 与 S2.4 的文案本身就是契约：等待提示和「已确认 · 接收中」是用户判断「命令发出去了没有」的唯一依据，没有别的控件能表达这个状态。S2.2 与 S2.5 原本也写成 text，但端点和对象数是运行时数据，改成 widget 的 text 属性 + 占位符，由测试填实际值。",
+      "why": "S2.3 与 S2.4 的文案本身就是契约：等待提示和「已确认 · 接收中」是用户判断「命令发出去了没有」的唯一依据，没有别的控件能表达这个状态。S2.2 与 S2.5 原本也写成 text，但收件人芯片和对象数是运行时数据，改成 widget 的 text 属性 + 占位符，由测试填实际值。",
       "steps": [
         {
           "id": "S2.1",
+          "feature": "F1.6",
           "action": "选中实例点「连接」",
           "from": "idle",
           "to": "connecting",
@@ -2329,24 +2857,28 @@
             "expect": true
           },
           "test": "TestConnectDisablesAction",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Repeated clicks do nothing; failure within 5 s → degraded + the reason"
         },
         {
           "id": "S2.2",
+          "feature": "F1.1",
           "action": "建链成功",
           "from": "connecting",
           "to": "ready",
           "observable": {
             "kind": "widget",
-            "id": "ConnectionBar.Endpoint",
+            "id": "Command.Target",
             "prop": "text",
-            "expect": "{endpoint}"
+            "expect": "发送到 RTU-1"
           },
           "test": "TestConnectShowsEndpoint",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "STARTDT unanswered: degraded \"application layer not started · T1 timeout\", retryable"
         },
         {
           "id": "S2.3",
+          "feature": "F4.1",
           "action": "点「总召」",
           "from": "ready",
           "to": "ready",
@@ -2357,10 +2889,12 @@
             "scope": "actioninterrogate"
           },
           "test": "TestInterrogateShowsPending",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Not connected: the button is disabled and hovering explains why"
         },
         {
           "id": "S2.4",
+          "feature": "F4.1",
           "action": "ACT_CON 到达",
           "from": "ready",
           "to": "ready",
@@ -2372,10 +2906,12 @@
             "prop": "label"
           },
           "test": "TestInterrogateAckThenObjects",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Negative confirmation: the row turns red + the COT cause, the button recovers"
         },
         {
           "id": "S2.5",
+          "feature": "F4.1",
           "action": "ACT_TERM 到达",
           "from": "ready",
           "to": "ready",
@@ -2383,12 +2919,14 @@
             "kind": "widget",
             "id": "Interrogate.Result",
             "prop": "text",
-            "expect": "总召完成 · {count} 个对象"
+            "expect": "interrogation done · 38 objects · 1.2 s"
           },
           "test": "TestInterrogateTerminalSummary",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "No ACT_TERM: degraded \"interrogation not finished\", the objects received so far stay"
         }
-      ]
+      ],
+      "flowBoard": "flow-s2"
     },
     {
       "id": "S3",
@@ -2398,21 +2936,24 @@
       "steps": [
         {
           "id": "S3.1",
+          "feature": "F4.2",
           "action": "AO 行点「读取」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "id": "Points.Source.ReadBack",
             "expect": "读回",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestReadPointFallsBackToSent",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Station refuses (COT 47) or times out: the last sent value is shown, source \"last sent\", no error dialog"
         },
         {
           "id": "S3.2",
+          "feature": "F4.4",
           "action": "点 DO 行「下发」",
           "from": "ready",
           "to": "ready",
@@ -2423,10 +2964,12 @@
             "expect": true
           },
           "test": "TestCommandDrawerPrefills",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "idle / not connected: the button is disabled with the reason"
         },
         {
           "id": "S3.3",
+          "feature": "F4.5",
           "action": "填值 ON、勾 SBE、点「选择」",
           "from": "ready",
           "to": "ready",
@@ -2438,10 +2981,12 @@
             "prop": "label"
           },
           "test": "TestSelectThenExecuteGated",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Select times out after 10 s: back to unselected + \"selection expired\""
         },
         {
           "id": "S3.4",
+          "feature": "F4.6",
           "action": "点「执行」",
           "from": "ready",
           "to": "ready",
@@ -2449,13 +2994,15 @@
             "kind": "widget",
             "id": "CommandDrawer.Result",
             "prop": "text",
-            "expect": "执行{outcome} · COT {cot}"
+            "expect": "executed · ACT_CON positive"
           },
           "test": "TestExecutePositiveConfirm",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Negative confirmation: the drawer is red + the COT cause, the value unchanged"
         },
         {
           "id": "S3.5",
+          "feature": "F4.4",
           "action": "关闭抽屉",
           "from": "ready",
           "to": "ready",
@@ -2466,9 +3013,11 @@
             "expect": "ON"
           },
           "test": "TestDrawerClosesKeepingValue",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Execute times out: \"no confirmation · T1\" + retry, the UI is never locked"
         }
-      ]
+      ],
+      "flowBoard": "flow-s3"
     },
     {
       "id": "S4",
@@ -2478,6 +3027,7 @@
       "steps": [
         {
           "id": "S4.1",
+          "feature": "F10.1",
           "action": "两个外部主站先后连上",
           "from": "listening",
           "to": "listening",
@@ -2485,13 +3035,15 @@
             "kind": "widget",
             "id": "InstanceRow.Masters",
             "prop": "text",
-            "expect": "{count} 个主站已连接"
+            "expect": "2 masters connected"
           },
           "test": "TestOutstationTracksMasterCount",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Malformed frame: the ledger marks it red and the instance stays up; the 17th connection: refused with the ceiling stated"
         },
         {
           "id": "S4.2",
+          "feature": "F10.1",
           "action": "主站 A 总召",
           "from": "listening",
           "to": "listening",
@@ -2502,25 +3054,29 @@
             "scope": "outstation"
           },
           "test": "TestOutstationAnswersPerTypeBlock",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "An empty point table: answers an empty ASDU (0 objects), never silence"
         },
         {
           "id": "S4.3",
+          "feature": "F5.4",
           "action": "主站 A 下发 DO 命令",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "id": "Points.Source.Master",
             "expect": "主站 A 写入",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestMasterWritePinsPoint",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Undefined IOA: negative confirmation COT 47, the ledger marks it red, the point table unchanged"
         },
         {
           "id": "S4.4",
+          "feature": "F10.1",
           "action": "主站 B 断开",
           "from": "listening",
           "to": "listening",
@@ -2528,12 +3084,14 @@
             "kind": "widget",
             "id": "InstanceRow.Masters",
             "prop": "text",
-            "expect": "{count} 个主站"
+            "expect": "1 master connected"
           },
           "test": "TestMasterDisconnectKeepsOthers",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Master B drops abnormally: the error counter rises, master A and the rules keep running"
         }
-      ]
+      ],
+      "flowBoard": "flow-s4"
     },
     {
       "id": "S5",
@@ -2543,6 +3101,7 @@
       "steps": [
         {
           "id": "S5.1",
+          "feature": "F13.2",
           "action": "点「启动」",
           "from": "idle",
           "to": "listening",
@@ -2550,27 +3109,31 @@
             "kind": "widget",
             "id": "InstanceRules.Running",
             "prop": "text",
-            "expect": "运行中 {count} 条"
+            "expect": "2 running"
           },
           "test": "TestStartRunsRules",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Port taken: failed + the reason, never listening"
         },
         {
           "id": "S5.2",
+          "feature": "F13.2",
           "action": "等 2 个周期",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "id": "Points.Source.Rule",
             "expect": "规则",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestRuleTicksEmitSpontaneous",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "No master connected: the rules still run, only the spontaneous frames are absent"
         }
-      ]
+      ],
+      "flowBoard": "flow-s5"
     },
     {
       "id": "S6",
@@ -2580,6 +3143,7 @@
       "steps": [
         {
           "id": "S6.1",
+          "feature": "F13.1",
           "action": "数据集编辑器加 AI 块 0–5 → M_ME_NA_1",
           "from": "none",
           "to": "editing",
@@ -2591,10 +3155,12 @@
             "prop": "label"
           },
           "test": "TestDatasetEditorAddsBlock",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "IOA overlaps an existing block of the category: marked in place"
         },
         {
           "id": "S6.2",
+          "feature": "F13.2",
           "action": "加 DI 块 1001–1010 与「2s 翻转」规则",
           "from": "editing",
           "to": "editing",
@@ -2605,10 +3171,12 @@
             "scope": "dataseteditor"
           },
           "test": "TestDatasetRuleBatch",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "The same type is not contiguous: save disabled + \"1006's `M_SP_NA_1` is split from 1002–1005\""
         },
         {
           "id": "S6.3",
+          "feature": "F13.3",
           "action": "保存为「装置 A」",
           "from": "editing",
           "to": "none",
@@ -2616,13 +3184,15 @@
             "kind": "widget",
             "id": "Assets.Summary",
             "prop": "text",
-            "expect": "装置 A · {categories} 类 {points} 点 · {blocks} 块 · {rules} 条规则"
+            "expect": "device A · 4 categories, 12 points · 3 blocks · 2 rules"
           },
           "test": "TestDatasetSavedToLibrary",
-          "board": "assetsa"
+          "board": "assetsa",
+          "failure": "Duplicate name: confirm overwrite or rename"
         },
         {
           "id": "S6.4",
+          "feature": "F13.4",
           "action": "新建实例拷贝「装置 A」，之后改库里的它",
           "from": "draft",
           "to": "listening",
@@ -2633,17 +3203,21 @@
             "scope": "instancesettings"
           },
           "test": "TestDatasetCopyNotFollowed",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Cancel the re-import: the point table and values stay as they were"
         }
-      ]
+      ],
+      "flowBoard": "flow-s6"
     },
     {
       "id": "S7",
       "name": "profile reuse with conflict interception",
       "story": "US7",
+      "why": "The conflict copy is the contract: the refused port message and the updated summary are the only observable results of applying a profile.",
       "steps": [
         {
           "id": "S7.1",
+          "feature": "F14.1",
           "action": "实例设置「应用配置…」",
           "from": "idle",
           "to": "idle",
@@ -2654,10 +3228,12 @@
             "scope": "instancesettings"
           },
           "test": "TestProfileAppliedToInstance",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Empty library: the entry is disabled + \"save a profile first\""
         },
         {
           "id": "S7.2",
+          "feature": "F14.2",
           "action": "选端口 2404 的配置给第二实例",
           "from": "idle",
           "to": "idle",
@@ -2668,10 +3244,12 @@
             "scope": "fieldport"
           },
           "test": "TestPortConflictRejectedInline",
-          "board": "wizard2a"
+          "board": "wizard2a",
+          "failure": "The same `/dev/tty.*` serial device is refused the same way"
         },
         {
           "id": "S7.3",
+          "feature": "F14.1",
           "action": "改端口 2405 再应用",
           "from": "idle",
           "to": "idle",
@@ -2682,17 +3260,21 @@
             "scope": "instancesettings"
           },
           "test": "TestProfileAppliedAfterPortFix",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Saving a duplicate port: the save is refused naming the conflicting instance"
         }
-      ]
+      ],
+      "flowBoard": "flow-s7"
     },
     {
       "id": "S8",
       "name": "client point table imported from the station",
       "story": "US8",
+      "why": "The imported point table is shown as text: block headings and counts are what acceptance reads, and no widget property carries that grouping.",
       "steps": [
         {
           "id": "S8.1",
+          "feature": "F5.1",
           "action": "连上被测站并总召",
           "from": "ready",
           "to": "ready",
@@ -2704,10 +3286,12 @@
             "prop": "label"
           },
           "test": "TestPointsGroupedByTypeBlock",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "No answer from the station: the panel shows its empty state and no empty point table is built"
         },
         {
           "id": "S8.2",
+          "feature": "F5.5",
           "action": "点「保存为点表」",
           "from": "ready",
           "to": "ready",
@@ -2718,10 +3302,12 @@
             "scope": "assets"
           },
           "test": "TestPointTableSavedFromInterrogation",
-          "board": "assetsa"
+          "board": "assetsa",
+          "failure": "0 points: the button is disabled"
         },
         {
           "id": "S8.3",
+          "feature": "F5.5",
           "action": "新建 client 实例时选该点表",
           "from": "draft",
           "to": "draft",
@@ -2732,10 +3318,12 @@
             "scope": "wizard"
           },
           "test": "TestWizardImportsPointTable",
-          "board": "wizard3a"
+          "board": "wizard3a",
+          "failure": "Not chosen: the panel is built dynamically from received frames"
         },
         {
           "id": "S8.4",
+          "feature": "F5.5",
           "action": "连上并总召",
           "from": "ready",
           "to": "ready",
@@ -2747,10 +3335,12 @@
             "prop": "label"
           },
           "test": "TestPointsMarkUnknownIOA",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Missing points on the station: the row shows \"—\", the row is never deleted"
         },
         {
           "id": "S8.5",
+          "feature": "F5.5",
           "action": "导入一张格式错的 CSV",
           "from": "draft",
           "to": "draft",
@@ -2761,39 +3351,22 @@
             "scope": "wizard"
           },
           "test": "TestCsvImportRejectsBadType",
-          "board": "wizard3a"
+          "board": "wizard3a",
+          "failure": "Interleaved type blocks: \"1006's `M_SP_NA_1` is split from 1002–1005\", the import disabled"
         }
-      ]
-    },
-    {
-      "id": "S9",
-      "name": "no instance ceiling",
-      "story": "US10",
-      "steps": [
-        {
-          "id": "S9.1",
-          "action": "已有多个实例时点「新建实例」",
-          "from": "none",
-          "to": "draft",
-          "observable": {
-            "kind": "widget",
-            "id": "Wizard.Step1.Protocol",
-            "prop": "visible",
-            "expect": true
-          },
-          "test": "TestCreateNotBlockedByCount",
-          "board": "instancesa"
-        }
-      ]
+      ],
+      "flowBoard": "flow-s8"
     },
     {
       "id": "S10",
       "name": "101 serial session against a field device",
       "story": "US11",
+      "why": "The serial parameters and the wizard subtitle are the contract for a serial session; no widget property expresses which fields appear.",
       "prototypeBoard": "wizard1a",
       "steps": [
         {
           "id": "S10.1",
+          "feature": "F1.3",
           "action": "新建实例，选 101 + 主站",
           "from": "none",
           "to": "draft",
@@ -2804,10 +3377,12 @@
             "scope": "wizard"
           },
           "test": "TestWizardShowsSerialFields",
-          "board": "wizard2a"
+          "board": "wizard2-101a",
+          "failure": "No serial device found: the drop-down is empty and reads \"no serial port found; a TCP carrier is also possible\""
         },
         {
           "id": "S10.2",
+          "feature": "F1.3",
           "action": "设备选 /dev/tty.usbserial-1420",
           "from": "draft",
           "to": "draft",
@@ -2818,10 +3393,12 @@
             "scope": "fieldserial"
           },
           "test": "TestSerialDeviceSelected",
-          "board": "wizard2a"
+          "board": "wizard2-101a",
+          "failure": "Taken by another instance: red + \"used by RTU-3\", next disabled"
         },
         {
           "id": "S10.3",
+          "feature": "F1.3",
           "action": "9600 / 8 / E / 1，非平衡，链路地址 1",
           "from": "draft",
           "to": "draft",
@@ -2832,10 +3409,12 @@
             "scope": "wizard"
           },
           "test": "TestSerialSummary",
-          "board": "wizard3a"
+          "board": "wizard2-101a",
+          "failure": "An illegal combination (e.g. 0 stop bits): refused in place"
         },
         {
           "id": "S10.4",
+          "feature": "F1.3",
           "action": "保存并启动",
           "from": "draft",
           "to": "ready",
@@ -2847,10 +3426,12 @@
             "prop": "label"
           },
           "test": "TestSerialSessionReady",
-          "board": "workspacea"
+          "board": "workspace101a",
+          "failure": "The device cannot open: failed + the OS reason (busy / permission); open but unanswered: degraded \"T1 timeout · no link confirmation\""
         },
         {
           "id": "S10.5",
+          "feature": "F4.1",
           "action": "点「总召」",
           "from": "ready",
           "to": "ready",
@@ -2862,9 +3443,11 @@
             "prop": "label"
           },
           "test": "TestSerialInterrogation",
-          "board": "workspacea"
+          "board": "workspace101a",
+          "failure": "The device answers negatively: red in the row + the reason; a checksum-error frame: the ledger marks it red and does not advance"
         }
-      ]
+      ],
+      "flowBoard": "flow-s10"
     },
     {
       "id": "S11",
@@ -2873,21 +3456,24 @@
       "steps": [
         {
           "id": "S11.1",
+          "feature": "F5.4",
           "action": "AI-1 行点「强制」填 12.5",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "id": "Points.Source.Force",
             "expect": "强制",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestForcePinsValue",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Out of the type's range: marked in place, not submitted"
         },
         {
           "id": "S11.2",
+          "feature": "F5.4",
           "action": "DI-1 行点「强制」选 1",
           "from": "listening",
           "to": "listening",
@@ -2898,24 +3484,28 @@
             "expect": true
           },
           "test": "TestForceDiBoolean",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "There is no other value, so an illegal input cannot exist"
         },
         {
           "id": "S11.3",
+          "feature": "F5.4",
           "action": "点「取消强制」",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "id": "Points.Source.ForceReleased",
             "expect": "规则",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestForceReleased",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "The rule was deleted meanwhile: the force is released and the row says the rule is gone"
         }
-      ]
+      ],
+      "flowBoard": "flow-s11"
     },
     {
       "id": "S12",
@@ -2925,6 +3515,7 @@
       "steps": [
         {
           "id": "S12.1",
+          "feature": "F9.7",
           "action": "实例设置改数据目录",
           "from": "idle",
           "to": "idle",
@@ -2932,13 +3523,19 @@
             "kind": "widget",
             "id": "InstanceSettings.DataDir",
             "prop": "text",
-            "expect": "*-{id}"
+            "expect": "ends with inst-2",
+            "comparator": {
+              "kind": "suffix",
+              "value": "inst-2"
+            }
           },
           "test": "TestInstanceDirChanged",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Unwritable directory: an error in place, the old directory kept"
         },
         {
           "id": "S12.2",
+          "feature": "F12.1",
           "action": "重启应用",
           "from": "none",
           "to": "idle",
@@ -2950,18 +3547,22 @@
             "prop": "label"
           },
           "test": "TestRestartRestoresIdle",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Corrupt configuration: that instance is marked unusable, the others are unaffected"
         }
-      ]
+      ],
+      "flowBoard": "flow-s12",
+      "prototypeBoard": "overviewedita"
     },
     {
       "id": "S15",
       "name": "two frames compared field by field",
-      "story": "US10",
-      "why": "S13.2 is the acceptance F3.4 writes: two frames differing only in the time tag mark only the time tag. The comparison keys a field by (layer, name, occurrence) rather than by name, because a frame repeats IOA in every group member and name alone would pair the wrong ones. A field a frame does not have is an em dash, not a difference: a shorter frame is not a different value.",
+      "story": "US2",
+      "why": "S15.2 is the acceptance F3.4 writes: two frames differing only in the time tag mark only the time tag. The comparison keys a field by (layer, name, occurrence) rather than by name, because a frame repeats IOA in every group member and name alone would pair the wrong ones. A field a frame does not have is an em dash, not a difference: a shorter frame is not a different value.",
       "steps": [
         {
           "id": "S15.1",
+          "feature": "F3.4",
           "action": "详情页点「对比…」把当前帧固定下来",
           "from": "idle",
           "to": "idle",
@@ -2972,10 +3573,12 @@
             "expect": "对比 2 帧"
           },
           "test": "TestComparePanelRendersTheColumns",
-          "board": "detaila"
+          "board": "detaila",
+          "failure": "No frame selected: the compare entry is disabled"
         },
         {
           "id": "S15.2",
+          "feature": "F3.4",
           "action": "再固定一帧，两帧只有时标不同",
           "from": "idle",
           "to": "idle",
@@ -2983,13 +3586,19 @@
             "kind": "widget",
             "id": "Compare.Field.TimeTag",
             "prop": "marked",
-            "expect": "only the time tag is marked"
+            "expect": "only the time tag is marked",
+            "comparator": {
+              "kind": "equals",
+              "value": true
+            }
           },
           "test": "TestCompareMarksOnlyTheFieldThatDiffers",
-          "board": "detaila"
+          "board": "detaila",
+          "failure": "The two frames are identical: a notice says so instead of showing no marks"
         },
         {
           "id": "S15.3",
+          "feature": "F3.4",
           "action": "固定第五帧",
           "from": "idle",
           "to": "idle",
@@ -2997,21 +3606,29 @@
             "kind": "text",
             "id": "Compare.AtLimit",
             "scope": "detail",
-            "expect": "最多同时对比 4 帧"
+            "expect": "最多同时对比 4 帧",
+            "comparator": {
+              "kind": "lte",
+              "value": 4,
+              "unit": "frames"
+            }
           },
           "test": "TestCompareLimitIsFour",
-          "board": "detaila"
+          "board": "detaila",
+          "failure": "At the limit already: the same notice stays (idempotent)"
         }
-      ]
+      ],
+      "flowBoard": "flow-s15"
     },
     {
       "id": "S16",
       "name": "a block's range, its initial values and its own rule",
       "story": "US4",
-      "why": "S14.1's names survive a widening because the range is rebuilt from (name, value, quality, rule) of the addresses it still covers — a shift would move what the operator typed to addresses they never meant. S14.2 refuses a value where it is typed (F13.1's 就地红框) instead of at save: a refusal four screens later cannot be connected to a keystroke. S14.3 is the narrower batch — one block's points get a rule while the category's other block does not — and every rule carries its own point's address, or the whole batch would move the last one.",
+      "why": "S16.1's names survive a widening because the range is rebuilt from (name, value, quality, rule) of the addresses it still covers — a shift would move what the operator typed to addresses they never meant. S14.2 refuses a value where it is typed (F13.1's 就地红框) instead of at save: a refusal four screens later cannot be connected to a keystroke. S14.3 is the narrower batch — one block's points get a rule while the category's other block does not — and every rule carries its own point's address, or the whole batch would move the last one.",
       "steps": [
         {
           "id": "S16.1",
+          "feature": "F13.1",
           "action": "点块的「改块」，把范围从 1–10 改成 1–12",
           "from": "idle",
           "to": "idle",
@@ -3022,10 +3639,12 @@
             "expect": "12 points"
           },
           "test": "TestRetypeBlockKeepsTheNamesItStillCovers",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "The widened range overlaps another block: refused in place, naming the block"
         },
         {
           "id": "S16.2",
+          "feature": "F13.1",
           "action": "在点行初值里输入类型装不下的值",
           "from": "idle",
           "to": "idle",
@@ -3036,10 +3655,12 @@
             "expect": "就地拒绝，原值不变"
           },
           "test": "TestInitialValueRefusedInPlace",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "A legal value: accepted and the row updates"
         },
         {
           "id": "S16.3",
+          "feature": "F13.2",
           "action": "点「本块套规则」",
           "from": "idle",
           "to": "idle",
@@ -3047,12 +3668,1023 @@
             "kind": "widget",
             "id": "DatasetEditor.BlockRule",
             "prop": "label",
-            "expect": "this block's points carry rules, the other block's do not"
+            "expect": "this block's points carry rules, the other block's do not",
+            "comparator": {
+              "kind": "equals",
+              "value": "rule applied to this block only"
+            }
           },
           "test": "TestBlockRuleTouchesOnlyItsOwnBlock",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "The block is empty: the entry is disabled, there is nothing to apply to"
         }
-      ]
+      ],
+      "flowBoard": "flow-s16"
+    },
+    {
+      "id": "S17",
+      "name": "locate a frame's byte offset",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S17.1",
+          "feature": "F3.1",
+          "action": "账本里打开一帧",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "FrameDetail.LinkLayer",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestFrameDetailLinkLayer",
+          "board": "detaila",
+          "failure": "A truncated frame: a partial tree plus the first failing offset"
+        },
+        {
+          "id": "S17.2",
+          "feature": "F3.2",
+          "action": "展开 ASDU 头",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "FrameDetail.AsduHeader",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestFrameDetailAsduHeader",
+          "board": "detaila",
+          "failure": "The object count disagrees with the payload: the point where they diverge is marked"
+        },
+        {
+          "id": "S17.3",
+          "feature": "F3.3",
+          "action": "展开一个信息对象",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "FrameDetail.Object.1",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestFrameDetailObjectExpands",
+          "board": "detaila",
+          "failure": "An unknown type degrades to raw bytes, labelled unknown"
+        },
+        {
+          "id": "S17.4",
+          "feature": "F3.5",
+          "action": "把一帧的十六进制粘进随手解析",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "HexInput.Tree",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestAdHocHexDissects",
+          "board": "detaila",
+          "failure": "An odd number of hex characters: flagged in place"
+        },
+        {
+          "id": "S17.5",
+          "feature": "F3.4",
+          "action": "与原帧对比",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Compare.Field.TimeTag",
+            "prop": "marked",
+            "expect": true
+          },
+          "test": "TestCompareMarksOnlyDiff",
+          "board": "detaila",
+          "failure": "A fifth window: refused with the limit stated"
+        }
+      ],
+      "flowBoard": "flow-s17"
+    },
+    {
+      "id": "S18",
+      "name": "record and replay a session",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S18.1",
+          "feature": "F2.8",
+          "action": "录制两分钟，然后停止",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Recording.Status",
+            "prop": "text",
+            "expect": "saved: captures/session-20261210.iecs"
+          },
+          "test": "TestRecordingWritesCapture",
+          "board": "telegramsa",
+          "failure": "Disk full: recording stops with a clear message and never drops frames silently"
+        },
+        {
+          "id": "S18.2",
+          "feature": "F2.9",
+          "action": "打开录制并回放",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Replay.FrameCount",
+            "prop": "text",
+            "expect": "137 frames"
+          },
+          "test": "TestReplayFrameCountMatches",
+          "board": "telegramsa",
+          "failure": "An unknown file version or a truncated tail: a warning, replay up to the last complete frame"
+        },
+        {
+          "id": "S18.3",
+          "feature": "F2.9",
+          "action": "回放中点一条命令",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Command.Send",
+            "prop": "disabled",
+            "expect": true
+          },
+          "test": "TestCommandRefusedDuringReplay",
+          "board": "workspacea",
+          "failure": "Replay ends: the command controls become usable again"
+        }
+      ],
+      "flowBoard": "flow-s18"
+    },
+    {
+      "id": "S19",
+      "name": "the ledger and its filters",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S19.1",
+          "feature": "F2.1",
+          "action": "等报文进来",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.Row.1",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestLedgerAppendsRows",
+          "board": "telegramsa",
+          "failure": "An unknown type: `0xNN` in the type column and the first 8 bytes as hex"
+        },
+        {
+          "id": "S19.2",
+          "feature": "F2.3",
+          "action": "暂停后再恢复",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.PausedCounter",
+            "prop": "text",
+            "expect": "3"
+          },
+          "test": "TestPauseCountsThenInserts",
+          "board": "telegramsa",
+          "failure": "Frames arriving while paused are not lost: the counter equals the rows inserted on resume; clearing asks for confirmation"
+        },
+        {
+          "id": "S19.3",
+          "feature": "F2.4",
+          "action": "选中三行，按 hex 复制",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.Copy",
+            "prop": "text",
+            "expect": "68 01 06 00 01 00 64 01 06 00 2B 00 00 00"
+          },
+          "test": "TestCopySelectedRowsAsHex",
+          "board": "telegramsa",
+          "failure": "Empty selection copies the current row"
+        },
+        {
+          "id": "S19.4",
+          "feature": "F2.6",
+          "action": "按 CA 与 IOA 过滤",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Filter.HitCount",
+            "prop": "text",
+            "expect": "7"
+          },
+          "test": "TestFilterByCaAndIoa",
+          "board": "telegramsa",
+          "failure": "Non-numeric input: flagged, the filter is not applied"
+        },
+        {
+          "id": "S19.5",
+          "feature": "F2.7",
+          "action": "让账本超过上限",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.Dropped",
+            "prop": "text",
+            "expect": "512"
+          },
+          "test": "TestLedgerCeilingDropsOldest",
+          "board": "telegramsa",
+          "failure": "Clearing asks for confirmation"
+        },
+        {
+          "id": "S19.6",
+          "feature": "F2.1",
+          "action": "窄窗展开底部检查器条",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.Row.1",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestLedgerKeepsItsColumnsAndDropsTheInspectorWhenNarrow",
+          "board": "telegramsnarrowa",
+          "failure": "An unknown type: `0xNN` in the type column and the first 8 bytes as hex"
+        }
+      ],
+      "flowBoard": "flow-s19"
+    },
+    {
+      "id": "S20",
+      "name": "clock sync and clock read",
+      "story": "US13",
+      "steps": [
+        {
+          "id": "S20.1",
+          "feature": "F4.3",
+          "action": "同步时钟（站端偏 3 分钟）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "ClockSync.Result",
+            "prop": "text",
+            "expect": "偏差 ≤ 500 ms（实测 120 ms）",
+            "comparator": {
+              "kind": "lte",
+              "value": 500,
+              "unit": "ms"
+            }
+          },
+          "test": "TestClockSyncConverges",
+          "board": "flow-s20",
+          "failure": "The station refuses: the COT cause is shown on the result line"
+        },
+        {
+          "id": "S20.2",
+          "feature": "F4.3",
+          "action": "读取站端时钟",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "id": "ClockRead.Result",
+            "expect": "站端 2026-12-10 18:30:00 · 偏差 120 ms",
+            "scope": "clockdrawer"
+          },
+          "test": "TestClockReadShowsDeviation",
+          "board": "flow-s20",
+          "failure": "A timeout is stated; the UI never locks"
+        }
+      ],
+      "flowBoard": "flow-s20"
+    },
+    {
+      "id": "S21",
+      "name": "counters, parameters, monitoring telegram, manual hex",
+      "story": "US13",
+      "steps": [
+        {
+          "id": "S21.1",
+          "feature": "F4.7",
+          "action": "请求电度量（QCC 冻结）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Counters.Summary",
+            "prop": "text",
+            "expect": "3 points · match each frame",
+            "comparator": {
+              "kind": "count",
+              "value": 3
+            }
+          },
+          "test": "TestCounterInterrogationSums",
+          "board": "objectsa",
+          "failure": "Negative confirmation or invalid QCC: the cause is stated"
+        },
+        {
+          "id": "S21.2",
+          "feature": "F4.8",
+          "action": "写参数阈值后读回",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Params.Readback",
+            "prop": "text",
+            "expect": "threshold = 12.5"
+          },
+          "test": "TestParameterWriteReadBack",
+          "board": "objectsa",
+          "failure": "A non-parameter object is refused with the reason"
+        },
+        {
+          "id": "S21.3",
+          "feature": "F4.8",
+          "action": "激活参数集（P_AC）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Params.ActivateResult",
+            "prop": "text",
+            "expect": "activated · ACT_CON"
+          },
+          "test": "TestParameterActivation",
+          "board": "objectsa",
+          "failure": "Timeout or negative confirmation: stated, never locked"
+        },
+        {
+          "id": "S21.4",
+          "feature": "F4.9",
+          "action": "反向发一条监控报文",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "id": "ReverseSend.Detail",
+            "expect": "M_SP_TA_1 · IOA 1001 · COT spontaneous · value 1",
+            "scope": "telegrams"
+          },
+          "test": "TestReverseMonitoringSend",
+          "board": "objectsa",
+          "failure": "A type that cannot travel in this direction is refused in place"
+        },
+        {
+          "id": "S21.5",
+          "feature": "F4.11",
+          "action": "粘贴一帧 hex 并发送",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "id": "Ledger.LastRow",
+            "expect": "68 01 06 00 01 00 2D 01 06 00",
+            "scope": "telegrams"
+          },
+          "test": "TestManualHexByteExact",
+          "board": "objectsa",
+          "failure": "Invalid hex: refused with the failing offset named"
+        }
+      ],
+      "flowBoard": "flow-s21"
+    },
+    {
+      "id": "S22",
+      "name": "link/application parameters and saved sets",
+      "story": "US14",
+      "steps": [
+        {
+          "id": "S22.1",
+          "feature": "F1.4",
+          "action": "把 K 设为 0 并提交",
+          "from": "draft",
+          "to": "draft",
+          "observable": {
+            "kind": "widget",
+            "id": "Params.K",
+            "prop": "error",
+            "expect": "K 必须大于 0"
+          },
+          "test": "TestParamKZeroRefused",
+          "board": "instancesettingsa",
+          "failure": "T0 > T1 or an out-of-range field size: same refusal"
+        },
+        {
+          "id": "S22.2",
+          "feature": "F1.4",
+          "action": "改 COT 尺寸后发帧",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.LastLength",
+            "prop": "text",
+            "expect": "23 bytes"
+          },
+          "test": "TestCotSizeChangesFrameLength",
+          "board": "telegramsa",
+          "failure": "An illegal COT size: refused in place, the old value kept"
+        },
+        {
+          "id": "S22.3",
+          "feature": "F1.5",
+          "action": "存名为参数集并重启应用",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "text",
+            "id": "ProfileLib.Entry",
+            "expect": "现场 A · 已保存",
+            "scope": "profiles"
+          },
+          "test": "TestProfileSetSurvivesRestart",
+          "board": "instancesettingsa",
+          "failure": "Same-name save asks for confirmation before overwriting"
+        },
+        {
+          "id": "S22.4",
+          "feature": "F1.5",
+          "action": "删除正在使用的参数集",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "id": "ProfileLib.Delete",
+            "prop": "disabled",
+            "expect": true
+          },
+          "test": "TestDeletingActiveSetRefused",
+          "board": "instancesettingsa",
+          "failure": "A corrupt entry is marked unusable without breaking the others"
+        }
+      ],
+      "flowBoard": "flow-s22"
+    },
+    {
+      "id": "S23",
+      "name": "104 TLS and automatic reconnect",
+      "story": "US14",
+      "steps": [
+        {
+          "id": "S23.1",
+          "feature": "F1.2",
+          "action": "TLS 校验开启，连自签证书端点",
+          "from": "none",
+          "to": "failed",
+          "observable": {
+            "kind": "widget",
+            "id": "ConnectionBar.CertError",
+            "prop": "text",
+            "expect": "证书不受信任: self-signed"
+          },
+          "test": "TestSelfSignedCertRefused",
+          "board": "workspacea",
+          "failure": "Handshake timeout / expired cert / SNI mismatch: the reason is named per cause"
+        },
+        {
+          "id": "S23.2",
+          "feature": "F1.2",
+          "action": "关闭校验后连接",
+          "from": "none",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "ConnectionBar.State",
+            "prop": "label",
+            "expect": "ready"
+          },
+          "test": "TestTlsVerifyOffConnects",
+          "board": "workspacea",
+          "failure": "N/A (server-side TLS and mTLS stay designed, not implemented)"
+        },
+        {
+          "id": "S23.3",
+          "feature": "F1.7",
+          "action": "断开链路（自动重连开）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Points.ObjectCount",
+            "prop": "text",
+            "expect": "38 objects · no duplicates"
+          },
+          "test": "TestAutoReconnectRestoresSession",
+          "board": "workspacea",
+          "failure": "Switch off: it stays closed. Server-side TLS and mTLS remain designed, not implemented"
+        }
+      ],
+      "flowBoard": "flow-s23"
+    },
+    {
+      "id": "S24",
+      "name": "directory, download, upload",
+      "story": "US15",
+      "steps": [
+        {
+          "id": "S24.1",
+          "feature": "F6.1",
+          "action": "读取目录",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Files.Entry.1",
+            "prop": "text",
+            "expect": "firmware.bin · 2097152"
+          },
+          "test": "TestDirectoryReadListsEntries",
+          "board": "filesa",
+          "failure": "Empty directory: NO_DATA is stated. Unsupported / timeout / negative confirmation: stated per cause"
+        },
+        {
+          "id": "S24.2",
+          "feature": "F6.2",
+          "action": "下载一个 2MB 文件",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Files.Checksum",
+            "prop": "text",
+            "expect": "match",
+            "comparator": {
+              "kind": "equals",
+              "value": "station checksum"
+            }
+          },
+          "test": "TestDownloadChecksumMatches",
+          "board": "filesa",
+          "failure": "Checksum failure: explicit, retryable. Link drop / disk full: transfer stops, memory does not grow with file size"
+        },
+        {
+          "id": "S24.3",
+          "feature": "F6.3",
+          "action": "上传一个被站端拒绝的文件",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "id": "Files.UploadResult",
+            "prop": "text",
+            "expect": "拒绝: F_LS_NA_1 cause 44"
+          },
+          "test": "TestUploadRefusalShowsCause",
+          "board": "filesa",
+          "failure": "Station storage full: stated, not silently truncated"
+        },
+        {
+          "id": "S24.4",
+          "feature": "F6.3",
+          "action": "再次上传，成功",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "id": "Files.Entry.New",
+            "prop": "text",
+            "expect": "firmware.bin · 2097152"
+          },
+          "test": "TestUploadVisibleInDirectory",
+          "board": "filesa",
+          "failure": "Link drop mid-transfer: the partial segment state is shown, resumable by retry"
+        }
+      ],
+      "flowBoard": "flow-s24"
+    },
+    {
+      "id": "S25",
+      "name": "redundancy switchover",
+      "story": "US15",
+      "steps": [
+        {
+          "id": "S25.1",
+          "feature": "F7.1",
+          "action": "拉掉主用平面",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "id": "Redundancy.Active",
+            "prop": "text",
+            "expect": "standby · active plane dropped · 4.2 s"
+          },
+          "test": "TestStandbyTakesOver",
+          "board": "overviewa",
+          "failure": "Repeated flapping: at most three switches per minute"
+        },
+        {
+          "id": "S25.2",
+          "feature": "F7.1",
+          "action": "两平面皆断",
+          "from": "listening",
+          "to": "failed",
+          "observable": {
+            "kind": "text",
+            "id": "Redundancy.Overall",
+            "expect": "双平面不可用",
+            "scope": "overview"
+          },
+          "test": "TestBothPlanesDownFails",
+          "board": "overviewa",
+          "failure": "Recovery of either plane resumes the session without reconfiguring"
+        }
+      ],
+      "flowBoard": "flow-s25"
+    },
+    {
+      "id": "S26",
+      "name": "a declarative plan runs and locates the failure",
+      "story": "US16",
+      "steps": [
+        {
+          "id": "S26.1",
+          "feature": "F8.1",
+          "action": "运行语法错误计划",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "id": "PlanRun.SyntaxError",
+            "prop": "text",
+            "expect": "step 2 (line 4): unknown step type \"connnect\""
+          },
+          "test": "TestPlanSyntaxErrorBeforeRun",
+          "board": "objectsa",
+          "failure": "An unknown step type is refused by name"
+        },
+        {
+          "id": "S26.2",
+          "feature": "F8.1",
+          "action": "运行断言失败的计划",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "PlanRun.FailedStep",
+            "prop": "text",
+            "expect": "expected 12.5 · actual 12.4"
+          },
+          "test": "TestPlanStopsAtFailedAssertion",
+          "board": "objectsa",
+          "failure": "The run continues only when the operator chooses to"
+        },
+        {
+          "id": "S26.3",
+          "feature": "F8.2",
+          "action": "命令行运行全通过计划",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "id": "PlanRun.ExitCode",
+            "prop": "text",
+            "expect": "0"
+          },
+          "test": "TestPlanCliExitZero",
+          "board": "flow-s26",
+          "failure": "`-l` / `-s` / `-o` log flags accepted; `-o` replays a saved log"
+        },
+        {
+          "id": "S26.4",
+          "feature": "F8.2",
+          "action": "命令行带坏参数运行",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "id": "PlanRun.ExitCode",
+            "prop": "text",
+            "expect": "2"
+          },
+          "test": "TestPlanCliBadArgsExit2",
+          "board": "flow-s26",
+          "failure": "A failed assertion from the CLI is exit code 1, never 0"
+        }
+      ],
+      "flowBoard": "flow-s26"
+    },
+    {
+      "id": "S27",
+      "name": "unattended master patrol",
+      "story": "US16",
+      "steps": [
+        {
+          "id": "S27.1",
+          "feature": "F10.2",
+          "action": "巡检一轮（总召+读+可选命令）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Patrol.FailureLog",
+            "prop": "text",
+            "expect": "2 steps deviated"
+          },
+          "test": "TestPatrolLogsOnlyFailures",
+          "board": "overviewa",
+          "failure": "A stop request finishes the current step before exiting"
+        },
+        {
+          "id": "S27.2",
+          "feature": "F10.2",
+          "action": "巡检中站端重启",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Patrol.State",
+            "prop": "text",
+            "expect": "running · cycle 5"
+          },
+          "test": "TestPatrolReconnectsAfterRestart",
+          "board": "overviewa",
+          "failure": "Reconnect must not double-register objects or counters"
+        }
+      ],
+      "flowBoard": "flow-s27"
+    },
+    {
+      "id": "S28",
+      "name": "agent goes connect then await then command, no window",
+      "story": "US17",
+      "steps": [
+        {
+          "id": "S28.1",
+          "feature": "F11.12",
+          "action": "用错误 token 连 agent 端点",
+          "from": "none",
+          "to": "none",
+          "observable": {
+            "kind": "widget",
+            "id": "AgentEndpoint.Status",
+            "prop": "text",
+            "expect": "401"
+          },
+          "test": "TestWrongToken401NoToolRuns",
+          "board": "settingsagenta",
+          "failure": "A missing token behaves identically"
+        },
+        {
+          "id": "S28.2",
+          "feature": "F11.13",
+          "action": "在设置里打开 agent 开关",
+          "from": "idle",
+          "to": "listening",
+          "observable": {
+            "kind": "text",
+            "id": "AgentSwitch.Status",
+            "expect": "listening · 127.0.0.1:7700",
+            "scope": "agentswitch"
+          },
+          "test": "TestAgentSwitchStartsOwnWorkspace",
+          "board": "settingsagenta",
+          "failure": "Port 7700 taken: the status row says so, no random port is substituted; an unwritable token file: it does not start and says why"
+        },
+        {
+          "id": "S28.3",
+          "feature": "F11.13",
+          "action": "agent 自建实例连接并 await ready",
+          "from": "none",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "AgentWorkspace.LedgerRows",
+            "prop": "text",
+            "expect": "agent 42 · window 0"
+          },
+          "test": "TestAgentLedgerFillsWindowUnchanged",
+          "board": "settingsagenta",
+          "failure": "Two agents awaiting different instances resolve independently"
+        },
+        {
+          "id": "S28.4",
+          "feature": "F11.13",
+          "action": "agent 发命令并读结果",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "AgentWorkspace.Result",
+            "prop": "text",
+            "expect": "ACT_CON positive · COT 7"
+          },
+          "test": "TestAgentCommandResultLine",
+          "board": "settingsagenta",
+          "failure": "Non-loopback bind without TLS: startup refused (TLS/mTLS designed, not implemented)"
+        }
+      ],
+      "flowBoard": "flow-s28"
+    },
+    {
+      "id": "S29",
+      "name": "language, global settings, application log",
+      "story": "US18",
+      "steps": [
+        {
+          "id": "S29.1",
+          "feature": "F9.5",
+          "action": "切换语言为 English",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "id": "Settings.Language",
+            "prop": "text",
+            "expect": "English"
+          },
+          "test": "TestLanguageSwitchNoResidue",
+          "board": "settingsa",
+          "failure": "A missing translation key fails the build instead of rendering the key name"
+        },
+        {
+          "id": "S29.2",
+          "feature": "F9.6",
+          "action": "设主站上限 4，第 5 个主站连入",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "text",
+            "id": "Settings.MastersCeiling",
+            "expect": "拒绝: 上限 4",
+            "scope": "settings"
+          },
+          "test": "TestFifthMasterRefusedAtCeiling",
+          "board": "settingsa",
+          "failure": "An unwritable data root: error in place, the old value kept"
+        },
+        {
+          "id": "S29.3",
+          "feature": "F9.6",
+          "action": "改数据根目录",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "text",
+            "id": "Settings.DataRoot.Notice",
+            "expect": "仅新实例生效",
+            "scope": "settings"
+          },
+          "test": "TestDataRootAffectsNewOnly",
+          "board": "settingsa",
+          "failure": "A corrupt settings file: defaults restored and said so"
+        },
+        {
+          "id": "S29.4",
+          "feature": "F9.8",
+          "action": "触发一次协议错误",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "AppLog.LastError",
+            "prop": "text",
+            "expect": "protocol error: COT 47 undefined IOA"
+          },
+          "test": "TestProtocolErrorInAppLog",
+          "board": "settingsa",
+          "failure": "An unwritable log directory: the app runs anyway and says so in settings"
+        },
+        {
+          "id": "S29.5",
+          "feature": "F9.8",
+          "action": "填满日志到大小上限",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Settings.LogRotated",
+            "prop": "text",
+            "expect": "rotated · kept 5"
+          },
+          "test": "TestLogRotationKeepsBoundedFiles",
+          "board": "settingsa",
+          "failure": "Log directory unwritable: the app runs anyway and says so in settings"
+        }
+      ],
+      "flowBoard": "flow-s29"
+    },
+    {
+      "id": "S30",
+      "name": "row fields, change highlighting, CSV export, type mapping",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S30.1",
+          "feature": "F2.2",
+          "action": "显示一条未知类型 ID 的帧",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "id": "Ledger.Row.Type",
+            "prop": "text",
+            "expect": "0x2A"
+          },
+          "test": "TestUnknownTypeRowShowsHexId",
+          "board": "telegramsa",
+          "failure": "A truncated frame: red with a length-mismatch note"
+        },
+        {
+          "id": "S30.2",
+          "feature": "F5.2",
+          "action": "同值发送十次",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "id": "Points.Row.ChangeCount",
+            "prop": "text",
+            "expect": "10"
+          },
+          "test": "TestSameValueTenTimesCount10",
+          "board": "objectsa",
+          "failure": "An identical repeat only increments the count"
+        },
+        {
+          "id": "S30.3",
+          "feature": "F5.3",
+          "action": "导出三行点表为 CSV",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "id": "Points.Export",
+            "prop": "text",
+            "expect": "4 lines"
+          },
+          "test": "TestCsvExportFourLines",
+          "board": "objectsa",
+          "failure": "An empty table writes only the header"
+        },
+        {
+          "id": "S30.4",
+          "feature": "F5.3",
+          "action": "导出到不可写目标",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "id": "Points.Export",
+            "prop": "error",
+            "expect": "error: target not writable"
+          },
+          "test": "TestCsvExportUnwritableExplicit",
+          "board": "objectsa",
+          "failure": "The existing file is left untouched and the error names the path"
+        },
+        {
+          "id": "S30.5",
+          "feature": "F13.6",
+          "action": "在 AI 块里用了 M_SP_NA_1",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "id": "DatasetEditor.TypeError",
+            "prop": "text",
+            "expect": "合法类型: M_ME_NA_1, M_ME_NB_1, M_ME_NC_1, M_ME_TF_1"
+          },
+          "test": "TestIllegalTypeForCategoryRefused",
+          "board": "dataseteditora",
+          "failure": "An IOA beyond the instance's IOA width: refused in place; a missing category is not an error"
+        },
+        {
+          "id": "S30.6",
+          "feature": "F13.6",
+          "action": "AI 7 改回 M_ME_NA_1 致交错",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "text",
+            "id": "DatasetEditor.Contiguity",
+            "expect": "IOA 7 断裂",
+            "scope": "dataseteditor"
+          },
+          "test": "TestInterleavedTypeSaveRefused",
+          "board": "dataseteditora",
+          "failure": "DI 1001 and AI 1001 together: allowed (different categories may share an IOA)"
+        }
+      ],
+      "flowBoard": "flow-s30"
     }
   ],
   "flowScan": {
@@ -3064,6 +4696,41 @@
     ]
   },
   "stateMatrix": [
+    {
+      "screen": "instances",
+      "state": "default",
+      "board": "instancesa"
+    },
+    {
+      "screen": "workspace",
+      "state": "default",
+      "board": "workspacea"
+    },
+    {
+      "screen": "points",
+      "state": "default",
+      "board": "objectsa"
+    },
+    {
+      "screen": "dataset-editor",
+      "state": "default",
+      "board": "dataseteditora"
+    },
+    {
+      "screen": "assets",
+      "state": "default",
+      "board": "assetsa"
+    },
+    {
+      "screen": "states",
+      "state": "default",
+      "board": "objectsa"
+    },
+    {
+      "screen": "commands",
+      "state": "default",
+      "board": "workspacea"
+    },
     {
       "screen": "instances",
       "state": "idle",
@@ -3099,7 +4766,7 @@
     {
       "screen": "wizard",
       "state": "error",
-      "board": "wizard1a"
+      "board": "wizardfailurea"
     },
     {
       "screen": "workspace",
@@ -3210,84 +4877,19 @@
       "board": "objectsa"
     },
     {
-      "screen": "instances",
-      "state": "dark",
-      "board": "instancesa"
+      "screen": "detail",
+      "state": "default",
+      "board": "detaila"
+    },
+    {
+      "screen": "agent-dialog",
+      "state": "default",
+      "board": "settingsagenta"
     },
     {
       "screen": "workspace",
-      "state": "dark",
-      "board": "workspacea"
-    },
-    {
-      "screen": "points",
-      "state": "dark",
-      "board": "objectsa"
-    },
-    {
-      "screen": "commands",
-      "state": "dark",
-      "board": "workspacea"
-    },
-    {
-      "screen": "detail",
-      "state": "default",
-      "board": "detaila"
-    },
-    {
-      "screen": "detail",
-      "state": "dark",
-      "board": "detaila"
-    },
-    {
-      "screen": "assets",
-      "state": "dark",
-      "board": "assetsa"
-    },
-    {
-      "screen": "dataset-editor",
-      "state": "dark",
-      "board": "dataseteditora"
-    },
-    {
-      "screen": "instance-settings",
-      "state": "dark",
-      "board": "instancesettingsa"
-    },
-    {
-      "screen": "settings",
-      "state": "dark",
-      "board": "settingsa"
-    },
-    {
-      "screen": "settings",
-      "state": "appearance-dark",
-      "board": "settingsappearancea"
-    },
-    {
-      "screen": "settings",
-      "state": "data-dark",
-      "board": "settingsdataa"
-    },
-    {
-      "screen": "settings",
-      "state": "agent-dark",
-      "board": "settingsagenta"
-    },
-    {
-      "screen": "settings",
-      "state": "records-dark",
-      "board": "settingsrecordsa"
-    },
-    {
-      "screen": "agent-dialog",
-      "state": "default",
-      "board": "settingsagenta"
-    },
-    {
-      "screen": "agent-dialog",
-      "state": "dark",
-      "board": "settingsagenta"
+      "state": "min-1080x720",
+      "board": "workspacemina"
     }
   ],
   "contrast": {
@@ -3415,8 +5017,10 @@
     "annotation": "ann / ann-line / ann-bg 是标注层专用，不进 Go、不进 ui/；06 的 V14 扫到 ui/ 出现 ann* 即红。",
     "stories": "只登记 US-ID，正文在 docs/product/feature-breakdown.md 的 1.1；一条 flow 只挂一条 story。",
     "features": "本片范围的功能点；每个都有板或 noDesign 理由，MCP 那批是机器接口因此没有界面。",
-    "flows": "照抄 01 的 S1–S12 与 46 步；每步的 observable.id 就是实现里的 i18n 符号，06 会去 ui/ 里找它。",
-    "stateMatrix": "只登记有独立画面的状态；就地红框、行内文案这类写 why，不铺图。"
+    "flows": "对应 01 的 29 条场景 / 123 步；每步的 observable.id 就是实现里的 i18n 符号，06 会去 ui/ 里找它。",
+    "stateMatrix": "只登记有独立画面的状态；就地红框、行内文案这类写 why，不铺图。",
+    "themes": "亮暗只验收亮色（用户 2026-12-10 决定）：除 Workspace-Dark 外各板只声明 light，暗色由 Palettes-A 色板承载；同板双主题需要在该板文件里真的画出 .dark 渲染，未做。",
+    "boardFeatures": "板的 features = 在该屏上发生的步骤所用的功能（由 steps[].feature 并集而来，2026-12-10）；不是「这个屏属于哪个 F」。"
   },
   "observables": [
     {
@@ -3447,7 +5051,7 @@
         "app.help",
         "app.settings"
       ],
-      "note": "通栏全宽；红绿灯嵌在最左，品牌紧随"
+      "note": "通栏全宽；红绿灯留白归系统，品牌紧随"
     },
     {
       "id": "toolbar",
@@ -3460,6 +5064,7 @@
         "action.clockSync",
         "action.record",
         "action.disconnect",
+        "toolbar.overflow",
         "view.overviews",
         "view.telegrams",
         "view.objects",
@@ -3477,7 +5082,8 @@
         "list.root",
         "list.new",
         "list.instance",
-        "list.connection"
+        "list.connection",
+        "list.assets"
       ],
       "note": "位于顶栏之下，不占顶栏横向"
     },
@@ -3485,12 +5091,15 @@
       "id": "workspace",
       "name": "工作区",
       "size": 0,
-      "shared": false,
+      "shared": true,
       "owns": [
+        "pane.view",
+        "pane.detail",
+        "pane.inspector",
         "pane.resident",
-        "pane.view"
+        "action.instanceSettings"
       ],
-      "note": "弹性，只换内容不改骨架",
+      "note": "弹性；详情 / 检查器 / 常驻区都在工作区内，pane.resident 只在命令视图",
       "elastic": true
     },
     {
@@ -3499,7 +5108,7 @@
       "size": 28,
       "shared": true,
       "owns": [],
-      "note": "只读，不放按钮"
+      "note": "只读，不放按钮；单行不折行"
     }
   ],
   "views": [
@@ -3526,9 +5135,14 @@
       "why": "工作区优先"
     },
     {
-      "when": "height < 780",
-      "do": "状态栏折成单行省略",
-      "why": "min 高 720 起就触发；5 个计数最长一行约 420px"
+      "when": "width < 900",
+      "do": "状态栏计数从右往左省略",
+      "why": "5 个计数最长一行约 420px；状态栏永远单行，不折行"
+    },
+    {
+      "when": "width < 1280",
+      "do": "报文视图的右侧检查器改底部展开条（默认收起一行，展开最高 40% 窗口高）",
+      "why": "账本全高优先；与对象视图同断点"
     }
   ],
   "components": {
@@ -3539,13 +5153,6 @@
       "screens": 20,
       "cls": ".btn / .btn.on"
     },
-    "button.small": {
-      "height": 26,
-      "padX": 10,
-      "radius": 6,
-      "screens": 6,
-      "cls": ".btn.sm"
-    },
     "button.text": {
       "height": 24,
       "padX": 8,
@@ -3554,16 +5161,17 @@
       "cls": ".linkbtn"
     },
     "button.icon": {
-      "height": 28,
+      "height": 30,
       "padX": 0,
-      "radius": 6,
+      "radius": 8,
       "screens": 20,
-      "cls": ".icon/.act/.more",
+      "cls": ".icon/.tb/.more",
       "variants": {
-        ".icon": 28,
-        ".act": 26,
-        ".more": 26
-      }
+        ".icon": 30,
+        ".more": 30,
+        ".tb": 26
+      },
+      "note": ".tb 26 为行内迷你档豁免；chrome 图标钮统一 30/r8（代码 toolbarButton）"
     },
     "field.row": {
       "height": 0,

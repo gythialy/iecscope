@@ -16,6 +16,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/dataset"
 	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/session"
@@ -54,6 +55,43 @@ func sample(rows *ledger.Buffer) {
 	add(ledger.Tx, 103, 6, 0, "激活 · 6", "时钟同步请求")
 	add(ledger.Rx, 103, 7, 0, "确认 · 7", "站端回显 10:24:31.7")
 	add(ledger.Rx, 1, 3, 5001, "突发 · 3", "合 · 10:24:31.4")
+}
+
+// demoDataset is a small device description with one block per category: the
+// rows the objects and overview boards draw. Values are the ones the boards
+// show, so a comparison is about layout rather than about fixtures.
+func demoDataset() dataset.Dataset {
+	block := func(t dataset.TypeID, from uint32, points []dataset.Point) dataset.Block {
+		return dataset.Block{Type: t, From: from, To: from + uint32(len(points)) - 1, Points: points}
+	}
+	return dataset.Dataset{
+		Name: "装置 A",
+		Blocks: map[dataset.Category][]dataset.Block{
+			dataset.AI: {block(dataset.TypeMMENA1, 2001, []dataset.Point{
+				{IOA: 2001, Name: "母线与电压", Value: "10.5"},
+				{IOA: 2002, Name: "母线电流", Value: "12.48"},
+				{IOA: 2003, Name: "有功功率", Value: "0"},
+				{IOA: 2004, Name: "无功功率", Value: "-1"},
+				{IOA: 2005, Name: "功率因数", Value: "0.98"},
+			})},
+			dataset.AO: {block(dataset.TypeCSENA1, 2501, []dataset.Point{
+				{IOA: 2501, Name: "目标值", Value: "0"},
+				{IOA: 2502, Name: "调节输出", Value: "0"},
+			})},
+			dataset.DI: {block(dataset.TypeMSPNA1, 1001, []dataset.Point{
+				{IOA: 1001, Name: "断路器合位", Value: "合"},
+				{IOA: 1002, Name: "隔离开关", Value: "分"},
+				{IOA: 1003, Name: "接地刀闸", Value: "分"},
+				{IOA: 1004, Name: "保护动作", Value: "分"},
+				{IOA: 1005, Name: "弹簧储能", Value: "合"},
+				{IOA: 1006, Name: "就地位置", Value: "分"},
+			})},
+			dataset.DO: {block(dataset.TypeCSCNA1, 5001, []dataset.Point{
+				{IOA: 5001, Name: "断路器遥控", Value: "分"},
+				{IOA: 5002, Name: "隔离开关遥控", Value: "分"},
+			})},
+		},
+	}
 }
 
 func typeName(typ byte) string {
@@ -197,7 +235,14 @@ func main() {
 		mgr := instance.NewManager(shootDir(shoots), instance.DefaultCeiling)
 		l2, p2 := holdPort()
 		l3, p3 := holdPort()
-		first, err := mgr.Create(instance.Spec{Name: "RTU-2", Role: instance.Slave, Proto: instance.Proto104, Port: p2, CA: 1, Dataset: "装置 A"})
+		spec := instance.Spec{Name: "RTU-2", Role: instance.Slave, Proto: instance.Proto104, Port: p2, CA: 1}
+		// A station with a real point table: the objects view is a table, and a
+		// screenshot of an empty table cannot be compared with a board that draws
+		// rows.
+		if err := instance.Import(&spec, demoDataset()); err != nil {
+			log.Fatal(err)
+		}
+		first, err := mgr.Create(spec)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -272,8 +317,17 @@ func main() {
 		}
 	}
 
-	shoot("instances-light", false, nil)
-	shoot("instances-dark", true, nil)
+	// The instance list, both themes. Show is explicit: the window's default
+	// screen is the workspace, and a shot that relied on the default would
+	// photograph the wrong surface.
+	list := func(app *ui.App, tt *myui.Tester) {
+		if err := app.Show("instances", ""); err != nil {
+			log.Fatalf("instances: %v", err)
+		}
+		tt.Frame()
+	}
+	shootApp("instances-light", false, list)
+	shootApp("instances-dark", true, list)
 	// The wizard in both themes: the contract draws every step twice, so a step
 	// that only renders in light is half-checked.
 	for _, dark := range []bool{false, true} {
@@ -286,36 +340,74 @@ func main() {
 		shoot("wizard-3-"+theme, dark, steps("新建实例", "下一步", "下一步"))
 	}
 
-	// Every screen the contract draws, in both themes. A board with no frame
-	// here is a designed screen nobody has looked at since it was drawn, which
-	// is how the workspace shipped with a panel rail the design never had.
-	for _, dark := range []bool{false, true} {
-		theme := "light"
-		if dark {
-			theme = "dark"
-		}
-		for _, s := range []struct {
-			surface string
-			pane    string
-			name    string
-		}{
-			{"workspace", "ledger", "workspace"},
-			{"workspace", "settings", "settings"},
-			{"workspace", "commands", "commands"},
-			{"workspace", "objects", "objects"},
-			{"workspace", "files", "files"},
-			{"workspace", "simulation", "simulation"},
-			{"workspace", "detail", "detail"},
-			{"dataset", "", "dataset-editor"},
-			{"assets", "", "assets"},
-		} {
-			surface, pane, name := s.surface, s.pane, s.name
-			shootApp(name+"-"+theme, dark, func(app *ui.App, tt *myui.Tester) {
-				if err := app.Show(surface, pane); err != nil {
-					log.Fatalf("%s: %v", name, err)
+	// Every screen the contract draws. A board with no frame here is a designed
+	// screen nobody has looked at since it was drawn, which is how the workspace
+	// shipped with a panel rail the design never had.
+	//
+	// The instance is opened by clicking its sidebar row rather than by reaching
+	// into the app: the row's press is the path a user takes, and a screenshot
+	// that bypasses it can show a state the user cannot reach.
+	open := func(index int, clicks ...string) func(*ui.App, *myui.Tester) {
+		return func(app *ui.App, tt *myui.Tester) {
+			if err := tt.Click("RTU-2"); err != nil {
+				log.Fatalf("open RTU-2: %v", err)
+			}
+			tt.Frame()
+			app.SelectView(index)
+			tt.Frame()
+			for _, c := range clicks {
+				if err := tt.Click(c); err != nil {
+					log.Fatalf("click %q: %v", c, err)
 				}
 				tt.Frame()
-			})
+			}
 		}
+	}
+	for _, s := range []struct {
+		name  string
+		dark  bool
+		drive func(*ui.App, *myui.Tester)
+	}{
+		{"overview", false, open(0)},
+		{"overview-edit", false, open(0, "修改")},
+		{"instance-settings", false, open(0, "修改")},
+		{"telegrams", false, open(1)},
+		{"objects", false, open(2)},
+		{"commands", false, open(3)},
+		{"files", false, open(4)},
+		{"workspace-dark", true, open(3)},
+		{"sidebar-menus", false, func(app *ui.App, tt *myui.Tester) {
+			if err := tt.RightClick("RTU-2"); err != nil {
+				log.Fatalf("right click RTU-2: %v", err)
+			}
+			tt.Frame()
+		}},
+		{"detail", false, func(app *ui.App, tt *myui.Tester) {
+			if err := app.Show("workspace", "detail"); err != nil {
+				log.Fatalf("detail: %v", err)
+			}
+			tt.Frame()
+		}},
+		{"simulation", false, func(app *ui.App, tt *myui.Tester) {
+			if err := app.Show("workspace", "simulation"); err != nil {
+				log.Fatalf("simulation: %v", err)
+			}
+			tt.Frame()
+		}},
+		{"dataset-editor", false, func(app *ui.App, tt *myui.Tester) {
+			if err := app.Show("dataset", ""); err != nil {
+				log.Fatalf("dataset: %v", err)
+			}
+			tt.Frame()
+		}},
+		{"assets", false, func(app *ui.App, tt *myui.Tester) {
+			if err := app.Show("assets", ""); err != nil {
+				log.Fatalf("assets: %v", err)
+			}
+			tt.Frame()
+		}},
+	} {
+		s := s
+		shootApp(s.name, s.dark, s.drive)
 	}
 }

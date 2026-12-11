@@ -17,8 +17,9 @@ type Lang string
 
 // The two languages this app ships.
 const (
-	ZH Lang = "zh"
-	EN Lang = "en"
+	ZH     Lang = "zh"
+	EN     Lang = "en"
+	System Lang = ""
 )
 
 // Key names one message. Keys are stable; the words behind them are not.
@@ -36,6 +37,13 @@ const (
 	StatusLinks        Key = "status.links"
 	NoticeInterrogated Key = "notice.interrogated"
 	NoticeClockSync    Key = "notice.clockSynced"
+
+	// The clock drawer (S20): the station's reading and the two result lines
+	// the contract watches.
+	ClockTitle      Key = "clock.title"
+	ClockSyncResult Key = "clock.syncResult"
+	ClockReadResult Key = "clock.readResult"
+	ClockNoRead     Key = "clock.noRead"
 
 	// The interrogation's milestones (S2.3–S2.5): what the strip says while the
 	// answer is running, and what it says when the answer ends.
@@ -82,10 +90,13 @@ const (
 
 	// The language switch itself.
 	FieldLanguage Key = "field.language"
+	FieldTheme    Key = "field.theme"
+	LangSystem    Key = "lang.system"
 	LangZH        Key = "lang.zh"
 	LangEN        Key = "lang.en"
 
 	// Columns, by the pane that draws them.
+	ColSeq       Key = "col.seq"
 	ColTime      Key = "col.time"
 	ColDir       Key = "col.dir"
 	ColPath      Key = "col.path"
@@ -136,6 +147,7 @@ const (
 	CommandSelected     Key = "drawer.selected"
 	CommandNotSelected  Key = "drawer.notSelected"
 	CommandResult       Key = "drawer.result"
+	CommandSendTo       Key = "drawer.sendTo"
 	CommandClose        Key = "drawer.close"
 	CommandSend         Key = "drawer.send"
 	CommandSentFallback Key = "drawer.sentFallback"
@@ -215,6 +227,13 @@ const (
 	SettingsLanguage    Key = "settings.language"
 	SettingsLanguageWhy Key = "settings.language.why"
 
+	// The app's own log (F9.8): the newest refusal and the rotation's state.
+	// The refusal's wording is the protocol's, so the same line is shown,
+	// searched for and written to the file.
+	AppLogLastError        Key = "appLog.lastError"
+	SettingsLogRotated     Key = "settings.logRotated"
+	SettingsMastersRefused Key = "settings.mastersRefused"
+
 	SettingsAgentOn          Key = "settings.agentOn"
 	SettingsAgentOnWhy       Key = "settings.agentOn.why"
 	SettingsAgentEndpoint    Key = "settings.agentEndpoint"
@@ -252,7 +271,19 @@ const (
 	SidebarMasterRow  Key = "sidebar.masterRow"
 	SidebarMasterMore Key = "sidebar.masterMore"
 	SidebarMasterLess Key = "sidebar.masterLess"
-	UnitPointsBlocks  Key = "unit.pointsBlocks"
+	// The sidebar's connection rows and their menu.
+	SidebarConnSwitch     Key = "sidebar.connSwitch"
+	SidebarConnDisconnect Key = "sidebar.connDisconnect"
+	SidebarConnOnly       Key = "sidebar.connOnly"
+	SidebarConnNoPath     Key = "sidebar.connNoPath"
+	SidebarConnNoEndpoint Key = "sidebar.connNoEndpoint"
+	SidebarRunningLock    Key = "sidebar.runningLock"
+	ActionDuplicateInst   Key = "action.duplicateInstance"
+	ActionCopyEndpoint    Key = "action.copyEndpoint"
+	ActionCopied          Key = "action.copied"
+	ActionOpenInstance    Key = "action.openInstance"
+	NoticeInstanceDup     Key = "notice.instanceDuplicated"
+	UnitPointsBlocks      Key = "unit.pointsBlocks"
 
 	ErrMasterCeiling Key = "err.masterCeiling"
 	ErrBackoff       Key = "err.backoff"
@@ -275,6 +306,8 @@ const (
 	ActionDisconnect     Key = "action.disconnect"
 	ActionInterrogate    Key = "action.interrogate"
 	ActionClockSync      Key = "action.clockSync"
+	ActionClockWrite     Key = "action.clockWrite"
+	ActionClockRead      Key = "action.clockRead"
 	ActionSend           Key = "action.send"
 	ActionExport         Key = "action.export"
 	ActionClear          Key = "action.clear"
@@ -323,6 +356,13 @@ const (
 	ActionSnapshot       Key = "action.snapshot"
 	ActionFilterIOA      Key = "action.filterIOA"
 	ActionCopyHex        Key = "action.copyHex"
+	// The sidebar row's menu: the two entries that act on an instance without
+	// opening its workspace first (F9.7).
+	ActionInstanceSettings Key = "action.instanceSettings"
+	ActionRevealDataDir    Key = "action.revealDataDir"
+	// SidebarAtCeiling is the plus's tooltip when no instance may be created
+	// (F12.3).
+	SidebarAtCeiling Key = "sidebar.atCeiling"
 
 	// The ledger's right-hand inspector and the status bar.
 	InspectorSelected      Key = "inspector.selected"
@@ -428,9 +468,16 @@ const (
 	FilterCAHint        Key = "filter.caHint"
 	FilterIOAHint       Key = "filter.ioaHint"
 	FilterCOTHint       Key = "filter.cotHint"
+	CotAct              Key = "filter.cotAct"
+	CotCon              Key = "filter.cotCon"
+	CotSpon             Key = "filter.cotSpon"
+	CotInterr           Key = "filter.cotInterr"
+	CotTerm             Key = "filter.cotTerm"
+	CotUnknown          Key = "filter.cotUnknown"
 	FilterTypeHint      Key = "filter.typeHint"
 	FilterCategory      Key = "filter.category"
 	FilterCategoryHint  Key = "filter.categoryHint"
+	FilterPathHint      Key = "filter.pathHint"
 	FilterAdvanced      Key = "filter.advanced"
 	FilterAdvancedTitle Key = "filter.advancedTitle"
 	FilterHits          Key = "filter.hits"
@@ -438,15 +485,17 @@ const (
 	FilterAny           Key = "filter.any"
 
 	// Recording and replay, drawn on the same bar.
-	ReplayTitle     Key = "replay.title"
-	ReplayPath      Key = "replay.path"
-	ReplayRunning   Key = "replay.running"
-	ReplayStopped   Key = "replay.stopped"
-	ReplayTruncated Key = "replay.truncated"
-	ReplayDone      Key = "replay.done"
-	RecordRunning   Key = "record.running"
-	RecordDone      Key = "record.done"
-	RecordLosses    Key = "record.losses"
+	ReplayTitle      Key = "replay.title"
+	ReplayBanner     Key = "replay.banner"
+	LedgerPausedBand Key = "ledger.pausedBand"
+	ReplayPath       Key = "replay.path"
+	ReplayRunning    Key = "replay.running"
+	ReplayStopped    Key = "replay.stopped"
+	ReplayTruncated  Key = "replay.truncated"
+	ReplayDone       Key = "replay.done"
+	RecordRunning    Key = "record.running"
+	RecordDone       Key = "record.done"
+	RecordLosses     Key = "record.losses"
 
 	// The connect pane: one key per field label.
 	FieldHost       Key = "field.host"
@@ -455,6 +504,7 @@ const (
 	FieldOA         Key = "field.oa"
 	FieldK          Key = "field.k"
 	FieldW          Key = "field.w"
+	FieldCOTLen     Key = "field.cotLen"
 	FieldT0         Key = "field.t0"
 	FieldT1         Key = "field.t1"
 	FieldT2         Key = "field.t2"
@@ -512,18 +562,32 @@ const (
 	OverviewNotRecording Key = "overview.notRecording"
 	OverviewStartedAt    Key = "overview.startedAt"
 	OverviewNeverStarted Key = "overview.neverStarted"
-	FieldPrimary         Key = "field.primary"
-	FieldSecondary       Key = "field.secondary"
-	FieldStandbyMode     Key = "field.standbyMode"
-	StandbyCold          Key = "standby.cold"
-	StandbyWarm          Key = "standby.warm"
-	FieldWindow          Key = "field.window"
-	FieldAntiFlap        Key = "field.antiFlap"
-	FieldPatrolAddr      Key = "field.patrolTarget"
-	FieldPeriod          Key = "field.period"
-	FieldRounds          Key = "field.rounds"
-	FieldExpect          Key = "field.expect"
-	FieldLogPath         Key = "field.logPath"
+	OverviewUptime       Key = "overview.uptime"
+	OverviewLastStart    Key = "overview.lastStart"
+	OverviewReadOnly     Key = "overview.readOnly"
+	OverviewReadOnlyHint Key = "overview.readOnlyHint"
+	OverviewTLSOff       Key = "overview.tlsOff"
+	OverviewTLSOn        Key = "overview.tlsOn"
+	OverviewPointsTotal  Key = "overview.pointsTotal"
+	// OverviewPointTableBlocks is the table row when the blocks are known:
+	// name, category counts, block count, rule count.
+	OverviewPointTableBlocks Key = "overview.pointTableBlocks"
+	OverviewTraffic          Key = "overview.traffic"
+	OverviewDurationHM       Key = "overview.durationHM"
+	OverviewDurationMS       Key = "overview.durationMS"
+	OverviewDurationS        Key = "overview.durationS"
+	FieldPrimary             Key = "field.primary"
+	FieldSecondary           Key = "field.secondary"
+	FieldStandbyMode         Key = "field.standbyMode"
+	StandbyCold              Key = "standby.cold"
+	StandbyWarm              Key = "standby.warm"
+	FieldWindow              Key = "field.window"
+	FieldAntiFlap            Key = "field.antiFlap"
+	FieldPatrolAddr          Key = "field.patrolTarget"
+	FieldPeriod              Key = "field.period"
+	FieldRounds              Key = "field.rounds"
+	FieldExpect              Key = "field.expect"
+	FieldLogPath             Key = "field.logPath"
 
 	// The serial port picker.
 	DeviceNone  Key = "dev.none"
@@ -534,6 +598,10 @@ const (
 	// Field validation, shared by every form.
 	ErrInteger       Key = "err.integer"
 	ErrGreaterZero   Key = "err.greaterThanZero"
+	ErrKPositive     Key = "err.kPositive"
+	ErrCertRefused   Key = "err.certRefused"
+	LedgerTruncated  Key = "ledger.truncated"
+	ErrCOTLen        Key = "err.cotLen"
 	ErrLessThanT1    Key = "err.lessThanT1"
 	ErrRequired      Key = "err.required"
 	ErrBalancedAddr  Key = "err.balancedAddr"
@@ -692,6 +760,8 @@ const (
 	RedNoSwitches    Key = "red.noSwitches"
 	RedNoPlane       Key = "red.noPlane"
 	RedPlane         Key = "red.plane"
+	RedActiveLine    Key = "red.activeLine"
+	RedBothDown      Key = "red.bothDown"
 	NoticeDualOpen   Key = "notice.dualOpen"
 	NoticeForced     Key = "notice.forced"
 	NoticeDualClosed Key = "notice.dualClosed"
@@ -719,6 +789,8 @@ const (
 	PatrolExpect     Key = "patrol.expectNote"
 	PatrolExitCode   Key = "patrol.exitCode"
 	PatrolMissing    Key = "patrol.missing"
+	PatrolCycle      Key = "patrol.cycle"
+	PatrolDeviations Key = "patrol.deviations"
 
 	// The settings sheet: its title, the second line of every row, and the
 	// trailing hints that explain the control instead of labelling it.
@@ -811,30 +883,31 @@ const (
 	InstancesEmpty      Key = "instances.empty"
 
 	// The first-launch screen: what the window is, and the two ways to start.
-	PaneGroup            Key = "pane.group"
-	BootstrapTitle       Key = "bootstrap.title"
-	BootstrapHint        Key = "bootstrap.hint"
-	BootstrapStation     Key = "bootstrap.station"
-	BootstrapStationHint Key = "bootstrap.stationHint"
-	BootstrapMaster      Key = "bootstrap.master"
-	BootstrapMasterHint  Key = "bootstrap.masterHint"
-	BootstrapRecent      Key = "bootstrap.recent"
-	BootstrapRecentLabel Key = "bootstrap.recentLabel"
-	InstancesEmptyHint   Key = "instances.emptyHint"
-	InstancesCount       Key = "instances.count"
-	InstancesColName     Key = "instances.colName"
-	InstancesColRole     Key = "instances.colRole"
-	InstancesColProto    Key = "instances.colProto"
-	InstancesColEndpoint Key = "instances.colEndpoint"
-	InstancesColState    Key = "instances.colState"
-	InstancesColPoints   Key = "instances.colPoints"
-	InstancesColTxRx     Key = "instances.colTxRx"
-	InstancesColMasters  Key = "instances.colMasters"
-	InstancesColRules    Key = "instances.colRules"
-	InstancesRoleMaster  Key = "instances.roleMaster"
-	InstancesRoleSlave   Key = "instances.roleSlave"
-	InstancesMasters     Key = "instances.masters"
-	InstancesMastersLive Key = "instances.mastersLive"
+	PaneGroup               Key = "pane.group"
+	BootstrapTitle          Key = "bootstrap.title"
+	BootstrapHint           Key = "bootstrap.hint"
+	BootstrapStation        Key = "bootstrap.station"
+	BootstrapStationHint    Key = "bootstrap.stationHint"
+	BootstrapMaster         Key = "bootstrap.master"
+	BootstrapMasterHint     Key = "bootstrap.masterHint"
+	BootstrapRecent         Key = "bootstrap.recent"
+	BootstrapRecentLabel    Key = "bootstrap.recentLabel"
+	InstancesEmptyHint      Key = "instances.emptyHint"
+	InstancesCount          Key = "instances.count"
+	InstancesColName        Key = "instances.colName"
+	InstancesColRole        Key = "instances.colRole"
+	InstancesColProto       Key = "instances.colProto"
+	InstancesColEndpoint    Key = "instances.colEndpoint"
+	InstancesColState       Key = "instances.colState"
+	InstancesColPoints      Key = "instances.colPoints"
+	InstancesColTxRx        Key = "instances.colTxRx"
+	InstancesColMasters     Key = "instances.colMasters"
+	InstancesColRules       Key = "instances.colRules"
+	InstancesRoleMaster     Key = "instances.roleMaster"
+	InstancesRoleSlave      Key = "instances.roleSlave"
+	InstancesMasters        Key = "instances.masters"
+	InstancesMastersLive    Key = "instances.mastersLive"
+	InstancesMastersLiveOne Key = "instances.mastersLiveOne"
 	// InstancesMastersCell is the accessible name of the count cell (S4.1). It
 	// is a word of its own so the tester can single the cell out from the
 	// column's header, which says the same thing.
@@ -871,10 +944,16 @@ const (
 	DatasetErrName       Key = "dataset.errName"
 	DatasetErrExists     Key = "dataset.errExists"
 	DatasetDirty         Key = "dataset.dirty"
+	// The two F13.6 refusals: a type that does not belong to its category,
+	// and a type broken by another one inside the same category.
+	DatasetTypeError  Key = "dataset.typeError"
+	DatasetContiguity Key = "dataset.contiguity"
 	// The points pane's type blocks (S8.1, S8.4).
 	PointsUnknownGroup    Key = "points.unknownGroup"
 	PointsUnknownHint     Key = "points.unknownHint"
 	PointsExportHint      Key = "points.exportHint"
+	PointsExportLines     Key = "points.exportLines"
+	PointsExportError     Key = "points.exportError"
 	ActionSavePointTable  Key = "action.savePointTable"
 	ActionImportCSV       Key = "action.importCSV"
 	CsvNoPath             Key = "csv.noPath"
@@ -984,6 +1063,14 @@ var catalog = map[Key]map[Lang]string{
 	NoticeInterrogated: {ZH: "总召完成 · %d ms", EN: "Interrogation done · %d ms"},
 	NoticeClockSync:    {ZH: "时钟同步完成", EN: "Clock synced"},
 
+	// The clock drawer (S20). The sync line is the deviation the station
+	// echoed, in milliseconds; the read line is the station's own reading and
+	// how far it is from this machine's clock.
+	ClockTitle:      {ZH: "时钟", EN: "Clock"},
+	ClockSyncResult: {ZH: "偏差 %d ms", EN: "Deviation %d ms"},
+	ClockReadResult: {ZH: "站端 %s · 偏差 %d ms", EN: "Station %s · deviation %d ms"},
+	ClockNoRead:     {ZH: "站端没有回读时钟", EN: "The station did not read back its clock"},
+
 	InterrogateWaiting:   {ZH: "总召 · 等待 ACT_CON", EN: "Interrogating · waiting for ACT_CON"},
 	InterrogateReceiving: {ZH: "已确认 · 接收中", EN: "Confirmed · receiving"},
 	InterrogateDone:      {ZH: "总召完成 · %d 个对象", EN: "Interrogation done · %d objects"},
@@ -1019,14 +1106,17 @@ var catalog = map[Key]map[Lang]string{
 	MCPConfirm:     {ZH: "允许 Agent 向站下发命令？", EN: "Let the agent send commands?"},
 	MCPConfirmBody: {ZH: "打开后，MCP 客户端可以用命令、总召与参数工具，向它自己建立的那条连接写入。窗口会话不受影响；真实设备会动。", EN: "Once on, an MCP client can use the command, interrogation and parameter tools against the connection it opened itself. The window's session is untouched; real equipment will move."},
 	ActionCopy:     {ZH: "复制", EN: "Copy"},
-	ActionRegen:    {ZH: "重新生成", EN: "Regenerate"},
+	ActionRegen:    {ZH: "重置", EN: "Reset"},
 	ActionCancel:   {ZH: "取消", EN: "Cancel"},
 	ActionAllow:    {ZH: "允许下发", EN: "Allow commands"},
 
 	FieldLanguage: {ZH: "界面语言", EN: "Interface language"},
+	FieldTheme:    {ZH: "亮 / 暗", EN: "Light / dark"},
+	LangSystem:    {ZH: "跟随系统", EN: "System"},
 	LangZH:        {ZH: "中文", EN: "Chinese"},
 	LangEN:        {ZH: "English", EN: "English"},
 
+	ColSeq:         {ZH: "#", EN: "No."},
 	ColTime:        {ZH: "时间", EN: "Time"},
 	ColDir:         {ZH: "向", EN: "Dir"},
 	ColPath:        {ZH: "链路", EN: "Link"},
@@ -1067,6 +1157,7 @@ var catalog = map[Key]map[Lang]string{
 	CommandSelected:     {ZH: "已选择 · 等待确认", EN: "Selected · waiting for the station"},
 	CommandNotSelected:  {ZH: "未选择", EN: "Not selected"},
 	CommandResult:       {ZH: "执行%s · COT %s", EN: "Execute %s · COT %s"},
+	CommandSendTo:       {ZH: "发送到 %s", EN: "Send to %s"},
 	CommandClose:        {ZH: "关闭抽屉", EN: "Close drawer"},
 	CommandSend:         {ZH: "下发", EN: "Send"},
 	CommandSentFallback: {ZH: "站端未回读，显示最近一次下发值", EN: "The station did not read back; showing the last value sent"},
@@ -1143,6 +1234,13 @@ var catalog = map[Key]map[Lang]string{
 	SettingsLanguage:    {ZH: "界面语言", EN: "Interface language"},
 	SettingsLanguageWhy: {ZH: "切换后所有界面、错误与验收原因一并切换，不留混排。", EN: "Switching moves every string, errors included; nothing is left mixed."},
 
+	// The log's two lines keep the protocol's own words (COT, IOA, the file
+	// names) and translate only what surrounds them: an operator greps for
+	// what the log wrote, so the terms may not move with the language.
+	AppLogLastError:        {ZH: "协议错误: %s", EN: "protocol error: %s"},
+	SettingsLogRotated:     {ZH: "已轮转 · 保留 %d", EN: "rotated · kept %d"},
+	SettingsMastersRefused: {ZH: "拒绝: 上限 %d", EN: "Refused: ceiling %d"},
+
 	SettingsAgentOn:          {ZH: "允许 agent 连接", EN: "Allow agents to connect"},
 	SettingsAgentOnWhy:       {ZH: "打开后 agent 能建立自己的连接、下发命令；真实设备会动。", EN: "On lets an agent dial and send commands; real devices move."},
 	SettingsAgentEndpoint:    {ZH: "监听端点", EN: "Endpoint"},
@@ -1153,7 +1251,7 @@ var catalog = map[Key]map[Lang]string{
 	SettingsAgentCommandsWhy: {ZH: "关闭后 agent 只能读（总召/读点/账本），不能写。", EN: "Off leaves the agent read-only: interrogation, reads, the ledger."},
 
 	ActionSaveSettings: {ZH: "保存", EN: "Save"},
-	ActionResetToken:   {ZH: "重置令牌", EN: "Reset token"},
+	ActionResetToken:   {ZH: "重置", EN: "Reset"},
 	ActionChoose:       {ZH: "选择…", EN: "Choose…"},
 
 	SwitchOn:         {ZH: "开", EN: "On"},
@@ -1178,7 +1276,19 @@ var catalog = map[Key]map[Lang]string{
 	SidebarMasterRow:  {ZH: "主站 %d", EN: "Master %d"},
 	SidebarMasterMore: {ZH: "展开其余 %d 个连接…", EN: "%d more connections…"},
 	SidebarMasterLess: {ZH: "收起多余的连接", EN: "Show fewer connections"},
-	UnitPointsBlocks:  {ZH: "%d 点 / %d 块", EN: "%d points / %d blocks"},
+
+	SidebarConnSwitch:     {ZH: "切换到该连接", EN: "Switch to this connection"},
+	SidebarConnDisconnect: {ZH: "断开此连接", EN: "Disconnect this connection"},
+	SidebarConnOnly:       {ZH: "只看该连接的报文", EN: "Only this connection's frames"},
+	SidebarConnNoPath:     {ZH: "该连接没有链路标识，报文无法按连接过滤", EN: "This connection has no link id, so frames cannot be filtered by it"},
+	SidebarConnNoEndpoint: {ZH: "运行时不提供该连接的端点", EN: "The runtime does not expose this connection's endpoint"},
+	SidebarRunningLock:    {ZH: "运行中不能改设置，先停止", EN: "Stop it first: its settings cannot change while it runs"},
+	ActionDuplicateInst:   {ZH: "复制为新实例", EN: "Duplicate as a new instance"},
+	ActionCopyEndpoint:    {ZH: "复制端点", EN: "Copy endpoint"},
+	ActionCopied:          {ZH: "已复制", EN: "Copied"},
+	ActionOpenInstance:    {ZH: "打开", EN: "Open"},
+	NoticeInstanceDup:     {ZH: "已复制为 %s", EN: "Duplicated as %s"},
+	UnitPointsBlocks:      {ZH: "%d 点 / %d 块", EN: "%d points / %d blocks"},
 
 	ErrMasterCeiling: {ZH: "104 从站的主站上限要在 1–64 之间", EN: "Masters per 104 outstation must be 1–64"},
 	ErrBackoff:       {ZH: "退避上限要在 1–300 秒之间", EN: "The backoff ceiling must be 1–300 s"},
@@ -1195,58 +1305,63 @@ var catalog = map[Key]map[Lang]string{
 	ActionResume:   {ZH: "继续", EN: "Resume"},
 	StatePaused:    {ZH: "已暂停", EN: "Paused"},
 
-	ActionConnect:        {ZH: "连接", EN: "Connect"},
-	ActionDisconnect:     {ZH: "断开", EN: "Disconnect"},
-	ActionInterrogate:    {ZH: "总召", EN: "Interrogate"},
-	ActionClockSync:      {ZH: "时钟同步", EN: "Clock sync"},
-	ActionSend:           {ZH: "发送", EN: "Send"},
-	ActionExport:         {ZH: "导出 CSV", EN: "Export CSV"},
-	ActionClear:          {ZH: "清空", EN: "Clear"},
-	ActionStart:          {ZH: "开始", EN: "Start"},
-	ActionStop:           {ZH: "停止", EN: "Stop"},
-	ActionApplyConnect:   {ZH: "应用并连接", EN: "Apply and connect"},
-	ActionRefresh:        {ZH: "刷新", EN: "Refresh"},
-	ActionSave:           {ZH: "保存", EN: "Save"},
-	ActionApply:          {ZH: "应用", EN: "Apply"},
-	ActionOverwrite:      {ZH: "确认覆盖", EN: "Overwrite"},
-	ActionLoad:           {ZH: "载入", EN: "Load"},
-	ActionDelete:         {ZH: "删除", EN: "Delete"},
-	DeleteConfirmTitle:   {ZH: "确认删除该实例？", EN: "Delete this instance?"},
-	DeleteConfirmBody:    {ZH: "「%s」将被移除，删除后不可撤销。", EN: "%q will be removed. This cannot be undone."},
-	DeleteConfirmRunning: {ZH: "该实例正在运行，将先停止它。", EN: "It is running; it will be stopped first."},
-	ActionSendCounter:    {ZH: "发计数器", EN: "Send counter"},
-	ActionSendParam:      {ZH: "发参数", EN: "Send parameter"},
-	ActionSendBytes:      {ZH: "发送这些字节", EN: "Send these bytes"},
-	ActionSendMonitor:    {ZH: "发送这条监视报文", EN: "Send this monitoring frame"},
-	ActionRegisterType:   {ZH: "注册这个类型", EN: "Register this type"},
-	ActionFormatJSON:     {ZH: "格式化 JSON", EN: "Format JSON"},
-	ActionListDir:        {ZH: "列目录", EN: "List"},
-	ActionDownload:       {ZH: "下载", EN: "Download"},
-	ActionUpload:         {ZH: "上传", EN: "Upload"},
-	ActionRetry:          {ZH: "重试", EN: "Retry"},
-	ActionModify:         {ZH: "修改", EN: "Modify"},
-	ActionForcePoint:     {ZH: "强制…", EN: "Force…"},
-	ActionReleaseForce:   {ZH: "取消强制", EN: "Release"},
-	ForceHint:            {ZH: "强制后该点值固定，它的规则暂停，其他点照常运行。", EN: "A forced point keeps its value and its rule pauses; the others keep running."},
-	ActionSending:        {ZH: "发送中", EN: "Sending"},
-	ActionMoreActions:    {ZH: "更多操作", EN: "More actions"},
-	ActionSent:           {ZH: "已发送", EN: "Sent"},
-	ActionOpenDual:       {ZH: "打开双链路", EN: "Open dual link"},
-	ActionForceSwitch:    {ZH: "强制切换", EN: "Force switch"},
-	ActionStartSim:       {ZH: "启动模拟", EN: "Start station"},
-	ActionStopSim:        {ZH: "停止模拟", EN: "Stop station"},
-	ActionAddPoint:       {ZH: "添加/更新", EN: "Add / update"},
-	ActionStartPatrol:    {ZH: "开始巡检", EN: "Start patrol"},
-	ActionStopPatrol:     {ZH: "停止巡检", EN: "Stop patrol"},
-	ActionStartListen:    {ZH: "开始监听", EN: "Start listening"},
-	ActionStopListen:     {ZH: "停止监听", EN: "Stop listening"},
-	ActionPrev:           {ZH: "上一条", EN: "Previous"},
-	ActionNext:           {ZH: "下一条", EN: "Next"},
-	ActionOpenDetail:     {ZH: "打开详情", EN: "Open detail"},
-	ActionReadPoint:      {ZH: "读点位", EN: "Read point"},
-	ActionSnapshot:       {ZH: "拍照值", EN: "Snapshot value"},
-	ActionFilterIOA:      {ZH: "过滤此 IOA", EN: "Filter this IOA"},
-	ActionCopyHex:        {ZH: "复制 hex", EN: "Copy hex"},
+	ActionConnect:          {ZH: "连接", EN: "Connect"},
+	ActionDisconnect:       {ZH: "断开", EN: "Disconnect"},
+	ActionInterrogate:      {ZH: "总召", EN: "Interrogate"},
+	ActionClockSync:        {ZH: "时钟同步", EN: "Clock sync"},
+	ActionClockWrite:       {ZH: "同步", EN: "Sync"},
+	ActionClockRead:        {ZH: "读取时钟", EN: "Read clock"},
+	ActionSend:             {ZH: "发送", EN: "Send"},
+	ActionExport:           {ZH: "导出 CSV", EN: "Export CSV"},
+	ActionClear:            {ZH: "清空", EN: "Clear"},
+	ActionStart:            {ZH: "开始", EN: "Start"},
+	ActionStop:             {ZH: "停止", EN: "Stop"},
+	ActionApplyConnect:     {ZH: "应用并连接", EN: "Apply and connect"},
+	ActionRefresh:          {ZH: "刷新", EN: "Refresh"},
+	ActionSave:             {ZH: "保存", EN: "Save"},
+	ActionApply:            {ZH: "应用", EN: "Apply"},
+	ActionOverwrite:        {ZH: "确认覆盖", EN: "Overwrite"},
+	ActionLoad:             {ZH: "载入", EN: "Load"},
+	ActionDelete:           {ZH: "删除", EN: "Delete"},
+	DeleteConfirmTitle:     {ZH: "确认删除该实例？", EN: "Delete this instance?"},
+	DeleteConfirmBody:      {ZH: "「%s」将被移除，删除后不可撤销。", EN: "%q will be removed. This cannot be undone."},
+	DeleteConfirmRunning:   {ZH: "该实例正在运行，将先停止它。", EN: "It is running; it will be stopped first."},
+	ActionSendCounter:      {ZH: "发计数器", EN: "Send counter"},
+	ActionSendParam:        {ZH: "发参数", EN: "Send parameter"},
+	ActionSendBytes:        {ZH: "发送这些字节", EN: "Send these bytes"},
+	ActionSendMonitor:      {ZH: "发送这条监视报文", EN: "Send this monitoring frame"},
+	ActionRegisterType:     {ZH: "注册这个类型", EN: "Register this type"},
+	ActionFormatJSON:       {ZH: "格式化 JSON", EN: "Format JSON"},
+	ActionListDir:          {ZH: "列目录", EN: "List"},
+	ActionDownload:         {ZH: "下载", EN: "Download"},
+	ActionUpload:           {ZH: "上传", EN: "Upload"},
+	ActionRetry:            {ZH: "重试", EN: "Retry"},
+	ActionModify:           {ZH: "修改", EN: "Modify"},
+	ActionForcePoint:       {ZH: "强制…", EN: "Force…"},
+	ActionReleaseForce:     {ZH: "取消强制", EN: "Release"},
+	ForceHint:              {ZH: "强制后该点值固定，它的规则暂停，其他点照常运行。", EN: "A forced point keeps its value and its rule pauses; the others keep running."},
+	ActionSending:          {ZH: "发送中", EN: "Sending"},
+	ActionMoreActions:      {ZH: "更多操作", EN: "More actions"},
+	ActionSent:             {ZH: "已发送", EN: "Sent"},
+	ActionOpenDual:         {ZH: "打开双链路", EN: "Open dual link"},
+	ActionForceSwitch:      {ZH: "强制切换", EN: "Force switch"},
+	ActionStartSim:         {ZH: "启动模拟", EN: "Start station"},
+	ActionStopSim:          {ZH: "停止模拟", EN: "Stop station"},
+	ActionAddPoint:         {ZH: "添加/更新", EN: "Add / update"},
+	ActionStartPatrol:      {ZH: "开始巡检", EN: "Start patrol"},
+	ActionStopPatrol:       {ZH: "停止巡检", EN: "Stop patrol"},
+	ActionStartListen:      {ZH: "开始监听", EN: "Start listening"},
+	ActionStopListen:       {ZH: "停止监听", EN: "Stop listening"},
+	ActionPrev:             {ZH: "上一条", EN: "Previous"},
+	ActionNext:             {ZH: "下一条", EN: "Next"},
+	ActionOpenDetail:       {ZH: "打开详情", EN: "Open detail"},
+	ActionReadPoint:        {ZH: "读点位", EN: "Read point"},
+	ActionSnapshot:         {ZH: "拍照值", EN: "Snapshot value"},
+	ActionFilterIOA:        {ZH: "过滤此 IOA", EN: "Filter this IOA"},
+	ActionCopyHex:          {ZH: "复制 hex", EN: "Copy hex"},
+	ActionInstanceSettings: {ZH: "实例设置…", EN: "Instance settings…"},
+	ActionRevealDataDir:    {ZH: "在文件管理器中显示数据目录", EN: "Show data directory"},
+	SidebarAtCeiling:       {ZH: "已达上限 %d", EN: "At the ceiling of %d"},
 
 	// 帧内容 is the board's caption for this card; the rows below it are the
 	// frame's fields, which the board captions again as 字段解析.
@@ -1338,30 +1453,40 @@ var catalog = map[Key]map[Lang]string{
 	FilterCAHint:        {ZH: "1–65535，逗号分隔多个", EN: "1–65535, comma separated"},
 	FilterIOAHint:       {ZH: "1–16777215，逗号分隔多个", EN: "1–16777215, comma separated"},
 	FilterCOTHint:       {ZH: "1–63，逗号分隔多个", EN: "1–63, comma separated"},
+	CotAct:              {ZH: "激活 6", EN: "Act 6"},
+	CotCon:              {ZH: "确认 7", EN: "Con 7"},
+	CotSpon:             {ZH: "突发 3", EN: "Spon 3"},
+	CotInterr:           {ZH: "总召 20", EN: "Interr 20"},
+	CotTerm:             {ZH: "结束 10", EN: "Term 10"},
+	CotUnknown:          {ZH: "未知 44–47", EN: "Unknown 44–47"},
 	FilterTypeHint:      {ZH: "类型 ID：十进制或 0x 十六进制，逗号分隔多个", EN: "Type ID: decimal or 0x hex, comma separated"},
 	FilterCategory:      {ZH: "类别", EN: "Category"},
 	FilterAdvanced:      {ZH: "高级过滤 · %d", EN: "Advanced · %d"},
 	FilterAdvancedTitle: {ZH: "高级过滤", EN: "Advanced filter"},
 	FilterCategoryHint:  {ZH: "监视 / 控制 / 系统 / 参数 / 文件 / 其他", EN: "monitor / control / system / parameter / file / other"},
+	FilterPathHint:      {ZH: "链路标识，如 A（逗号分隔多个）", EN: "Link id, e.g. A (comma separated)"},
 	FilterHits:          {ZH: "命中 %d / %d", EN: "%d / %d hits"},
 	FilterClear:         {ZH: "清除过滤", EN: "Clear filter"},
 	FilterAny:           {ZH: "全部", EN: "Any"},
 
-	ReplayTitle:     {ZH: "回放", EN: "Replay"},
-	ReplayPath:      {ZH: "录制目录或 .cap", EN: "Recording dir or .cap"},
-	ReplayRunning:   {ZH: "回放中 · %s", EN: "Replaying · %s"},
-	ReplayStopped:   {ZH: "回放已停止 · %d 帧", EN: "Replay stopped · %d frames"},
-	ReplayTruncated: {ZH: "回放到第 %d 帧后停止：%s", EN: "Replay stopped after %d frames: %s"},
-	ReplayDone:      {ZH: "回放完成 · %d 帧", EN: "Replay done · %d frames"},
-	RecordRunning:   {ZH: "录制中 · %s", EN: "Recording · %s"},
-	RecordDone:      {ZH: "已录制 %d 帧 · %s", EN: "Recorded %d frames · %s"},
-	RecordLosses:    {ZH: "（丢弃 %d，写失败 %d）", EN: " (%d dropped, %d write failures)"},
+	ReplayTitle:      {ZH: "回放", EN: "Replay"},
+	ReplayBanner:     {ZH: "回放中 · 发送已禁用", EN: "Replaying · sending disabled"},
+	LedgerPausedBand: {ZH: "已暂停 · 缓冲 %d 帧", EN: "Paused · %d buffered"},
+	ReplayPath:       {ZH: "录制目录或 .cap", EN: "Recording dir or .cap"},
+	ReplayRunning:    {ZH: "回放中 · %s", EN: "Replaying · %s"},
+	ReplayStopped:    {ZH: "回放已停止 · %d 帧", EN: "Replay stopped · %d frames"},
+	ReplayTruncated:  {ZH: "回放到第 %d 帧后停止：%s", EN: "Replay stopped after %d frames: %s"},
+	ReplayDone:       {ZH: "回放完成 · %d 帧", EN: "Replay done · %d frames"},
+	RecordRunning:    {ZH: "录制中 · %s", EN: "Recording · %s"},
+	RecordDone:       {ZH: "已录制 %d 帧 · %s", EN: "Recorded %d frames · %s"},
+	RecordLosses:     {ZH: "（丢弃 %d，写失败 %d）", EN: " (%d dropped, %d write failures)"},
 
 	FieldHost:            {ZH: "主机", EN: "Host"},
 	FieldPort:            {ZH: "端口", EN: "Port"},
 	FieldCA:              {ZH: "公共地址 CA", EN: "Common address CA"},
 	FieldOA:              {ZH: "源地址 OA", EN: "Originator OA"},
 	FieldK:               {ZH: "K 发送窗口", EN: "K send window"},
+	FieldCOTLen:          {ZH: "COT 长度", EN: "COT length"},
 	FieldW:               {ZH: "W 接收窗口", EN: "W receive window"},
 	FieldT0:              {ZH: "T0 建链 (s)", EN: "T0 connect (s)"},
 	FieldT1:              {ZH: "T1 应答 (s)", EN: "T1 reply (s)"},
@@ -1416,18 +1541,33 @@ var catalog = map[Key]map[Lang]string{
 	OverviewNotRecording: {ZH: "未开始", EN: "not recording"},
 	OverviewStartedAt:    {ZH: "今天 %s", EN: "today %s"},
 	OverviewNeverStarted: {ZH: "未启动", EN: "never started"},
-	FieldPrimary:         {ZH: "主用地址", EN: "Primary address"},
-	FieldSecondary:       {ZH: "备用地址", EN: "Standby address"},
-	FieldStandbyMode:     {ZH: "备用方式", EN: "Standby mode"},
-	StandbyCold:          {ZH: "冷备", EN: "Cold"},
-	StandbyWarm:          {ZH: "热备", EN: "Warm"},
-	FieldWindow:          {ZH: "切换窗口 (s)", EN: "Switch window (s)"},
-	FieldAntiFlap:        {ZH: "防抖间隔 (s)", EN: "Anti-flap (s)"},
-	FieldPatrolAddr:      {ZH: "主站目标", EN: "Master target"},
-	FieldPeriod:          {ZH: "周期 (s)", EN: "Period (s)"},
-	FieldRounds:          {ZH: "轮次 (0=持续)", EN: "Rounds (0 = forever)"},
-	FieldExpect:          {ZH: "期望 IOA", EN: "Expected IOA"},
-	FieldLogPath:         {ZH: "日志路径", EN: "Log path"},
+	OverviewUptime:       {ZH: "已运行 %s", EN: "up %s"},
+	OverviewLastStart:    {ZH: "最近一次启动", EN: "Last start"},
+	OverviewReadOnly:     {ZH: "只读", EN: "read-only"},
+	OverviewReadOnlyHint: {ZH: "这里是查看态。要改任何一项，点右侧「修改」进入编辑。", EN: "A reading. To change anything, press 修改 on the right."},
+	OverviewTLSOff:       {ZH: "TLS 关", EN: "TLS off"},
+	OverviewTLSOn:        {ZH: "TLS 开", EN: "TLS on"},
+	OverviewPointsTotal:  {ZH: "%d 点", EN: "%d point(s)"},
+	OverviewPointTableBlocks: {
+		ZH: "%s · %s · %d 块 · %d 条规则",
+		EN: "%s · %s · %d block(s) · %d rule(s)",
+	},
+	OverviewTraffic:    {ZH: "%d / %d 帧", EN: "%d / %d frames"},
+	OverviewDurationHM: {ZH: "%d 小时 %d 分", EN: "%dh %dm"},
+	OverviewDurationMS: {ZH: "%d 分 %d 秒", EN: "%dm %ds"},
+	OverviewDurationS:  {ZH: "%d 秒", EN: "%ds"},
+	FieldPrimary:       {ZH: "主用地址", EN: "Primary address"},
+	FieldSecondary:     {ZH: "备用地址", EN: "Standby address"},
+	FieldStandbyMode:   {ZH: "备用方式", EN: "Standby mode"},
+	StandbyCold:        {ZH: "冷备", EN: "Cold"},
+	StandbyWarm:        {ZH: "热备", EN: "Warm"},
+	FieldWindow:        {ZH: "切换窗口 (s)", EN: "Switch window (s)"},
+	FieldAntiFlap:      {ZH: "防抖间隔 (s)", EN: "Anti-flap (s)"},
+	FieldPatrolAddr:    {ZH: "主站目标", EN: "Master target"},
+	FieldPeriod:        {ZH: "周期 (s)", EN: "Period (s)"},
+	FieldRounds:        {ZH: "轮次 (0=持续)", EN: "Rounds (0 = forever)"},
+	FieldExpect:        {ZH: "期望 IOA", EN: "Expected IOA"},
+	FieldLogPath:       {ZH: "日志路径", EN: "Log path"},
 
 	DeviceNone:  {ZH: "没有发现串口设备（%s）", EN: "No serial devices found (%s)"},
 	DeviceMore:  {ZH: "还有 %d 个", EN: "%d more"},
@@ -1436,6 +1576,10 @@ var catalog = map[Key]map[Lang]string{
 
 	ErrInteger:       {ZH: "需要整数", EN: "Whole number required"},
 	ErrGreaterZero:   {ZH: "必须大于 0", EN: "Must be greater than 0"},
+	ErrKPositive:     {ZH: "K 必须大于 0", EN: "K must be greater than 0"},
+	ErrCertRefused:   {ZH: "证书不受信任", EN: "Certificate not trusted"},
+	LedgerTruncated:  {ZH: "长度不符", EN: "Length mismatch"},
+	ErrCOTLen:        {ZH: "COT 长度只能是 1 或 2", EN: "COT length must be 1 or 2"},
 	ErrLessThanT1:    {ZH: "必须小于 T1", EN: "Must be less than T1"},
 	ErrRequired:      {ZH: "不能为空", EN: "Required"},
 	ErrBalancedAddr:  {ZH: "平衡模式需要 1–254", EN: "Balanced mode needs 1–254"},
@@ -1584,6 +1728,8 @@ var catalog = map[Key]map[Lang]string{
 	RedNoSwitches:    {ZH: "还没有切换：切换、抑制与失败会逐条记在这里。", EN: "No switches yet: each switch, suppression and failure is logged here."},
 	RedNoPlane:       {ZH: "无在运链路", EN: "No live link"},
 	RedPlane:         {ZH: "链路 %s", EN: "Link %s"},
+	RedActiveLine:    {ZH: "备用链路 %s 在运 · %s · %s", EN: "standby · active plane %s · %s"},
+	RedBothDown:      {ZH: "双平面不可用", EN: "Both planes unavailable"},
 	NoticeDualOpen:   {ZH: "双链路已打开", EN: "Dual link open"},
 	NoticeForced:     {ZH: "已强制切换", EN: "Switch forced"},
 	NoticeDualClosed: {ZH: "双链路已断开", EN: "Dual link closed"},
@@ -1610,6 +1756,8 @@ var catalog = map[Key]map[Lang]string{
 	PatrolExpect:     {ZH: "期望 IOA 留空只检查总召完成；填了就逐个核对总召答了什么。", EN: "Leave Expected IOA empty to only check the interrogation finished; fill it in to verify what each address answered."},
 	PatrolExitCode:   {ZH: "退出码 %d：0 干净 · 1 链路未建立 · 2 总召缺点", EN: "Exit code %d: 0 clean · 1 the link never came up · 2 points missing"},
 	PatrolMissing:    {ZH: "缺 %s", EN: "Missing %s"},
+	PatrolCycle:      {ZH: "运行中 · 第 %d 轮", EN: "running · cycle %d"},
+	PatrolDeviations: {ZH: "%d 步偏离", EN: "%d steps deviated"},
 
 	// The settings sheet.
 	PageSettings:     {ZH: "设置", EN: "Settings"},
@@ -1738,9 +1886,13 @@ var catalog = map[Key]map[Lang]string{
 	DatasetErrName:        {ZH: "数据集需要一个名字", EN: "A dataset needs a name"},
 	DatasetErrExists:      {ZH: "%s 已存在，再按一次覆盖", EN: "%s exists; press again to overwrite"},
 	DatasetDirty:          {ZH: "未保存", EN: "Unsaved"},
+	DatasetTypeError:      {ZH: "合法类型: %s", EN: "Legal types: %s"},
+	DatasetContiguity:     {ZH: "IOA %d 断裂", EN: "IOA %d breaks the run"},
 	PointsUnknownGroup:    {ZH: "未在点表中 %d", EN: "%d not in the point table"},
 	PointsUnknownHint:     {ZH: "站上有、点表里没有", EN: "The station has them; the table does not"},
 	PointsExportHint:      {ZH: "点表为空时无法保存。CSV 含固定表头与 RFC 3339 时标。", EN: "An empty table cannot be saved. The CSV has a fixed header and RFC 3339 tags."},
+	PointsExportLines:     {ZH: "%d 行", EN: "%d lines"},
+	PointsExportError:     {ZH: "不可写: %s", EN: "error: target not writable: %s"},
 	ActionSavePointTable:  {ZH: "保存为点表", EN: "Save as a point table"},
 	ActionImportCSV:       {ZH: "导入 CSV", EN: "Import a CSV"},
 	CsvNoPath:             {ZH: "先填 CSV 文件的路径", EN: "Type the CSV file's path first"},
@@ -1788,8 +1940,9 @@ var catalog = map[Key]map[Lang]string{
 	// The plural form the list uses while a station is answering more than one
 	// master (S4.1): "three are connected" says the link is live, which "3
 	// masters" does not.
-	InstancesMastersLive: {ZH: "%d 个主站已连接", EN: "%d masters connected"},
-	InstancesMastersCell: {ZH: "已连接主站数", EN: "Connected masters"},
+	InstancesMastersLive:    {ZH: "%d 个主站已连接", EN: "%d masters connected"},
+	InstancesMastersLiveOne: {ZH: "1 个主站已连接", EN: "1 master connected"},
+	InstancesMastersCell:    {ZH: "已连接主站数", EN: "Connected masters"},
 
 	OutstationNoAnswer:  {ZH: "尚未应答总召", EN: "No interrogation answered yet"},
 	OutstationAnswered:  {ZH: "已应答总召 · %2$d 点（主站 %1$s）", EN: "Interrogated · %2$d points (master %1$s)"},

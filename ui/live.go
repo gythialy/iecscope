@@ -67,20 +67,46 @@ func (a *App) liveAt(id string, now time.Time) bool {
 	return moved || now.Sub(t.at) < liveQuiet
 }
 
+// pulsePhase is the live dot's breathing, made once with the window: a loop
+// made inside a row would restart every time the row is rebuilt.
+func (a *App) pulsePhase() *u.Animated {
+	if a.pulse == nil {
+		a.pulse = u.Loop(pulseCycle, u.EaseInOut)
+	}
+	return a.pulse
+}
+
 // liveDot is the pulse on the link row (S14.7–9). The id goes on the dot itself:
 // the step asks whether that one is animating, not whether the row has one.
-func (a *App) liveDot(p palette, l i18n.Lang, id string, now time.Time) {
-	live := a.liveAt(id, now)
-	dot := u.Row().Style(
-		s.Width(liveDotSize), s.Height(liveDotSize), s.NoShrink(true),
-		s.Radius(liveDotSize/2),
-		s.Background(liveInk(p, live)),
-	)
-	dot.Label(ObsSidebarConnLive)
-	if live {
-		dot.Tooltip(i18n.T(l, i18n.InstancesColState))
-	}
-	_ = l
+//
+// It is remade on the frame counter, not once with the row: "quiet for three
+// seconds" is a fact about time, and a dot built once would keep the answer of
+// the moment the rail was last rebuilt.
+func (a *App) liveDot(p palette, l i18n.Lang, id string) {
+	u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+		// The desktop's setting is read here, per frame: a preference is a
+		// value, not a signal, and the row outlives the frame that made it.
+		// Untracked on purpose: there is nothing to subscribe to.
+		a.reduceMotion = u.Untrack(func() bool {
+			return u.Current().Preferences().ReduceMotion
+		})
+		live := a.liveAt(id, u.Current().Now())
+		dot := u.Row().Style(
+			s.Width(liveDotSize), s.Height(liveDotSize), s.NoShrink(true),
+			s.Radius(liveDotSize/2),
+			s.Background(liveInk(p, live)),
+		)
+		dot.Label(ObsSidebarConnLive)
+		if live {
+			dot.Tooltip(i18n.T(l, i18n.InstancesColState))
+			// The pulse itself: the dot breathes while frames are moving. Live
+			// opacity paints without a binding or a layout, and the loop is
+			// skipped entirely when the desktop asks for less motion (S14.9).
+			if !a.reduceMotion {
+				dot.Style(u.LiveOpacity(func() float32 { return 0.45 + 0.55*a.pulsePhase().Get() }))
+			}
+		}
+	})
 }
 
 // liveInk is the dot's colour: the success ink while frames are moving, the

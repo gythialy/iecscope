@@ -147,11 +147,28 @@ function implCandidates(board) {
   // The five workspace surfaces: the contract names the board, the screenshot
   // tool names the rail entry it drove. Explicit for the reason above.
   const surfaces = {
-    overviewa: 'view-overview.png',
-    workspacea: 'view-commands.png',
-    telegramsa: 'view-telegrams.png',
-    objectsa: 'view-objects.png',
-    filesa: 'view-files.png',
+    overviewa: 'overview.png',
+    overviewedita: 'overview-edit.png',
+    instancesettingsa: 'instance-settings.png',
+    sidebarmenusa: 'sidebar-menus.png',
+    workspacea: 'commands.png',
+    telegramsa: 'telegrams.png',
+    objectsa: 'objects.png',
+    filesa: 'files.png',
+    // The remaining screens: the board is named after the design, the frame
+    // after the surface the screenshot tool drove. Explicit, for the reason
+    // above.
+    instancesa: 'instances-light.png',
+    wizard2a: 'wizard-2-light.png',
+    wizard3a: 'wizard-3-light.png',
+    settingsa: 'settings-network-light.png',
+    settingsappearancea: 'settings-appearance-light.png',
+    settingsdataa: 'settings-data-light.png',
+    settingsrecordsa: 'settings-records-light.png',
+    settingsagenta: 'settings-agent-light.png',
+    assetsa: 'assets.png',
+    dataseteditora: 'dataset-editor.png',
+    detaila: 'detail.png',
   };
   if (surfaces[id]) cands.push(surfaces[id]);
   return cands;

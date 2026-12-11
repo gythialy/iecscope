@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>设置 · 录制</title>
+<title>Settings · recording</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
@@ -11,25 +11,20 @@
   /* 独立窗口：自带标题栏 + 红绿灯，不套主框架的侧栏/工具栏/状态栏 */
   /* board.css 把 body 钉成 1440×900（主界面板尺寸）；设置窗口要自己撑满画框 */
   html,body{width:100%;height:100%;overflow:hidden;}
-  body{background:#E8E8E6;display:grid;place-items:center;padding:40px;
+  body{background:var(--surface-3);display:grid;place-items:center;padding:40px;
        box-sizing:border-box;margin:0;}
-  .winbar .lights{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
-  .winbar .lights .l{width:12px;height:12px;border-radius:50%;display:block;}
-  .winbar .lights .l.close{background:#ff5f57;}
-  .winbar .lights .l.min{background:#febc2e;}
-  .winbar .lights .l.max{background:#28c840;}
   .winbar .wintitle{font-size:12.5px;font-weight:600;letter-spacing:-.005em;}
   .winbar .sp{flex:1 1 auto;}
   /* 底栏：改完要提交才生效，取消则丢弃草稿 */
   .winfoot .sp{flex:1 1 auto;}
   .nav .t{display:flex;align-items:center;height:30px;padding:0 8px;
-          font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+          font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
           color:var(--text-2);flex:0 0 auto;}
   .navitem .cic{width:15px;height:15px;flex:0 0 15px;color:var(--text-2);display:grid;place-items:center;}
   .navitem .cic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;
                     stroke-linecap:round;stroke-linejoin:round;}
   .fld .lbl{font-size:var(--fs);}
-  .fld .lbl .why{display:block;font-size:10.5px;color:var(--text-2);margin-top:2px;line-height:1.5;}
+  .fld .lbl .why{display:block;font-size:11px;color:var(--text-2);margin-top:2px;line-height:1.5;}
   .fld .ctl{display:flex;align-items:center;gap:8px;min-width:0;}
   .fld .ctl .field{max-width:220px;}
   .stepper button{width:26px;height:28px;border:0;background:transparent;color:var(--text-2);
@@ -38,16 +33,11 @@
   .stepper .v{width:44px;text-align:center;font-size:var(--fs-sm);
               font-variant-numeric:tabular-nums;border-left:1px solid var(--line-soft);
               border-right:1px solid var(--line-soft);height:28px;line-height:28px;}
-  .seg-small button{height:24px;padding:0 10px;border:0;background:transparent;
-                    color:var(--text-2);font:inherit;font-size:var(--fs-sm);font-weight:550;
-                    border-radius:calc(var(--r-sm) - 1px);cursor:default;}
-  .seg-small button.on{background:var(--surface);color:var(--text);font-weight:650;
-                       box-shadow:0 1px 2px rgba(0,0,0,.10);}
 </style>
 </head>
 <body class="light">
 <x-dc>
-<div class="win" style="width:760px;height:529px">
+<div class="detail-win" style="width:760px;height:529px">
   <header class="winbar">
     <span class="lights" aria-hidden="true"><i class="l close"></i><i class="l min"></i><i class="l max"></i></span>
     <span class="wintitle">设置 · 录制</span>
@@ -83,7 +73,7 @@
               <span class="lbl">自动录制
                 <span class="why">实例启动即开始录，停止即结束；文件名含实例名与时间。</span></span>
               <span class="ctl">
-                <span class="seg-small"><button>开</button><button class="on">关</button></span>
+                <span class="segs-pair hug"><button class="segbtn">开</button><button class="segbtn on">关</button></span>
               </span>
             </div>
             <div class="fld">
@@ -102,7 +92,7 @@
               <span class="lbl">CSV 带 UTF-8 BOM
                 <span class="why">带 BOM 时 Excel 双击不乱码；其余工具不需要。表头固定、时标固定 RFC 3339。</span></span>
               <span class="ctl">
-                <span class="seg-small"><button class="on">带 BOM</button><button>不带</button></span>
+                <span class="segs-pair hug"><button class="segbtn on">带 BOM</button><button class="segbtn">不带</button></span>
               </span>
             </div>
 

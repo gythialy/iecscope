@@ -14,12 +14,14 @@ import (
 	u "github.com/egoist/mygo/ui"
 )
 
-func statusChip(text string, bg, ink s.Color, dot bool) {
+func statusChip(text string, bg, ink s.Color, dot bool) u.Element {
+	var label u.Element
 	u.Row().Style(s.Height(22), s.NoShrink(true), s.Padding(3, 9), s.Radius(999),
 		s.Background(bg), s.Gap(6), s.Align(s.Center)).Children(func() {
 		if dot {
 			u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(3), s.Background(ink))
 		}
-		u.Text(text).Style(s.FontSize(typeLabel), s.TextColor(ink), s.SingleLine(true))
+		label = u.Text(text).Style(s.FontSize(typeLabel), s.TextColor(ink), s.SingleLine(true))
 	})
+	return label
 }

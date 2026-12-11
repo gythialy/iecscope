@@ -63,6 +63,11 @@ type builderForm struct {
 	listenAddr *u.Signal[string]
 	listener   *session.ReverseListener
 
+	// monDetail is the last monitoring telegram sent, field by field, as the
+	// pane draws it. It is the contract's ReverseSend.Detail: the frame's type,
+	// the address, the cause of transmission and the value that went out.
+	monDetail string
+
 	err  string
 	note string
 }
@@ -188,7 +193,7 @@ func (a *App) hexSection(p palette, f *builderForm) {
 	}
 
 	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		sendBytes := u.Button(i18n.T(l, i18n.ActionSendBytes)).Style(s.NoShrink(true))
+		sendBytes := btn(i18n.T(l, i18n.ActionSendBytes)).Style(s.NoShrink(true))
 		sendBytes.OnClick(func() {
 			// A refusal is kept in place; nothing is sent, so the operator can
 			// fix the hex in the same pane.
@@ -218,9 +223,9 @@ func (a *App) descriptorSection(p palette, f *builderForm) {
 		u.TextArea(f.desc).Style(s.Height(120), s.Width(s.Percent(100)), s.Font("monospace"))
 	})
 	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		reg := u.Button(i18n.T(l, i18n.ActionRegisterType)).Style(s.NoShrink(true))
+		reg := btn(i18n.T(l, i18n.ActionRegisterType)).Style(s.NoShrink(true))
 		reg.OnClick(func() { a.registerDescriptor(f) })
-		fmtBtn := u.Button(i18n.T(l, i18n.ActionFormatJSON)).Style(s.NoShrink(true))
+		fmtBtn := btn(i18n.T(l, i18n.ActionFormatJSON)).Style(s.NoShrink(true))
 		fmtBtn.OnClick(func() { a.formatDescriptor(f) })
 	})
 
@@ -328,7 +333,7 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 	}
 
 	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		sendMon := u.Button(i18n.T(l, i18n.ActionSendMonitor)).Style(s.NoShrink(true))
+		sendMon := btn(i18n.T(l, i18n.ActionSendMonitor)).Style(s.NoShrink(true))
 		sendMon.OnClick(func() {
 			if specErr != nil {
 				f.err = specErr.Error()
@@ -343,6 +348,14 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 		})
 	})
 
+	// What the last telegram carried. The id rides the description: the
+	// visible words are the frame's own fields.
+	if f.monDetail != "" {
+		u.Text(f.monDetail).Description(ObsReverseSendDetail).Style(
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
+	}
+
 	// The listening end. It is a receiving end, not a simulation: the point table
 	// stays empty and an incoming telegram is counted and shown, not answered.
 	a.builderHeading(p, i18n.BuilderReceiver, i18n.BuilderReceiverHint)
@@ -353,10 +366,10 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 	})
 	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		if f.listener == nil {
-			start := u.Button(i18n.T(l, i18n.ActionStartListen)).Style(s.NoShrink(true))
+			start := btn(i18n.T(l, i18n.ActionStartListen)).Style(s.NoShrink(true))
 			start.OnClick(func() { a.startListening(f) })
 		} else {
-			stop := u.Button(i18n.T(l, i18n.ActionStopListen)).Style(s.NoShrink(true))
+			stop := btn(i18n.T(l, i18n.ActionStopListen)).Style(s.NoShrink(true))
 			stop.OnClick(func() {
 				_ = f.listener.Close()
 				f.listener = nil
@@ -432,9 +445,15 @@ func (a *App) sendMonitoring(spec session.MonitoringSpec) {
 	a.mu.Lock()
 	if err != nil {
 		f.err = err.Error()
+		f.monDetail = ""
 	} else {
+		l := a.language()
 		f.err = ""
-		f.note = i18n.Tf(a.language(), i18n.NoticeSentIOA, frame.Type, spec.IOA)
+		f.note = i18n.Tf(l, i18n.NoticeSentIOA, frame.Type, spec.IOA)
+		// The four fields of the telegram that left: type, address, cause of
+		// transmission and the value the operator typed.
+		f.monDetail = f.note + " · " + frame.Cause.String() +
+			" · " + i18n.T(l, i18n.ColValue) + " " + strings.TrimSpace(spec.Value)
 	}
 	a.mu.Unlock()
 }

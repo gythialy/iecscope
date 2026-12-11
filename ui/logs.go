@@ -72,7 +72,7 @@ func (a *App) logsPanel(p palette) {
 				u.Text(a.logAt.Format("15:04:05")).Style(
 					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			}
-			refresh := u.Button(i18n.T(l, i18n.ActionRefresh)).Style(s.NoShrink(true))
+			refresh := btn(i18n.T(l, i18n.ActionRefresh)).Style(s.NoShrink(true))
 			refresh.OnClick(func() { a.loadAudit() })
 		})
 

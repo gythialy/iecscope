@@ -20,6 +20,8 @@ import (
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/i18n"
+	"github.com/gythialy/iecscope/internal/instance"
+	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/session"
 )
 
@@ -47,17 +49,6 @@ func shown(tt *u.Tester, id string) bool {
 		}
 	}
 	return false
-}
-
-// findDesc is Find for a control named by its Description: a Tooltip is a
-// description, and the resize handle has no label at all.
-func findDesc(tt *u.Tester, id string) (u.Rect, bool) {
-	for _, ai := range tt.AccessAll() {
-		if ai.Description == id {
-			return ai.Bounds, true
-		}
-	}
-	return u.Rect{}, false
 }
 
 // hoverable moves the pointer onto a control by its name.
@@ -130,7 +121,17 @@ func TestConnRowActionsAppearOnHover(t *testing.T) {
 
 	// 断开 is the whole of what a connection row shows on hover (S14.3), and it
 	// is the word the step watches. The row's actions carry no other label.
-	has := func() bool { return tt.HasText(i18n.T(i18n.Default, i18n.ActionDisconnect)) }
+	// The access tree, not HasText: the action is always built now and hidden
+	// with a group style, and Texts() reads hidden text too. A control that
+	// shows is a control that is in the tree.
+	has := func() bool {
+		for _, ai := range tt.AccessAll() {
+			if ai.Name == i18n.T(i18n.Default, i18n.ActionDisconnect) {
+				return true
+			}
+		}
+		return false
+	}
 	if has() {
 		t.Fatal("the connection row shows actions before the pointer reached it")
 	}
@@ -179,7 +180,10 @@ func TestSidebarRowContextMenuOpens(t *testing.T) {
 		t.Fatalf("right click: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
 	}
 	tt.Frame()
-	if !app.rowMenuOpen().Peek() {
+	// The menu is per row now, one signal each, so the step reads the row's own:
+	// a single shared signal opened every row's popup at once.
+	rows := state(app, func() []*instance.Instance { return app.instances.List() })
+	if !app.sidebarMenu(instanceMenuKey(rows[0].ID)).Peek() {
 		t.Fatal("the right click did not open the row's menu")
 	}
 	if !shown(tt, ObsSidebarRowContextMenu) {
@@ -259,19 +263,22 @@ func TestHoverStopStopsInstance(t *testing.T) {
 	}
 }
 
+// sidebarEdge is the point on the sidebar's right edge, where the divider sits:
+// the first pane is [width, width+1] wide, so half a pixel past it is on it.
+func sidebarEdge(a *App) u.Point {
+	return u.Point{X: a.sidebarActualWidth() + 0.5, Y: 300}
+}
+
 // TestSidebarDragResizes is S14.12: dragging the sidebar's right edge widens it,
 // inside the bounds the skeleton fixes (200–400).
+//
+// The edge is the framework's Split now, so the test drives it where it sits
+// rather than through an element id: Sidebar.Split is the width the step
+// watches, and that is a signal the divider moves, not a label on a widget.
 func TestSidebarDragResizes(t *testing.T) {
 	a, tt := s14RowApp(t)
 
-	handle, ok := findDesc(tt, ObsSidebarSplit)
-	if !ok {
-		t.Fatalf("no resize handle on the sidebar's edge:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	start := handle.Center()
-	tt.PressButton(start, 1, 1)
-	tt.MoveTo(u.Point{X: start.X + 80, Y: start.Y})
-	tt.ReleaseButton(u.Point{X: start.X + 80, Y: start.Y}, 1)
+	tt.Drag(sidebarEdge(a), u.Point{X: a.sidebarActualWidth() + 80, Y: 300})
 	tt.Frame()
 
 	got := a.sidebarActualWidth()
@@ -281,31 +288,35 @@ func TestSidebarDragResizes(t *testing.T) {
 	if got < sidebarMin || got > sidebarMax {
 		t.Fatalf("the sidebar is %v wide, outside %v–%v", got, sidebarMin, sidebarMax)
 	}
+
+	// The far end: a drag past 400 stops at 400, and one back past 200 stops
+	// at 200. A clamp that only exists in the loader is a clamp a drag walks
+	// straight through.
+	tt.Drag(sidebarEdge(a), u.Point{X: 1200, Y: 300})
+	tt.Frame()
+	if got := a.sidebarActualWidth(); got != sidebarMax {
+		t.Fatalf("dragged to the end: %v, want %v", got, sidebarMax)
+	}
+	tt.Drag(sidebarEdge(a), u.Point{X: 20, Y: 300})
+	tt.Frame()
+	if got := a.sidebarActualWidth(); got != sidebarMin {
+		t.Fatalf("dragged to the start: %v, want %v", got, sidebarMin)
+	}
 }
 
-// TestSidebarDoubleClickResetsWidth is S14.13: a double click on the handle puts
+// TestSidebarDoubleClickResetsWidth is S14.13: a double click on the edge puts
 // the width back to its default. Dragging is easy to get wrong and impossible to
 // undo by eye, so the way back is part of the step.
 func TestSidebarDoubleClickResetsWidth(t *testing.T) {
 	a, tt := s14RowApp(t)
 
-	handle, ok := findDesc(tt, ObsSidebarSplit)
-	if !ok {
-		t.Fatal("no resize handle on the sidebar's edge")
-	}
-	start := handle.Center()
-	tt.PressButton(start, 1, 1)
-	tt.MoveTo(u.Point{X: start.X + 90, Y: start.Y})
-	tt.ReleaseButton(u.Point{X: start.X + 90, Y: start.Y}, 1)
+	tt.Drag(sidebarEdge(a), u.Point{X: a.sidebarActualWidth() + 90, Y: 300})
 	tt.Frame()
 	if a.sidebarActualWidth() == sidebarWidth {
 		t.Fatal("the drag did not move the edge, so the reset cannot be observed")
 	}
 
-	// Two presses, not one press with clicks=2: the handle resets on a click,
-	// and a double press is one click event with a count the handler never reads.
-	tt.ClickAt(start)
-	tt.ClickAt(start)
+	tt.ClickCount(sidebarEdge(a), 2)
 	tt.Frame()
 	if got := a.sidebarActualWidth(); got != sidebarWidth {
 		t.Fatalf("the double click left the sidebar at %v, want %v", got, sidebarWidth)
@@ -454,4 +465,50 @@ func s16SBEApp(t *testing.T) *App {
 		return st == session.Ready
 	})
 	return a
+}
+
+// TestSidebarMenuHasTheSettingsAndRevealEntries: the row menu is the full
+// action set, not the three entries the first version had. 实例设置 is F9.7;
+// revealing the directory is the Shell action beside it.
+func TestSidebarMenuHasTheSettingsAndRevealEntries(t *testing.T) {
+	_, tt := s14RowApp(t)
+
+	if err := tt.RightClick("RTU-2"); err != nil {
+		t.Fatalf("right click: %v", err)
+	}
+	tt.Frame()
+	for _, k := range []i18n.Key{i18n.ActionInstanceSettings, i18n.ActionRevealDataDir} {
+		if !tt.HasText(i18n.T(i18n.Default, k)) {
+			t.Errorf("the row menu has no %q entry", i18n.T(i18n.Default, k))
+		}
+	}
+}
+
+// TestSidebarNewDisabledAtCeiling is F12.3: at the ceiling the plus says so
+// instead of opening a wizard whose save would be refused. The manager is made
+// at the ceiling rather than raised to it: this version has no runtime setter,
+// and a test that reached into one would prove a path the app does not have.
+func TestSidebarNewDisabledAtCeiling(t *testing.T) {
+	m := instance.NewManager(t.TempDir(), 1)
+	t.Cleanup(func() { _ = m.Close() })
+	if _, err := m.Create(instance.Spec{
+		Name: "RTU-2", Role: instance.Slave,
+		Proto: instance.Proto104, Host: "127.0.0.1", Port: freePort(t), CA: 1,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	a := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.Frame()
+
+	info, ok := tt.AccessByRole(u.RoleButton, i18n.T(i18n.Default, i18n.ActionCreate))
+	if !ok {
+		t.Fatalf("no create button:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if !info.Disabled {
+		t.Error("the create button is still enabled at the ceiling")
+	}
+	if want := i18n.Tf(i18n.Default, i18n.SidebarAtCeiling, 1); info.Description != want {
+		t.Errorf("the create button reads %q, want %q", info.Description, want)
+	}
 }

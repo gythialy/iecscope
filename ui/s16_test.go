@@ -7,13 +7,18 @@ package ui
 // TestBlockRuleTouchesOnlyItsOwnBlock, and that file has never been in this
 // repository. The behaviour is in datasets.go; the tests are here.
 //
-// The assertions are on the draft, not on the rendered form: what these steps
-// decide is which points a rule lands on and which value a cell accepts, and a
-// screenshot cannot tell the difference between "one block's points" and "both".
+// The draft assertions stay: what these steps decide is which points a rule
+// lands on and which value a cell accepts, and a screenshot cannot tell the
+// difference between "one block's points" and "both". Each step also drives
+// the rendered editor now — 改块 through its own button, the initial value
+// through its cell, 本块套规则 through its button — and asks the access tree
+// for the observable the contract names.
 
 import (
 	"strings"
 	"testing"
+
+	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/dataset"
 	"github.com/gythialy/iecscope/internal/i18n"
@@ -174,4 +179,162 @@ func TestBlockRangeText(t *testing.T) {
 	if b.Len() != 5 {
 		t.Fatalf("the block covers %d points, want 5", b.Len())
 	}
+}
+
+// s16EditorApp is a window on the dataset editor holding the two-block draft.
+func s16EditorApp(t *testing.T) (*App, *u.Tester) {
+	t.Helper()
+	a := panelApp()
+	a.ds = twoBlockForm(t)
+	a.ds.cat = dataset.DI
+	a.ds.editingBlock = -1
+	a.ds.touch()
+	a.screen.Set(screenDataset)
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.Frame()
+	return a, tt
+}
+
+// TestRetypeBlockRendersNewRange is S16.1 at the surface: opening 改块，
+// widening the range through its own fields, and reading the block's range
+// line back — DatasetEditor.BlockRange carries the new numbers.
+func TestRetypeBlockRendersNewRange(t *testing.T) {
+	a, tt := s16EditorApp(t)
+
+	// The first block's range line, before anything is edited.
+	before := i18n.Tf(i18n.Default, i18n.DatasetBlockRange, 1, 10, 10)
+	if !tt.HasText(before) {
+		t.Fatalf("the first block does not read %q:\n%s", before, strings.Join(tt.Texts(), "\n"))
+	}
+
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionEditRange)); err != nil {
+		t.Fatalf("open 改块： %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+
+	// The To field: its label is the registry's DatasetEditor.To words.
+	toLabel := observableText(i18n.Default, ObsDatasetTo)
+	info, ok := accessByName(tt, toLabel)
+	if !ok {
+		t.Fatalf("no field labelled %q:\n%s", toLabel, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.ClickAt(info.Bounds.Center())
+	tt.Frame()
+	// The field already holds the old To: select it all and delete before
+	// typing the new one, the way an operator replaces a value.
+	tt.Key(u.Cmd, u.KeyA)
+	tt.Key(0, u.KeyBackspace)
+	tt.Type("12")
+	tt.Frame()
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionSaveSettings)); err != nil {
+		t.Fatalf("save the range: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+
+	after := i18n.Tf(i18n.Default, i18n.DatasetBlockRange, 1, 12, 12)
+	if !tt.HasText(after) {
+		t.Fatalf("the block does not read %q after the edit:\n%s", after, strings.Join(tt.Texts(), "\n"))
+	}
+	// The observable rides that line: exactly one block carries the new range
+	// (the other still reads 11–20).
+	if got := countNamed(tt, observableText(i18n.Default, ObsBlockRange)); got != 2 {
+		t.Fatalf("%d block range lines carry %s, want both blocks:\\n%s", got, ObsBlockRange, strings.Join(tt.Texts(), "\n"))
+	}
+	_ = a
+}
+
+// TestInitialValueRefusedRenders is S16.2 at the surface: typing a value the
+// type cannot hold into a point's initial cell is refused where it stands,
+// and the cell still holds the old value.
+func TestInitialValueRefusedRenders(t *testing.T) {
+	a, tt := s16EditorApp(t)
+
+	// Open the first block so its point rows draw.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionEditRange)); err != nil {
+		t.Fatalf("open the first block: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+
+	// The first point's initial cell: DatasetEditor.Initial labels every cell,
+	// so the first of them in tree order is point 1's.
+	label := observableText(i18n.Default, ObsDatasetInitial)
+	if _, ok := accessByName(tt, label); !ok {
+		t.Fatalf("no initial-value cell labelled %q:\n%s", label, strings.Join(tt.Texts(), "\n"))
+	}
+	// Focus the cell by its label, the way typeInto does for the settings
+	// fields: a click at the bounds centre lands on the row, and the input
+	// takes the text only once it holds the focus.
+	if err := tt.Focus(label); err != nil {
+		t.Fatalf("focus the initial cell: %v", err)
+	}
+	tt.Key(u.Cmd, u.KeyA)
+	tt.Key(0, u.KeyBackspace)
+	tt.Type("2")
+	tt.Frame()
+	tt.Frame()
+	tt.Frame()
+	tt.Frame()
+	// A refusal restores the standing value in the cell: the typed "2" is
+	// gone from the field as well as from the draft, with the refusal said.
+	if got := cellVal(a, "ds.pt.1"); got == "2" {
+		t.Fatalf("the refused value still stands in the cell: %q", got)
+	}
+
+	if got := a.ds.draft.Blocks[dataset.DI][0].Points[0].Value; got == "2" {
+		t.Fatalf("the refused value landed in the draft: %q", got)
+	}
+	if a.ds.lastError == "" {
+		t.Fatalf("typing 2 into a single point left no refusal:\\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+}
+
+// TestBlockRuleButtonRenders is S16.3 at the surface: the block's own batch
+// button applies its rule, the point rows of that block gain the 有规则
+// mark, and the other block's rows do not.
+func TestBlockRuleButtonRenders(t *testing.T) {
+	a, tt := s16EditorApp(t)
+
+	ruleLabel := observableText(i18n.Default, ObsBlockRule)
+	if err := tt.Click(ruleLabel); err != nil {
+		t.Fatalf("press 本块套规则： %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+
+	for _, p := range a.ds.draft.Blocks[dataset.DI][0].Points {
+		if p.Rule == nil {
+			t.Fatalf("address %d in the first block has no rule after the press", p.IOA)
+		}
+	}
+	for _, p := range a.ds.draft.Blocks[dataset.DI][1].Points {
+		if p.Rule != nil {
+			t.Fatalf("the rule reached address %d in the second block", p.IOA)
+		}
+	}
+
+	// Open the first block: its rows carry the mark, the second block's do
+	// not — the mark is drawn per point row, only while editing.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionEditRange)); err != nil {
+		t.Fatalf("open the first block: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+	if got := countNamed(tt, i18n.T(i18n.Default, i18n.DatasetHasRule)); got == 0 {
+		t.Fatalf("no point row carries the rule mark:\\n%s", strings.Join(tt.Texts(), "\\n"))
+	}
+}
+
+func cellVal(a *App, name string) string {
+	if c, ok := a.textCells[name]; ok {
+		return c.Peek()
+	}
+	return "<missing>"
+}
+
+// accessByName finds the first drawn control with an accessible name.
+func accessByName(tt *u.Tester, name string) (u.AccessInfo, bool) {
+	for _, ai := range tt.AccessAll() {
+		if ai.Name == name {
+			return ai, true
+		}
+	}
+	return u.AccessInfo{}, false
 }

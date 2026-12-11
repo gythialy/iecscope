@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>数据集编辑器</title>
+<title>Dataset editor</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
@@ -12,12 +12,11 @@
   .ds-h{display:flex;align-items:center;gap:10px;padding:14px 20px;flex:0 0 auto;
         border-bottom:1px solid var(--line);background:var(--surface);}
   .ds-h h2{margin:0;font-size:15px;font-weight:700;}
-  .ds-h .dirty{font-size:10.5px;color:var(--warn);font-weight:600;}
+  .ds-h .dirty{font-size:11px;color:var(--warn);font-weight:600;}
   .ds-h .sp{flex:1 1 auto;}
-  .ds-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:184px 1fr;overflow:hidden;}
-  .cats{display:flex;flex-direction:column;padding:10px 8px;border-right:1px solid var(--line);
-        background:var(--sidebar-bg);overflow:auto;}
-  .editor{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;}
+  .ds-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:184px 1fr;gap:12px;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
+  .cats{display:flex;flex-direction:column;padding:10px 8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:auto;}
+  .editor{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);}
   .blk-h{display:flex;align-items:center;gap:10px;padding:10px 16px;flex:0 0 auto;
          border-bottom:1px solid var(--line);background:var(--surface);}
   .blk-h b{font-size:var(--fs-sm);font-weight:700;}
@@ -35,7 +34,7 @@
            border-top:1px solid var(--line);background:var(--surface-2);}
   .ds-foot .sp{flex:1 1 auto;}
   .errline{flex:0 0 auto;padding:8px 16px;background:var(--danger-bg);color:var(--danger);
-           font-size:10.5px;line-height:1.6;}
+           font-size:11px;line-height:1.6;}
 </style>
 </head>
 <body class="light">
@@ -125,8 +124,6 @@
           <h2>装置 A</h2>
           <span class="dirty">未保存</span>
           <span class="sp"></span>
-          <button class="btn">另存为…</button>
-          <button class="btn on">保存</button>
         </div>
         <div class="ds-body">
           <aside class="cats">
@@ -222,7 +219,7 @@
             </div>
 
             <div class="ds-foot">
-              <span style="font-size:10.5px;color:var(--text-2)">
+              <span style="font-size:11px;color:var(--text-2)">
                 4 类 32 点 · 3 块 · 2 条规则</span>
               <span class="sp"></span>
               <button class="btn">取消</button>
@@ -234,11 +231,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

@@ -52,7 +52,7 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			}
 		})
 
-		saveAs := u.Button(i18n.T(l, i18n.ActionSaveAs)).Style(
+		saveAs := btn(i18n.T(l, i18n.ActionSaveAs)).Style(
 			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
 		saveAs.OnClick(func() {
 			// Save-as names a new file, so the draft starts empty: prefilling the
@@ -69,8 +69,13 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			a.dialogCell("setsave").Set(true)
 			a.bump()
 		})
-		del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
+		del := btn(i18n.T(l, i18n.ActionDelete)).Style(
 			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		// ProfileLib.Delete (S22.4): the set the live session opened with
+		// cannot be deleted, and the button says so by being dead rather
+		// than by refusing a press after the fact.
+		del.Tooltip(observableText(l, ObsProfileLibDelete))
+		del.Disabled(func() bool { return a.setName != "" && a.setName == a.connectedWith })
 		del.OnClick(func() { a.deleteSet() })
 		grow()
 		hint(p, i18n.T(l, i18n.HintSets))
@@ -93,7 +98,9 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 
 	if a.setMsg != "" {
 		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16)).Children(func() {
-			u.Text(a.setMsg).Style(s.FontSize(typeHint), s.TextColor(p.Warning),
+			// ProfileLib.Entry (S22.3) names this line: the catalogue's
+			// saved sentence, so a re-read library and the screen agree.
+			u.Text(a.setMsg).Description(ObsProfileLibEntry).Style(s.FontSize(typeHint), s.TextColor(p.Warning),
 				s.SingleLine(true), s.Ellipsis("…"))
 		})
 	}
@@ -135,7 +142,7 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 					s.FontSize(typeHint), s.TextColor(p.Danger))
 			})
 			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
-				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 				cancel.OnClick(func() {
 					a.saveOpen = false
 					a.bump()
@@ -147,7 +154,7 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 				if a.saveArm != "" && a.saveArm == a.saveName {
 					label = i18n.ActionOverwrite
 				}
-				save := u.PrimaryButton(i18n.T(l, label)).Style(s.NoShrink(true))
+				save := primaryBtn(i18n.T(l, label)).Style(s.NoShrink(true))
 				save.OnClick(func() { a.commitSaveAs() })
 			})
 		})
@@ -297,6 +304,7 @@ func (a *App) applySet(s config.Set) {
 	}
 	a.form.k = strconv.Itoa(p.K)
 	a.form.w = strconv.Itoa(p.W)
+	a.form.cotLen = strconv.Itoa(p.COTLen)
 	a.form.t0 = seconds(p.T0)
 	a.form.t1 = seconds(p.T1)
 	a.form.t2 = seconds(p.T2)

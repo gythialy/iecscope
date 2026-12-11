@@ -48,6 +48,13 @@ type Row struct {
 	Length  int
 	Summary string
 	Raw     []byte
+	// Changed says the frame carried a value the object table did not
+	// already hold. The ledger marks it, so ten identical repeats read as
+	// one change and nine repeats rather than ten changes.
+	Changed bool
+	// Truncated says the frame's length octet claimed more bytes than
+	// arrived. The row is drawn as an error and its summary says so.
+	Truncated bool
 }
 
 // DefaultCapacity is the row ceiling when the caller does not choose one.

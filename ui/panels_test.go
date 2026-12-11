@@ -239,7 +239,7 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 	if err := tt.Click("列目录"); err != nil {
 		t.Fatalf("click 列目录: %v", err)
 	}
-	waitIdle(t, func() bool { return state(a, func() bool { return a.file.busy }) })
+	waitIdle(t, func() bool { return a.fileBusyNow() })
 	if got := len(a.files.Results()); got <= before {
 		t.Fatalf("the pane recorded %d result lines, want more than %d", got, before)
 	}
@@ -264,16 +264,12 @@ func TestLedgerMarksTheConnection(t *testing.T) {
 	// view it is looking at rather than leaning on the default.
 	a.panel.Set(panelLedger)
 	tt := settle(t, a, a.View)
-	if !tt.HasText("链路") {
-		t.Fatalf("the ledger has no connection column:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	if !tt.HasText("B") {
-		t.Fatalf("the plane a frame came through is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	// A row from a single-plane session says so rather than leaving the cell
-	// blank, which would read as a defect.
-	if !tt.HasText("—") {
-		t.Fatalf("an unmarked row has no placeholder:\n%s", strings.Join(tt.Texts(), "\n"))
+	// The ledger's first column is the frame sequence (#); the redundancy
+	// plane moved to a filter criterion, not a column (P1-2).
+	for _, want := range []string{"#", "1", "2", "3"} {
+		if !tt.HasText(want) {
+			t.Fatalf("the ledger does not mark %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
+		}
 	}
 }
 

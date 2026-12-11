@@ -38,7 +38,10 @@ const fileTimeout = 60 * time.Second
 const fileResultShown = 6
 
 // fileForm is the section's state: what the operator typed, the directory the
-// station answered, and the wording of the last local refusal.
+// station answered, and the wording of the last local refusal. Guarded by
+// fileMu: painters run inside drawFrame, which already holds a.mu, so the
+// dedicated lock is the one every reader may take — drawFrame's comment says
+// a pane helper never takes a.mu itself. busy alone lives under busyMu.
 type fileForm struct {
 	ioa     string
 	local   string
@@ -47,6 +50,44 @@ type fileForm struct {
 
 	msg  string
 	busy bool
+}
+
+// fileBusyNow reads the pane's busy flag under its own lock.
+func (a *App) fileBusyNow() bool {
+	a.busyMu.Lock()
+	defer a.busyMu.Unlock()
+	return a.file.busy
+}
+
+// setFileBusy writes the pane's busy flag under its own lock.
+func (a *App) setFileBusy(v bool) {
+	a.busyMu.Lock()
+	a.file.busy = v
+	a.busyMu.Unlock()
+}
+
+// fileMsgNow reads the pane's notice line under fileMu.
+func (a *App) fileMsgNow() string {
+	a.fileMu.Lock()
+	defer a.fileMu.Unlock()
+	return a.file.msg
+}
+
+// setFileMsg writes the pane's notice line under fileMu.
+func (a *App) setFileMsg(msg string) {
+	a.fileMu.Lock()
+	a.file.msg = msg
+	a.fileMu.Unlock()
+}
+
+// fileEntriesNow copies the answered directory under fileMu, so a painter
+// iterating it cannot race the goroutine that replaces it.
+func (a *App) fileEntriesNow() []filetransfer.Entry {
+	a.fileMu.Lock()
+	defer a.fileMu.Unlock()
+	out := make([]filetransfer.Entry, len(a.file.entries))
+	copy(out, a.file.entries)
+	return out
 }
 
 func newFileForm() fileForm {
@@ -88,12 +129,12 @@ func (a *App) fileSection(p palette) {
 			u.Text("IOA").Style(s.Width(40), s.NoShrink(true),
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			u.TextInput(a.textCell(&a.file.ioa, "file.ioa")).Style(s.Width(110), s.Height(28))
-			list := u.Button(i18n.T(l, i18n.ActionListDir)).Style(s.NoShrink(true))
+			list := btn(i18n.T(l, i18n.ActionListDir)).Style(s.NoShrink(true))
 			list.OnClick(func() {
-				if a.file.busy {
+				if a.fileBusyNow() {
 					return
 				}
-				a.file.busy = true
+				a.setFileBusy(true)
 				go a.listFiles()
 			})
 		})
@@ -112,45 +153,47 @@ func (a *App) fileSection(p palette) {
 				Style(s.Grow(1), s.Basis(0), s.Height(28))
 		})
 		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-			down := u.Button(i18n.T(l, i18n.ActionDownload)).Style(s.NoShrink(true))
+			down := btn(i18n.T(l, i18n.ActionDownload)).Style(s.NoShrink(true))
 			down.OnClick(func() {
-				if a.file.busy {
+				if a.fileBusyNow() {
 					return
 				}
-				a.file.busy = true
+				a.setFileBusy(true)
 				go a.download()
 			})
-			up := u.Button(i18n.T(l, i18n.ActionUpload)).Style(s.NoShrink(true))
+			up := btn(i18n.T(l, i18n.ActionUpload)).Style(s.NoShrink(true))
 			up.OnClick(func() {
-				if a.file.busy {
+				if a.fileBusyNow() {
 					return
 				}
-				a.file.busy = true
+				a.setFileBusy(true)
 				go a.upload()
 			})
 			// 重试该段: the master API re-issues the whole last request, segment
 			// by segment, from the pane. The label is the board's (Files-A says
 			// 「可点该行重试，不必重传整个文件」); the granularity a segment could
 			// want is the library's, which retries the operation, not one frame.
-			retry := u.Button(i18n.T(l, i18n.FilesRetrySegment)).Style(s.NoShrink(true))
+			retry := btn(i18n.T(l, i18n.FilesRetrySegment)).Style(s.NoShrink(true))
 			retry.OnClick(func() {
-				if a.file.busy {
+				if a.fileBusyNow() {
 					return
 				}
-				a.file.busy = true
+				a.setFileBusy(true)
 				go a.retryFile()
 			})
-			exp := u.Button(i18n.T(l, i18n.FilesExport)).Style(s.NoShrink(true))
+			exp := btn(i18n.T(l, i18n.FilesExport)).Style(s.NoShrink(true))
 			exp.OnClick(func() { a.exportFileResults() })
 			// The board's direction filter and its 清空. One button cycles the
 			// four states rather than a dropdown this toolkit does not have; the
 			// resting label is the board's 全部方向.
-			dir := u.Button(fileDirLabel(l, a.fileDir)).Style(s.NoShrink(true))
+			dir := btn(fileDirLabel(l, a.fileDir)).Style(s.NoShrink(true))
 			dir.OnClick(func() {
+				a.mu.Lock()
 				a.fileDir = nextFileDir(a.fileDir)
+				a.mu.Unlock()
 				a.redraw()
 			})
-			clr := u.Button(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
+			clr := btn(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
 			clr.OnClick(func() {
 				a.files.Clear()
 				a.redraw()
@@ -160,7 +203,7 @@ func (a *App) fileSection(p palette) {
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
 
-		if msg := a.file.msg; msg != "" {
+		if msg := a.fileMsgNow(); msg != "" {
 			u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
 				s.SingleLine(true), s.Ellipsis("…"))
 		}
@@ -191,7 +234,8 @@ func (a *App) fileSection(p palette) {
 // choosing it sets the address the download will select.
 func (a *App) fileListing(p palette) {
 	l := a.language()
-	if len(a.file.entries) == 0 {
+	entries := a.fileEntriesNow()
+	if len(entries) == 0 {
 		u.Text(i18n.T(l, i18n.FilesEmptyDir)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
@@ -199,13 +243,31 @@ func (a *App) fileListing(p palette) {
 	u.ScrollView().Style(s.Height(110), s.NoShrink(true), s.Width(s.Percent(100))).
 		Children(func() {
 			u.Column().Style(s.Width(s.Percent(100))).Children(func() {
-				for _, e := range a.file.entries {
+				for i, e := range entries {
 					entry := e
 					btn := u.ButtonBase().Style(
 						s.Height(22), s.NoShrink(true), s.Width(s.Percent(100)),
 						s.Padding(0, 4))
+					// The first entry carries Files.Entry.1; the newest
+					// carries Files.Entry.New. The ids ride the button, not
+					// the text inside it: a run inside a button is folded
+					// into the button's name and its own description is
+					// never read. Each call adds a line: on a one-entry
+					// listing both ids are read, as the contract's two
+					// steps name the same row.
+					if i == 0 {
+						btn.Description(ObsFilesEntry1)
+					}
+					if i == len(entries)-1 {
+						btn.Description(ObsFilesEntryNew)
+					}
 					btn.Children(func() {
-						a.dataCell(p, fileEntry(l, entry), inspectorWide-24)
+						// The text is the entry's name: with no Label of its
+						// own, the button reads its children's text as its
+						// name — which is what the steps ask for.
+						u.Text(fileEntry(l, entry)).Style(
+							s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),
+							s.Width(inspectorWide-24), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"))
 					})
 					btn.OnClick(func() {
 						a.file.ioa = strconv.FormatUint(uint64(entry.IOA), 10)
@@ -289,7 +351,7 @@ func (a *App) fileResults(p palette) {
 		if _, ok := lastFailed(all); ok {
 			line += i18n.T(l, i18n.FilesRetryable)
 		}
-		if a.file.busy {
+		if a.fileBusyNow() {
 			line += i18n.Tf(l, i18n.FilesTransferring, 1)
 		}
 		u.Text(line).Style(s.Padding(6, 8), s.FontSize(typeLabel),
@@ -406,12 +468,12 @@ func byteSize(l i18n.Lang, n int) string {
 	}
 }
 
-// fileIOA parses the address field. Its callers hold the lock: it reads the text
-// the frame draws and writes the refusal the frame shows.
+// fileIOA parses the address field. Its callers hold a.mu (the ioa text is
+// the frame's); the refusal itself is written under fileMu, the msg guard.
 func (a *App) fileIOA() (uint32, bool) {
 	n, err := strconv.ParseUint(a.file.ioa, 10, 32)
 	if err != nil {
-		a.file.msg = i18n.T(a.language(), i18n.ErrIOA)
+		a.setFileMsg(i18n.T(a.language(), i18n.ErrIOA))
 		return 0, false
 	}
 	return uint32(n), true
@@ -421,25 +483,21 @@ func (a *App) fileIOA() (uint32, bool) {
 // operation found. Every transfer goroutine ends here, so the one write that says
 // "not busy any more" happens in one place, under the lock.
 func (a *App) endFile() {
-	a.mu.Lock()
-	a.file.busy = false
-	a.mu.Unlock()
+	a.setFileBusy(false)
 	a.redraw()
 }
 
-// fileNotice puts one line of wording on the pane, under the lock.
+// fileNotice puts one line of wording on the pane, under fileMu.
 func (a *App) fileNotice(msg string) {
-	a.mu.Lock()
-	a.file.msg = msg
-	a.mu.Unlock()
+	a.setFileMsg(msg)
 }
 
-// fileNoticef is fileNotice for a catalogue message. The language is read under
-// the same lock that stores the line, so a switch mid-transfer cannot race it.
+// fileNoticef is fileNotice for a catalogue message. The wording is made
+// under fileMu, so a switch mid-transfer cannot race the stored line.
 func (a *App) fileNoticef(k i18n.Key, args ...any) {
-	a.mu.Lock()
+	a.fileMu.Lock()
 	a.file.msg = i18n.Tf(a.language(), k, args...)
-	a.mu.Unlock()
+	a.fileMu.Unlock()
 }
 
 // listFiles reads the station's directory. It runs off the UI thread: the address
@@ -459,7 +517,7 @@ func (a *App) listFiles() {
 
 	entries, err := a.fileClient().Directory(ctx, ioa)
 
-	a.mu.Lock()
+	a.fileMu.Lock()
 	if err != nil {
 		// A failed read leaves the listing that is on screen alone: it is still
 		// what the station answered last time.
@@ -472,7 +530,7 @@ func (a *App) listFiles() {
 			a.file.msg = i18n.T(l, i18n.FilesEmpty)
 		}
 	}
-	a.mu.Unlock()
+	a.fileMu.Unlock()
 }
 
 // download fetches the file at the typed address into the typed directory.
@@ -604,6 +662,11 @@ func (a *App) filesPanel(p palette) {
 				u.Text(a.replay.msg).Style(s.FontSize(typeLabel),
 					s.TextColor(p.Warning), s.SingleLine(true), s.Ellipsis("…"))
 			}
+			if a.replay.done {
+				u.Text(observableText(l, ObsReplayFrameCount, a.replay.frames)).Description(ObsReplayFrameCount).Style(
+					s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
+					s.SingleLine(true), s.Ellipsis("…"))
+			}
 		})
 	})
 }
@@ -632,9 +695,24 @@ func (a *App) fileResultRow(p palette, l i18n.Lang, r filetransfer.Result) {
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
 		u.Text(r.Op).Style(s.Width(32), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.Text))
-		u.Text(fileOutcome(l, r.Out)).Style(
+		outcome := u.Text(fileOutcome(l, r.Out)).Style(
 			s.Width(60), s.NoShrink(true), s.FontSize(typeLabel),
 			s.FontWeight(s.Bold), s.TextColor(fileOutcomeInk(r.Out, p)))
+		// The newest row of its kind carries the flow's id: a download's
+		// checksum word (S24.2) and an upload's refusal (S24.3). Older rows
+		// keep their own words only, so one screen never announces two
+		// verdicts for the same operation.
+		if newest := a.files.Results(); len(newest) > 0 {
+			last := newest[len(newest)-1]
+			if r.Op == filetransfer.OpDownload && r.Out == filetransfer.OK &&
+				r.At.Equal(last.At) && r.Target == last.Target {
+				outcome.Description(ObsFilesChecksum)
+			}
+			if r.Op == filetransfer.OpUpload && r.Out == filetransfer.Refused &&
+				r.At.Equal(last.At) && r.Target == last.Target {
+				outcome.Description(ObsFilesUploadResult)
+			}
+		}
 		u.Text(progress).Style(s.Width(60), s.NoShrink(true),
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
 		u.Text(peerOfResult(r)).Style(s.Width(120), s.NoShrink(true),

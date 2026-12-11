@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S21 · counters, parameters, monitoring telegram, manual hex</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S21</span>
+    <span class="t">counters, parameters, monitoring telegram, manual hex</span>
+    <span class="sub">US13 · 5 步 · 板 flow-s21</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Objects-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S21.1</div>
+      <div>请求电度量（QCC 冻结）<div class="ann-note mono">TestCounterInterrogationSums</div></div>
+      <div class="state">ready → ready</div>
+      <div>Counters.Summary text = "3 points · match each frame"<div class="ann-note">板 objectsa</div></div>
+      <div class="ann-note">Negative confirmation or invalid QCC: the cause is stated</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S21.2</div>
+      <div>写参数阈值后读回<div class="ann-note mono">TestParameterWriteReadBack</div></div>
+      <div class="state">ready → ready</div>
+      <div>Params.Readback text = "threshold = 12.5"<div class="ann-note">板 objectsa</div></div>
+      <div class="ann-note">A non-parameter object is refused with the reason</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S21.3</div>
+      <div>激活参数集（P_AC）<div class="ann-note mono">TestParameterActivation</div></div>
+      <div class="state">ready → ready</div>
+      <div>Params.ActivateResult text = "activated · ACT_CON"<div class="ann-note">板 objectsa</div></div>
+      <div class="ann-note">Timeout or negative confirmation: stated, never locked</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S21.4</div>
+      <div>反向发一条监控报文<div class="ann-note mono">TestReverseMonitoringSend</div></div>
+      <div class="state">ready → ready</div>
+      <div>M_SP_TA_1 · IOA 1001 · COT spontaneous · value 1<div class="ann-note">板 objectsa</div></div>
+      <div class="ann-note">A type that cannot travel in this direction is refused in place</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S21.5</div>
+      <div>粘贴一帧 hex 并发送<div class="ann-note mono">TestManualHexByteExact</div></div>
+      <div class="state">ready → ready</div>
+      <div>68 01 06 00 01 00 2D 01 06 00<div class="ann-note">板 objectsa</div></div>
+      <div class="ann-note">Invalid hex: refused with the failing offset named</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">5 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

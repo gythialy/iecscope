@@ -101,10 +101,30 @@ def audit(path: pathlib.Path, ui_css: str) -> list[str]:
             errs.append(f'.{cls} 是控件但无 justify-content —— 文字会贴左')
 
     # 6 危险色只在 hover
-    for m in re.finditer(r'(\.danger[^{]*)\{([^}]*)\}', t):
+    for m in re.finditer(r'(?m)(?:^|[}\n])\s*([.#][^{]*\.danger[^{]*)\{([^}]*)\}', t):
         sel, blk = m.group(1), m.group(2)
+        # .btn.err / .mi.danger are always-red by design (code dangerAction /
+        # menu danger items); the hover-only rule applies to other .danger.
+        if '.btn.err' in sel or '.mi.danger' in sel or '.ra.danger' in sel:
+            continue
         if ':hover' not in sel and 'color:var(--danger)' in blk.replace(' ', ''):
             errs.append('danger 非悬停态就上危险色')
+
+    # 6b Telegrams 底部详情带已删、右侧检查器在位（防回归）；窄窗走底部展开条
+    if path.name.startswith('Telegrams-A'):
+        if 'class="detail"' in t:
+            errs.append('Telegrams 底部 .detail 带复活 —— 详情应收进右侧检查器')
+        if 'class="loginspector"' not in t:
+            errs.append('Telegrams 缺右侧 .inspector 检查器')
+    if path.name.startswith('Telegrams-Narrow'):
+        if 'class="detail"' in t:
+            errs.append('Telegrams 窄窗底部 .detail 带复活 —— 详情应收进底部展开条')
+        if 'class="loginspector"' not in t:
+            errs.append('Telegrams 窄窗缺检查器内容')
+        if 'class="narrow-strip"' not in t:
+            errs.append('Telegrams 窄窗缺底部 .narrow-strip 展开条')
+        if 'class="logfull"' in t:
+            errs.append('Telegrams 窄窗仍用宽窗 .logfull —— 1280 下右侧列放不下')
 
     # 7 x-dc 包裹
     if '<x-dc>' not in t or '</x-dc>' not in t:

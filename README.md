@@ -11,11 +11,11 @@ built on [g60870](https://github.com/gythialy/g60870) and
 
 **Website:** [English](https://gythialy.github.io/iecscope/) · [简体中文](https://gythialy.github.io/iecscope/zh/)
 
-**Status: working MVP.** The protocol, ledger, command centre, file transfer,
+**Status: working.** The protocol, ledger, command centre, file transfer,
 redundancy, simulation, YAML plans, MCP access and the main window are
 implemented. The remaining work is UI alignment with the approved canvas
-([#34](https://github.com/gythialy/iecscope/issues/34)) and the P1/P2 features in
-the contract.
+([#34](https://github.com/gythialy/iecscope/issues/34)) and the remaining features
+in the contract.
 
 ![The workspace: connection strip, telegram ledger and the selected frame](docs/images/workspace-light.png)
 
@@ -63,7 +63,7 @@ Details are in [docs/development.md](docs/development.md).
 | [Plan format](docs/plan-format.md) | The YAML test plan `iecscope run` executes. |
 | [Development](docs/development.md) | Build, test, screenshots, assets and the layout-assertion ladder. |
 | [Agent conventions](AGENTS.md) | Repository rules for anyone changing this repo. |
-| [Design canvas](artifacts/iecscope-mvp-桌面界面/project/) | The approved MVP canvas (7 screens × light/dark), `DIRECTION.md` and `CONTRAST.md`. |
+| [Design canvas](artifacts/iecscope-mvp-桌面界面/project/) | The approved canvas (7 screens × light/dark), `DIRECTION.md` and `CONTRAST.md`. |
 
 Design changes go through the canvas. Implementation changes go through the
 contract: `docs/design/contract.json` → `contract.mjs emit` → `ui/tokens.go` and

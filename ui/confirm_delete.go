@@ -92,12 +92,12 @@ func (a *App) deleteDialog(p palette) {
 			u.Row().Style(s.Width(s.Percent(100)), s.Justify(s.End), s.Gap(8)).Children(func() {
 				// 取消 takes the initial focus: the safe answer is the one a
 				// keypress lands on.
-				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 				cancel.OnClick(func() {
 					open.Set(false)
 					a.cancelDelete()
 				})
-				del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(s.NoShrink(true),
+				del := btn(i18n.T(l, i18n.ActionDelete)).Style(s.NoShrink(true),
 					s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 				del.OnClick(func() {
 					open.Set(false)

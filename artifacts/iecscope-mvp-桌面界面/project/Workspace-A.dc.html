@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>命令 · 风格 A</title>
+<title>Commands · style A</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
@@ -10,11 +10,6 @@
 <style>
   /* 抽屉打开时，内容区只剩窗口宽度减 420，报文列按这个宽度排版 */
   .log-head b{font-size:var(--fs-sm);font-weight:700;}
-  .log-head
-  .log-head .tb{width:22px;height:22px;padding:0;display:grid;place-items:center;
-    border:0;border-radius:var(--r-sm);background:transparent;color:var(--text-2);cursor:default;}
-  .log-head .tb:hover{background:var(--surface-3);color:var(--text);}
-  .log-head .tb svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;}
   /* 表格样式见 BASE_CSS，此处不重复定义 */
 </style>
 </head>
@@ -111,13 +106,13 @@
         </div>
         <button class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
         <span class="tb-sp"></span>
-        <button class="act"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 0 1 14.6-5.9"/><path d="M20.5 12A8.5 8.5 0 0 1 5.9 17.9"/><path d="M18 3.6v3.2h-3.2M6 20.4v-3.2h3.2"/></svg>总召</button>
-        <button class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 1.8"/></svg>时钟同步</button>
-        <button class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2" fill="currentColor" stroke="none"/></svg>录制</button>
+        <button class="btn">总召</button>
+        <button class="btn">时钟同步</button>
+        <button class="btn">录制</button>
         <!-- 这个窗口打开的是从站（侧栏 RTU-2 · 104 从站），从站不拨号，
              没有可断开的链路：按实现，它这一格是禁用的「连接」加一句说明。
              画成「断开」会要求实现去断一条不存在的链路。 -->
-        <button class="act" disabled><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg>连接</button>
+        <button class="btn" disabled>连接</button>
       </div>
       <main class="workspace">
         <section class="cmd">
@@ -133,7 +128,7 @@
             </div>
             <div class="f">
               <span class="field-label">命令值 SCS</span>
-              <div class="segs-pair">
+              <div class="segs-pair hug">
                 <button class="segbtn on">合</button>
                 <button class="segbtn">分</button>
               </div>
@@ -149,13 +144,14 @@
                 <div><b>执行</b>68 0E 02 00 02 00 2D 01 06 00 01 00 89 13 00 01</div>
               </div>
             </div>
-            <div class="sw"><span class="track"></span><span>SBE 选择—执行</span></div>
+            <div class="sbe-row"><span class="field-label">选中—执行</span> <span class="pill">开（先选后执）</span> <span class="sbe-hint">关掉即直接执行</span></div>
           </div>
           <div class="sendrow">
-            <button class="btn on"><svg viewBox="0 0 24 24"><path d="M4.2 11.6 20 4.4l-4.6 15.2-3.6-5.6z"/><path d="M11.8 14 20 4.4"/></svg>发送</button>
-            <button class="btn"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>复制报文</button>
+            <span class="pill">选择</span>
+            <button class="btn" disabled>执行</button>
           </div>
-          <div class="to mono">→ 主站-1 · 192.168.5.20:51234</div>
+          <div class="to mono">发送到 主站-1</div>
+          <div class="hist-line mono">执行确认 ACT_CON · 10:24:38 · IOA 5001 合</div>
         </section>
 
         <section class="log">
@@ -170,9 +166,9 @@
           </div>
           <div class="log-table">
             <table>
-              <thead><tr><th class="nw">时间</th><th class="nw">向</th>
-                <th class="nw">类型</th><th class="nw">COT</th>
-                <th class="nw">CA</th><th class="nw">IOA</th><th>摘要</th></tr></thead>
+              <thead><tr><th class="nw" style="width:74px">时间</th><th class="nw" style="width:26px">向</th>
+                <th class="nw" style="width:84px">类型</th><th class="nw" style="width:54px">COT</th>
+                <th class="nw" style="width:26px">CA</th><th class="nw" style="width:44px">IOA</th><th>摘要</th></tr></thead>
               <tbody>
               <tr>
                 <td class="mono nw">10:24:31.482</td><td class="tx">TX</td>
@@ -272,11 +268,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

@@ -1,49 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>报文 · 风格 A</title>
+<title>Telegrams · style A</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="ui.css">
-<style>
-  .logfull{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--surface);}
-  .fl{display:flex;align-items:center;gap:8px;height:38px;flex:0 0 auto;padding:0 12px;
-      border-bottom:1px solid var(--line);background:var(--surface);}
-  .fl b{font-size:var(--fs-sm);font-weight:700;}
-  .fl .sp{flex:1 1 auto;}
-  .fl .tb{width:26px;height:26px;padding:0;display:grid;place-items:center;border:1px solid transparent;
-    border-radius:var(--r-sm);background:transparent;color:var(--text-2);cursor:default;}
-  .fl .tb:hover{background:var(--surface-3);color:var(--text);}
-  .fl .tb svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;}
-  /* 详情区：两张卡片，与上方表格留出间距 */
-  .detail{flex:0 0 auto;min-height:210px;padding:12px;border-top:1px solid var(--line);
-          background:var(--bg);display:grid;grid-template-columns:1fr 320px;gap:12px;
-          box-sizing:border-box;align-items:start;}
-  .dcard{align-self:start;}
-  .dcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
-         padding:12px 14px;display:flex;flex-direction:column;gap:8px;
-         box-shadow:var(--shadow);min-width:0;}
-  .dcard-t{display:flex;align-items:baseline;gap:8px;}
-  .dcard-t b{font-size:var(--fs-sm);font-weight:700;}
-  .dcard-t .sub{font-size:10px;color:var(--text-2);margin-left:auto;white-space:nowrap;}
-  .hex{font-size:10.5px;line-height:1.85;word-break:break-all;
-       font-family:"SF Mono",ui-monospace,Menlo,monospace;color:var(--text);
-       display:flex;flex-direction:column;gap:8px;justify-content:flex-start;min-width:0;}
-  .hex .bytes{padding-left:2px;}
-  .hex .fseg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:9.5px;color:var(--text-2);
-            margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft);}
-  .hex .fseg span{white-space:nowrap;}
-  .hex .fseg b{color:var(--text);font-weight:600;}
-  .hex b{color:var(--accent-text);}
-  .hex .lbl{color:var(--text-2);font-weight:600;}
-  .dside{display:flex;flex-direction:column;gap:6px;justify-content:flex-start;min-width:0;}
-  .dside .dnote{margin-top:auto;padding-top:8px;font-size:10px;color:var(--text-2);line-height:1.55;
-                border-top:1px solid var(--line-soft);}
-  .dside dt{color:var(--text-2);margin:0;}
-  .dside dd{margin:0;font-variant-numeric:tabular-nums;}
-</style>
+
 </head>
 <body class="light">
 <x-dc>
@@ -140,6 +104,7 @@
 
       </div>
       <main class="logfull">
+        <div class="logmain">
         <div class="fl">
           <b>报文</b>
           <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>CA 1</span>
@@ -147,81 +112,83 @@
           <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>全部方向</span>
           <span class="pill">主站-1</span>
           <span class="sp"></span>
-          <span class="mono" style="font-size:10.5px;color:var(--text-2)">4 812 / 50 000</span>
+          <span class="mono" style="font-size:11px;color:var(--text-2)">命中 4 812 / 账本 50 000</span>
           <button class="tb" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></svg></button>
           <button class="tb" aria-label="导出 CSV"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
           <button class="tb" aria-label="清空"><svg viewBox="0 0 24 24"><path d="M4.5 7.5h15M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/></svg></button>
         </div>
         <div class="log-table">
           <table>
-            <thead><tr><th style="width:96px">时间</th><th style="width:30px">向</th>
-              <th style="width:110px">类型</th><th style="width:82px">COT</th>
-              <th style="width:32px">CA</th><th style="width:52px">IOA</th>
-              <th class="nw">长度</th><th>摘要</th></tr></thead>
+            <thead><tr><th style="width:104px">时间</th><th style="width:38px">向</th><th style="width:56px">#</th>
+              <th style="width:124px">类型</th><th style="width:92px">COT</th>
+              <th style="width:44px">CA</th><th style="width:64px">IOA</th>
+              <th class="nw" style="width:46px">长度</th><th>摘要</th></tr></thead>
             <tbody>
-              <tr><td class="mono nw">10:24:31.482</td><td class="tx">TX</td><td class="mono nw">U·STARTDT</td>
-                <td class="mono nw">act</td><td class="mono nw">—</td><td class="mono nw">—</td>
+              <tr><td class="mono nw">10:24:31.482</td><td class="tx">TX</td><td class="mono nw">4805</td><td class="mono nw">U·STARTDT</td>
+                <td class="mono nw">act</td><td class="mono nw">—</td><td class="mono nw">—</td><td class="mono nw">—</td>
                 <td>启动数据传输</td></tr>
-              <tr><td class="mono nw">10:24:31.486</td><td class="rx">RX</td><td class="mono nw">U·STARTDT</td>
-                <td class="mono nw">con</td><td class="mono nw">—</td><td class="mono nw">—</td>
+              <tr><td class="mono nw">10:24:31.486</td><td class="rx">RX</td><td class="mono nw">4806</td><td class="mono nw">U·STARTDT</td>
+                <td class="mono nw">con</td><td class="mono nw">—</td><td class="mono nw">—</td><td class="mono nw">—</td>
                 <td>确认</td></tr>
-              <tr><td class="mono nw">10:24:31.501</td><td class="tx">TX</td><td class="mono nw">C_IC_NA_1</td>
+              <tr><td class="mono nw">10:24:31.501</td><td class="tx">TX</td><td class="mono nw">4807</td><td class="mono nw">C_IC_NA_1</td>
                 <td class="mono nw">总召 20</td><td class="mono nw">1</td><td class="mono nw">—</td>
                 <td class="mono nw">16</td><td>站总召 QOI=20</td></tr>
-              <tr><td class="mono nw">10:24:31.505</td><td class="rx">RX</td><td class="mono nw">C_IC_NA_1</td>
+              <tr><td class="mono nw">10:24:31.505</td><td class="rx">RX</td><td class="mono nw">4808</td><td class="mono nw">C_IC_NA_1</td>
                 <td class="mono nw">确认 7</td><td class="mono nw">1</td><td class="mono nw">—</td>
                 <td class="mono nw">16</td><td>ACT_CON</td></tr>
-              <tr><td class="mono nw">10:24:31.512</td><td class="rx">RX</td><td class="mono nw">M_SP_NA_1</td>
+              <tr><td class="mono nw">10:24:31.512</td><td class="rx">RX</td><td class="mono nw">4809</td><td class="mono nw">M_SP_NA_1</td>
                 <td class="mono nw">总召 20</td><td class="mono nw">1</td><td class="mono nw">1001</td>
                 <td class="mono nw">16</td><td>合</td></tr>
-              <tr><td class="mono nw">10:24:31.512</td><td class="rx">RX</td><td class="mono nw">M_SP_NA_1</td>
+              <tr><td class="mono nw">10:24:31.512</td><td class="rx">RX</td><td class="mono nw">4810</td><td class="mono nw">M_SP_NA_1</td>
                 <td class="mono nw">总召 20</td><td class="mono nw">1</td><td class="mono nw">1002</td>
                 <td class="mono nw">16</td><td>分</td></tr>
-              <tr><td class="mono nw">10:24:31.513</td><td class="rx">RX</td><td class="mono nw">M_ME_NC_1</td>
+              <tr><td class="mono nw">10:24:31.513</td><td class="rx">RX</td><td class="mono nw">4811</td><td class="mono nw">M_ME_NC_1</td>
                 <td class="mono nw">总召 20</td><td class="mono nw">1</td><td class="mono nw">2001</td>
-                <td class="mono nw">20</td><td class="mono nw">12.48</td><td class="nw" style="color:var(--text-2)">—</td><td class="mono nw">总召 20</td><td class="mono nw num">3</td></tr>
-              <tr class="sel"><td class="mono nw">10:24:31.513</td><td class="rx">RX</td>
+                <td class="mono nw">20</td><td class="mono nw">12.48</td></tr>
+              <tr class="sel"><td class="mono nw">10:24:31.513</td><td class="rx">RX</td><td class="mono nw">4812</td>
                 <td class="mono nw">M_ME_TF_1</td><td class="mono nw">总召 20</td><td class="mono nw">1</td>
-                <td class="mono nw">2001</td><td class="mono nw">27</td><td class="mono">12.48 · 带时标</td><td class="nw" style="color:var(--text-2)">—</td><td class="nw" style="color:var(--text-2)">—</td><td class="mono nw">总召 20</td><td class="mono nw num">3</td></tr>
-              <tr><td class="mono nw">10:24:31.514</td><td class="rx">RX</td><td class="mono nw">M_DP_NA_1</td>
+                <td class="mono nw">2001</td><td class="mono nw">27</td><td class="mono">12.48 · 带时标</td></tr>
+              <tr><td class="mono nw">10:24:31.514</td><td class="rx">RX</td><td class="mono nw">4813</td><td class="mono nw">M_DP_NA_1</td>
                 <td class="mono nw">总召 20</td><td class="mono nw">1</td><td class="mono nw">1003</td>
                 <td class="mono nw">16</td><td>双点 · 通</td></tr>
-              <tr><td class="mono nw">10:24:31.517</td><td class="rx">RX</td><td class="mono nw">C_IC_NA_1</td>
+              <tr><td class="mono nw">10:24:31.517</td><td class="rx">RX</td><td class="mono nw">4814</td><td class="mono nw">C_IC_NA_1</td>
                 <td class="mono nw">结束 10</td><td class="mono nw">1</td><td class="mono nw">—</td>
                 <td class="mono nw">16</td><td>ACT_TERM · 38 对象</td></tr>
-              <tr><td class="mono nw">10:24:38.204</td><td class="tx">TX</td><td class="mono nw">C_SC_NA_1</td>
+              <tr><td class="mono nw">10:24:38.204</td><td class="tx">TX</td><td class="mono nw">4815</td><td class="mono nw">C_SC_NA_1</td>
                 <td class="mono nw">激活 6</td><td class="mono nw">1</td><td class="mono nw">5001</td>
                 <td class="mono nw">16</td><td>选中 · 合</td></tr>
-              <tr><td class="mono nw">10:24:38.209</td><td class="rx">RX</td><td class="mono nw">C_SC_NA_1</td>
+              <tr><td class="mono nw">10:24:38.209</td><td class="rx">RX</td><td class="mono nw">4816</td><td class="mono nw">C_SC_NA_1</td>
                 <td class="mono nw">确认 7</td><td class="mono nw">1</td><td class="mono nw">5001</td>
                 <td class="mono nw">16</td><td>选中确认</td></tr>
-              <tr><td class="mono nw">10:24:38.412</td><td class="tx">TX</td><td class="mono nw">C_SC_NA_1</td>
+              <tr><td class="mono nw">10:24:38.412</td><td class="tx">TX</td><td class="mono nw">4817</td><td class="mono nw">C_SC_NA_1</td>
                 <td class="mono nw">激活 6</td><td class="mono nw">1</td><td class="mono nw">5001</td>
                 <td class="mono nw">16</td><td>执行 · 合</td></tr>
-              <tr><td class="mono nw">10:24:38.418</td><td class="rx">RX</td><td class="mono nw">C_SC_NA_1</td>
+              <tr><td class="mono nw">10:24:38.418</td><td class="rx">RX</td><td class="mono nw">4818</td><td class="mono nw">C_SC_NA_1</td>
                 <td class="mono nw">确认 7</td><td class="mono nw">1</td><td class="mono nw">5001</td>
                 <td class="mono nw">16</td><td>执行确认</td></tr>
-              <tr><td class="mono nw">10:24:38.423</td><td class="rx">RX</td><td class="mono nw">M_SP_TA_1</td>
+              <tr><td class="mono nw">10:24:38.423</td><td class="rx">RX</td><td class="mono nw">4819</td><td class="mono nw">M_SP_TA_1</td>
                 <td class="mono nw">突发 3</td><td class="mono nw">1</td><td class="mono nw">5001</td>
                 <td class="mono nw">19</td><td class="mono">合 · 10:24:38.4</td></tr>
-              <tr><td class="mono nw">10:25:12.004</td><td class="rx">RX</td><td class="mono nw">M_ME_NB_1</td>
+              <tr><td class="mono nw">10:25:12.004</td><td class="rx">RX</td><td class="mono nw">4820</td><td class="mono nw">M_ME_NB_1</td>
                 <td class="mono nw">突发 3</td><td class="mono nw">1</td><td class="mono nw">2003</td>
-                <td class="mono nw">18</td><td class="mono nw">-1204</td><td class="nw" style="color:var(--text-2)">—</td><td class="mono nw">总召 20</td><td class="mono nw num">2</td></tr>
-              <tr><td class="mono nw">10:25:44.301</td><td class="tx">TX</td><td class="mono nw">C_CS_NA_1</td>
+                <td class="mono nw">18</td><td class="mono nw">-1204</td></tr>
+              <tr><td class="mono nw">10:25:44.301</td><td class="tx">TX</td><td class="mono nw">4821</td><td class="mono nw">C_CS_NA_1</td>
                 <td class="mono nw">激活 6</td><td class="mono nw">1</td><td class="mono nw">0</td>
                 <td class="mono nw">22</td><td>时钟同步请求</td></tr>
-              <tr><td class="mono nw">10:25:50.002</td><td class="tx">TX</td><td class="mono nw">C_CI_NA_1</td>
+              <tr><td class="mono nw">10:25:50.002</td><td class="tx">TX</td><td class="mono nw">4822</td><td class="mono nw">C_CI_NA_1</td>
                 <td class="mono nw">激活 6</td><td class="mono nw">1</td><td class="mono nw">0</td>
                 <td class="mono nw">16</td><td>计数器总召 QCC=5</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="detail">
-          <div class="dcard">
+        </div>
+        <aside class="loginspector">
+          <div class="dcard card">
             <div class="dcard-t"><b>帧内容</b>
               <span class="sub mono">#4 812 · 27 字节</span></div>
             <div class="hex">
             <div class="lbl">选中 #4 812 · M_ME_TF_1 · 27 字节</div>
+            <button class="btn">打开详情</button>
             <div class="bytes"><b>68 15</b> 07 00 02 00 <b>24</b> 01 <b>14 00</b> 01 00
               <b>D1 07 00</b> 14 AE 47 41 00 19 7B 18 0A 41 0C 1A</div>
             <div class="fseg"><span><b>68</b> 启动</span><span><b>15</b> 长度 21</span>
@@ -232,7 +199,7 @@
               <span><b>19 7B 18 0A 41 0C 1A</b> CP56Time2a</span></div>
             </div>
           </div>
-          <div class="dcard">
+          <div class="dcard card">
             <div class="dcard-t"><b>字段解析</b>
               <span class="sub mono">M_ME_TF_1</span></div>
             <dl class="kv2 kv2-tight">
@@ -246,16 +213,33 @@
             </dl>
             <div class="dnote">时标为 7 字节 CP56Time2a，含毫秒、分、时、日、月、年（低两位）。</div>
           </div>
-        </div>
+          <div class="dcard card">
+            <div class="dcard-t"><b>命令结果</b>
+              <span class="sub mono">RX · 主站-1</span></div>
+            <dl class="kv2 kv2-tight">
+              <dt>通道</dt><dd class="mono">TCP</dd>
+              <dt>启动</dt><dd class="mono">10:24:31.482</dd>
+              <dt>参数集</dt><dd class="mono">现场 A</dd>
+              <dt>录制</dt><dd class="mono">未录制</dd>
+            </dl>
+          </div>
+          <div class="dcard card">
+            <div class="dcard-t"><b>针对选中对象</b></div>
+            <div class="kv2 kv2-tight">
+              <span class="pill">读点位</span><span class="pill">过滤此 IOA</span>
+              <span class="pill">拍照值</span><span class="pill">复制 hex</span>
+            </div>
+          </div>
+        </aside>
       </main>
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

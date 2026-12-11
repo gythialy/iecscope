@@ -7,13 +7,18 @@ package ui
 
 import (
 	"fmt"
+	"os"
 	"strconv"
+	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/dataset"
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
+	"github.com/gythialy/iecscope/internal/session"
 )
 
 func (a *App) overviewPanel(p palette) {
@@ -28,62 +33,78 @@ func (a *App) overviewPanel(p palette) {
 		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
 		s.Background(p.Surface), s.Padding(24), s.Gap(16), s.Align(s.Start),
 	).Children(func() {
-		// The heading and its one action: 编辑 is the only control on the page,
-		// because everything else is a reading.
-		u.Row().Style(s.Width(s.Percent(100)), s.Align(s.Center), s.Gap(10)).
+		// The heading names the instance and says the page is a reading. The one
+		// action is 修改: everything else here cannot be pressed.
+		u.Row().Style(s.Width(s.Percent(100)), s.Align(s.Start), s.Gap(10)).
 			Children(func() {
-				u.Text(i18n.T(l, i18n.PaneOverview)).Style(
-					s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Row().Style(s.Grow(1), s.Basis(0))
-				// 修改 is the board's word for it (Overview-A); the action opens the
-				// same settings drawer 编辑 did. One label, the one designed.
-				edit := u.Button(i18n.T(l, i18n.ActionModify)).Style(s.NoShrink(true))
+				u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(2)).Children(func() {
+					u.Text(fmt.Sprintf("%s · %s %s", inst.Spec.Name,
+						inst.Spec.Proto, a.roleWord(l, inst.Spec.Role))).Style(
+						s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+					u.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						pill(i18n.T(l, i18n.OverviewReadOnly), pillStyle{
+							Ink: p.TextMuted, BG: p.Pressed, Height: 18, PadX: 6,
+							Radius: 4, Font: typeHint,
+						})
+						u.Text(i18n.T(l, i18n.OverviewReadOnlyHint)).Style(
+							s.FontSize(typeHint), s.TextColor(p.TextMuted))
+					})
+				})
+				edit := btn(i18n.T(l, i18n.ActionModify)).Style(s.NoShrink(true))
 				edit.OnClick(func() { a.openSettings(inst.ID) })
 			})
 
-		// The board draws twelve readings in three groups: what the instance is
-		// running as, where its data lives, and what it has moved. Five rows was
-		// the whole of this card and every gate stayed green — the contract
-		// recorded which features Overview-A serves, never which rows it draws.
-		a.overviewCard(p, l, i18n.SettingsGroupConnection, func() {
+		// One card for the instance's own readings, then a section for the last
+		// run: the board groups them that way, and a group caption on every
+		// three rows made the card look like three cards.
+		a.overviewCard(p, func() {
 			a.overviewRow(p, l, i18n.FieldRunState, a.runStateLine(l, inst))
-			a.overviewRow(p, l, i18n.FieldLinksOnline, a.linksLine(l, inst))
+			a.overviewRowTrailing(p, l, i18n.FieldLinksOnline, a.linksLine(l, inst),
+				mastersLine(l, inst.Masters))
 			// The board's row is 监听端口 with the port alone; the full endpoint
 			// is the toolbar's and the status bar's. A reading of "0.0.0.0:2404"
 			// where the design says "2404" is the same fact said twice.
 			a.overviewRow(p, l, i18n.FieldListenPort, strconv.Itoa(inst.Spec.Port))
 			a.overviewRowText(p, i18n.T(l, i18n.FieldCA), fmt.Sprint(inst.Spec.CA))
 			a.overviewRow(p, l, i18n.FieldParams, a.paramsLine(l, inst))
-		})
-
-		a.overviewCard(p, l, i18n.SettingsGroupStorage, func() {
-			a.overviewRow(p, l, i18n.FieldPointTable, a.pointTableLine(l, inst))
-			a.overviewRow(p, l, i18n.FieldDataDir, inst.DataDir)
+			a.overviewRowTrailing(p, l, i18n.FieldPointTable, a.pointTableLine(l, inst),
+				i18n.Tf(l, i18n.OverviewPointsTotal, inst.Points))
+			a.overviewRowTrailing(p, l, i18n.FieldDataDir, shortPath(inst.DataDir),
+				i18n.T(l, i18n.OverviewReadOnly))
 			a.overviewRow(p, l, i18n.FieldRecordState, a.recordLine(l, inst))
 		})
 
-		a.overviewCard(p, l, i18n.SettingsGroupLedger, func() {
+		u.Text(i18n.T(l, i18n.OverviewLastStart)).Style(
+			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+
+		a.overviewCard(p, func() {
 			a.overviewRow(p, l, i18n.FieldStartedAt, a.startedLine(l, inst))
 			a.overviewRow(p, l, i18n.FieldTraffic,
-				fmt.Sprintf("%d / %d", inst.Tx, inst.Rx))
-			a.overviewRow(p, l, i18n.FieldErrTimeout, a.errorLine(inst))
+				i18n.Tf(l, i18n.OverviewTraffic, inst.Tx, inst.Rx))
+			a.overviewRowTrailing(p, l, i18n.FieldErrTimeout, a.errorLine(inst),
+				i18n.T(l, i18n.OverviewReadOnly))
 			a.overviewRow(p, l, i18n.FieldLedgerRows,
 				fmt.Sprintf("%d / %d", a.Rows.Len(), a.Rows.Cap()))
 		})
 	})
 }
 
-// overviewCard is one group of readings: a caption, then the rows.
-func (a *App) overviewCard(p palette, l i18n.Lang, title i18n.Key, rows func()) {
+// roleWord is the role as the board writes it: 从站 or 主站.
+func (a *App) roleWord(l i18n.Lang, role instance.Role) string {
+	if role == instance.Slave {
+		return i18n.T(l, i18n.InstancesRoleSlave)
+	}
+	return i18n.T(l, i18n.InstancesRoleMaster)
+}
+
+// overviewCard is one card of readings: no caption of its own, because the
+// board's card is one group and its captions are section titles outside it.
+func (a *App) overviewCard(p palette, rows func()) {
 	u.Column().Style(
 		s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(8),
 		s.Background(p.Panel), s.Radius(cardRadius),
 		s.BorderWidth(1), s.BorderColor(p.Hairline),
-	).Children(func() {
-		u.Text(i18n.T(l, title)).Style(
-			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-		rows()
-	})
+	).Children(rows)
 }
 
 // overviewRow is one label/value pair, the label in a fixed column so the values
@@ -94,6 +115,16 @@ func (a *App) overviewRow(p palette, l i18n.Lang, label i18n.Key, value string) 
 
 // overviewRowText is overviewRow for a label that is not in the catalogue.
 func (a *App) overviewRowText(p palette, label, value string) {
+	a.overviewRowTrailingText(p, label, value, "")
+}
+
+// overviewRowTrailing is a row with a second, right-aligned reading: the board
+// draws 连接 as "2 个主站在线" and "2 / 2" at the card's other edge.
+func (a *App) overviewRowTrailing(p palette, l i18n.Lang, label i18n.Key, value, trailing string) {
+	a.overviewRowTrailingText(p, i18n.T(l, label), value, trailing)
+}
+
+func (a *App) overviewRowTrailingText(p palette, label, value, trailing string) {
 	u.Row().Style(s.Width(s.Percent(100)), s.Gap(16), s.Align(s.Center)).Children(func() {
 		u.Text(label).Style(
 			s.Width(overviewLabelW), s.NoShrink(true),
@@ -101,7 +132,26 @@ func (a *App) overviewRowText(p palette, label, value string) {
 		u.Text(value).Style(
 			s.FontSize(typeData), s.TextColor(p.Text),
 			s.SingleLine(true), s.Ellipsis("…"))
+		if trailing != "" {
+			u.Row().Style(s.Grow(1), s.Basis(0))
+			u.Text(trailing).Style(
+				s.NoShrink(true), s.FontSize(typeData), s.TextColor(p.TextMuted))
+		}
 	})
+}
+
+// shortPath is a directory as the board writes it: the home is ~ and the
+// middle is one ellipsis, so the last two segments stay readable in a row.
+func shortPath(p string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" || !strings.HasPrefix(p, home) {
+		return p
+	}
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(p, home), "/"), "/")
+	if len(parts) > 2 {
+		parts = append([]string{"…"}, parts[len(parts)-2:]...)
+	}
+	return "~/" + strings.Join(parts, "/")
 }
 
 // overviewLabelW is the label column: wide enough for the longest field name at
@@ -115,9 +165,42 @@ const overviewLabelW = 140
 // one is computed from the instance rather than stored: a copy of a running count
 // is a second answer that goes stale.
 
-// runStateLine is the lifecycle word the instance is in.
+// runStateLine is the lifecycle word the instance is in, and how long this run
+// has lasted. An instance that never started has no duration to draw.
 func (a *App) runStateLine(l i18n.Lang, inst *instance.Instance) string {
-	return string(inst.State)
+	if inst.StartedAt.IsZero() {
+		return string(inst.State)
+	}
+	return fmt.Sprintf("%s · %s", inst.State,
+		i18n.Tf(l, i18n.OverviewUptime, humanDuration(l, time.Since(inst.StartedAt))))
+}
+
+// humanDuration is the board's long form: 1 小时 41 分, 3 分 12 秒, 8 秒.
+func humanDuration(l i18n.Lang, d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	h := int(d / time.Hour)
+	m := int(d/time.Minute) % 60
+	sec := int(d/time.Second) % 60
+	switch {
+	case h > 0:
+		return i18n.Tf(l, i18n.OverviewDurationHM, h, m)
+	case m > 0:
+		return i18n.Tf(l, i18n.OverviewDurationMS, m, sec)
+	default:
+		return i18n.Tf(l, i18n.OverviewDurationS, sec)
+	}
+}
+
+// mastersLine is the one counting wording for a station's online masters,
+// shared by the instances row, overview and status bar so the three surfaces
+// cannot disagree (EN singular handled via InstancesMastersLiveOne).
+func mastersLine(l i18n.Lang, n int) string {
+	if n == 1 {
+		return i18n.T(l, i18n.InstancesMastersLiveOne)
+	}
+	return i18n.Tf(l, i18n.InstancesMastersLive, n)
 }
 
 // linksLine is how many masters this station answers. A master has no link list
@@ -130,7 +213,7 @@ func (a *App) linksLine(l i18n.Lang, inst *instance.Instance) string {
 	if a.mastersOverride != nil {
 		n = *a.mastersOverride
 	}
-	return i18n.Tf(l, i18n.OverviewLinks, n)
+	return mastersLine(l, n)
 }
 
 // paramsLine is the four frame parameters and whether TLS is on. They come from
@@ -139,15 +222,42 @@ func (a *App) paramsLine(l i18n.Lang, inst *instance.Instance) string {
 	// The same profile the session dials with: paramsForInstance is the one place
 	// a Spec becomes protocol parameters, and a second reading of K/W/T0/T1 here
 	// would be an answer that can disagree with the link.
-	p := paramsForInstance(inst.Spec).Profile
-	return fmt.Sprintf("K %d · W %d · T0 %s · T1 %s", p.K, p.W, p.T0, p.T1)
+	params := paramsForInstance(inst.Spec)
+	p := params.Profile
+	tls := i18n.T(l, i18n.OverviewTLSOff)
+	if params.Carrier.Kind == session.CarrierTLS {
+		tls = i18n.T(l, i18n.OverviewTLSOn)
+	}
+	return fmt.Sprintf("K %d · W %d · T0 %s · T1 %s · %s", p.K, p.W, p.T0, p.T1, tls)
 }
 
-// pointTableLine is the table's name and size: how many points, how many rules.
+// pointTableLine is the table's name and shape: the categories it holds, its
+// blocks and its rules. Counted from the spec rather than the running station,
+// so an idle instance still reads its table.
 func (a *App) pointTableLine(l i18n.Lang, inst *instance.Instance) string {
 	name := inst.Spec.Dataset
 	if name == "" {
 		name = i18n.T(l, i18n.OverviewEmptyTable)
+	}
+	counts := map[dataset.Category]int{}
+	blocks := 0
+	for _, b := range inst.Spec.Blocks {
+		cat, ok := dataset.CategoryOf(dataset.TypeID(b.Type))
+		if !ok {
+			continue
+		}
+		counts[cat] += len(b.Points)
+		blocks++
+	}
+	var parts []string
+	for _, cat := range dataset.Categories {
+		if counts[cat] > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", cat, counts[cat]))
+		}
+	}
+	if len(parts) > 0 {
+		return i18n.Tf(l, i18n.OverviewPointTableBlocks, name,
+			strings.Join(parts, " · "), blocks, len(inst.Spec.Rules))
 	}
 	return i18n.Tf(l, i18n.OverviewPointTable, name, inst.Points, inst.Rules)
 }

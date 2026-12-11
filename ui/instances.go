@@ -21,17 +21,22 @@ import (
 )
 
 // Column widths of the list, in the order the canvas draws them.
+//
+// They add up to less than the content column at the 1440 canvas width with the
+// 240px sidebar beside it: the rail is on every main-window board, and a table
+// wider than what is left of the window loses its last column (the row's own
+// buttons) off the edge. The rows held their words at these widths too.
 const (
-	colInstanceName     = 210
-	colInstanceRole     = 86
-	colInstanceProto    = 64
-	colInstanceEndpoint = 260
-	colInstanceState    = 118
-	colInstancePoints   = 76
-	colInstanceTxRx     = 124
-	colInstanceMasters  = 96
-	colInstanceRules    = 96
-	colInstanceActions  = 232
+	colInstanceName     = 190
+	colInstanceRole     = 74
+	colInstanceProto    = 52
+	colInstanceEndpoint = 190
+	colInstanceState    = 100
+	colInstancePoints   = 64
+	colInstanceTxRx     = 110
+	colInstanceMasters  = 80
+	colInstanceRules    = 84
+	colInstanceActions  = 190
 )
 
 // instancesView is F12.1's screen.
@@ -47,12 +52,17 @@ func (a *App) instancesView() {
 		s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
 		s.Width(s.Percent(100)), s.Background(p.Surface),
 	).Children(func() {
-		a.instancesTopbar(p, l)
-		a.instancesStrip(p, l)
-		// The table is remade when the snapshot or the frame counter moves; the
-		// dialogs below are outside it, so a wizard's inputs keep what is typed.
-		u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
-			a.instancesTable(p, l)
+		// The same shell as the workspace: the sidebar is the window's, not one
+		// screen's (骨架 §2).
+		a.shell(p, func() {
+			a.instancesTopbar(p, l)
+			a.instancesStrip(p, l)
+			// The table is remade when the snapshot or the frame counter moves;
+			// the dialogs below are outside it, so a wizard's inputs keep what
+			// is typed.
+			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+				a.instancesTable(p, l)
+			})
 		})
 		a.instancesStatus(p, l)
 	})
@@ -92,29 +102,22 @@ func (a *App) refreshInstances() {
 	}
 }
 
-// instancesTopbar is the canvas's list header: the mark, the theme switch and
+// instancesTopbar is the canvas's list header: the crumb, the theme switch and
 // the way into the settings sheet. There is no session tab here: this screen is
 // where the sessions are chosen.
 func (a *App) instancesTopbar(p palette, l i18n.Lang) {
-	bar := u.Current().TitleBar().Peek()
+	// No lights' room and no mark: the sidebar beside this bar holds both, as
+	// the board draws it (Instances-A: .side-top in the rail, a crumb here).
 	u.Row().Style(
-		s.Height(max(topbarHeight, bar.Height)), s.NoShrink(true),
+		s.Height(topbarHeight), s.NoShrink(true),
 		s.Width(s.Percent(100)), s.Background(p.Panel),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
-		s.Padding(0, max(bar.Right, 12), 0, titleBarLeft(bar)),
-		s.Gap(16), s.Align(s.Center),
+		s.Padding(0, 12), s.Gap(16), s.Align(s.Center),
 	).DragWindow().Children(func() {
-		a.brand(p)
+		u.Text(i18n.T(l, i18n.InstancesTitle)).Style(
+			s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Row().Style(s.Grow(1), s.Basis(0))
 		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() { a.Dark.Set(!a.Dark.Get()) })
-		// The library is a screen of its own, reached from here: an operator
-		// builds a device once and then makes machines from it, so the door sits
-		// beside the list of machines.
-		assets := u.Button(i18n.T(l, i18n.PageAssets)).Style(s.NoShrink(true)).
-			Label(observableText(l, ObsActionAssets))
-		assets.OnClick(func() {
-			a.screen.Set(screenAssets)
-		})
 		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
 			a.screen.Set(screenWorkspace)
 			a.panel.Set(panelConnect)
@@ -138,7 +141,7 @@ func (a *App) instancesStrip(p palette, l i18n.Lang) {
 		}).Style(
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
 		u.Row().Style(s.Grow(1), s.Basis(0))
-		newInst := u.PrimaryButton(i18n.T(l, i18n.ActionCreate)).Style(s.NoShrink(true)).
+		newInst := primaryBtn(i18n.T(l, i18n.ActionCreate)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsActionNewInstance))
 		newInst.OnClick(func() { a.openWizard() })
 	})
@@ -288,7 +291,9 @@ func (a *App) instanceState(p palette, l i18n.Lang, inst *instance.Instance) {
 	}
 	u.Row().Style(s.Width(colInstanceState), s.NoShrink(true), s.Align(s.Center)).
 		Tooltip(note).Children(func() {
-		statusChip(string(inst.State), bg, ink, true)
+		// The id rides the word, not the wrapper: an unnamed row is not a node
+		// assistive technology reads, while the chip's text is.
+		statusChip(string(inst.State), bg, ink, true).Description(id)
 	})
 }
 
@@ -311,7 +316,7 @@ func (a *App) instanceMasters(p palette, l i18n.Lang, inst *instance.Instance) {
 		// says the row is answering, which "0 masters" cannot. Both carry the
 		// row's id so a flow reads RTU-2's count rather than a number anywhere.
 		if cur.Masters > 0 {
-			return i18n.Tf(l, i18n.InstancesMastersLive, cur.Masters)
+			return mastersLine(l, cur.Masters)
 		}
 		return i18n.Tf(l, i18n.InstancesMasters, cur.Masters)
 	}).Style(
@@ -353,13 +358,13 @@ func (a *App) instanceActions(p palette, l i18n.Lang, inst *instance.Instance) {
 	u.Row().Style(s.Width(colInstanceActions), s.NoShrink(true), s.Gap(4),
 		s.Align(s.Center)).Children(func() {
 		if inst.State.Running() {
-			stop := u.Button(i18n.T(l, i18n.ActionStop)).Style(s.NoShrink(true))
+			stop := btn(i18n.T(l, i18n.ActionStop)).Style(s.NoShrink(true))
 			stop.OnClick(func() { a.stopInstance(inst.ID) })
 		} else {
-			start := u.Button(i18n.T(l, i18n.ActionStartInstance)).Style(s.NoShrink(true))
+			start := btn(i18n.T(l, i18n.ActionStartInstance)).Style(s.NoShrink(true))
 			start.OnClick(func() { a.startInstance(inst.ID) })
 		}
-		gear := u.Button(settingsEntryLabel(l, inst.Spec.Name)).Style(s.NoShrink(true))
+		gear := btn(settingsEntryLabel(l, inst.Spec.Name)).Style(s.NoShrink(true))
 		gear.OnClick(func() { a.openSettings(inst.ID) })
 	})
 }
@@ -449,6 +454,10 @@ func (a *App) stopInstance(id string) {
 	if inst, getErr := a.instances.Get(id); getErr == nil {
 		a.notice = i18n.Tf(a.language(), i18n.NoticeInstanceStopped, inst.Spec.Name)
 	}
+	// The sidebar and the table follow the same cell: a state that changed
+	// without it stayed 停止 on a row that had just stopped.
+	a.refreshInstances()
+	a.bump()
 }
 
 func (a *App) toggleInstanceRun(id string) {

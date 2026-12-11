@@ -85,6 +85,10 @@ type PatrolOptions struct {
 	RetryDelay time.Duration
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
+	// OnCycle, when set, hears each finished iteration's number. A window
+	// polls the report only at the end, so this is how its state line can
+	// name the cycle a long patrol has reached.
+	OnCycle func(int)
 	// Logger receives protocol chatter. Nil discards it.
 	Logger *slog.Logger
 }
@@ -170,6 +174,9 @@ func Patrol(ctx context.Context, opts PatrolOptions) (Report, error) {
 			p.deviate(n, err)
 		}
 		p.report.Iterations = n
+		if opts.OnCycle != nil {
+			opts.OnCycle(n)
+		}
 		if opts.Iterations != 0 && n == opts.Iterations {
 			break
 		}

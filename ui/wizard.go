@@ -537,7 +537,7 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 		pathIn := u.TextInput(a.textCell(&a.wi.csvPath, "wi.csvPath"))
 		pathIn.Label(observableText(l, ObsWizardCsvPath))
 		pathIn.Style(s.Width(280), s.Height(26))
-		importBtn := u.Button(i18n.T(l, i18n.ActionImportCSV)).Style(s.NoShrink(true)).
+		importBtn := btn(i18n.T(l, i18n.ActionImportCSV)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsWizardImportCSV))
 		importBtn.OnClick(func() { a.importCSV() })
 		if a.wi.csvError != "" {
@@ -609,19 +609,19 @@ func (a *App) wizardFooter(p palette, l i18n.Lang) {
 	u.Row().Style(s.Width(s.Percent(100)), s.Gap(8), s.Align(s.Center),
 		s.Padding(12, 0, 0, 0),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
-		cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+		cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 		cancel.OnClick(func() { a.closeWizard() })
 		u.Row().Style(s.Grow(1), s.Basis(0))
 		// Back and forward follow the step, so both branches are Show: a plain
 		// if here would pick one as the dialog was first made and keep it.
 		u.Show(func() bool { return a.wi.stepCell.Get() > 1 }, func() {
-			prev := u.Button(i18n.T(l, i18n.ActionPrevStep)).Style(s.NoShrink(true))
+			prev := btn(i18n.T(l, i18n.ActionPrevStep)).Style(s.NoShrink(true))
 			prev.OnClick(func() { a.wizardBack() })
 		})
 		u.Show(func() bool { return a.wi.stepCell.Get() < len(wizardSteps) }, func() {
 			// A step whose fields do not hold is not a step the operator can
 			// leave: the fields already say which one, so the button says no.
-			next := u.PrimaryButton(i18n.T(l, i18n.ActionNextStep)).Style(s.NoShrink(true))
+			next := primaryBtn(i18n.T(l, i18n.ActionNextStep)).Style(s.NoShrink(true))
 			// The button is never disabled: a step that cannot be left is told so
 			// when 下一步 is pressed, with the field named. Disabling it here would
 			// have to judge the draft inside a binding — and a binding may not
@@ -629,7 +629,7 @@ func (a *App) wizardFooter(p palette, l i18n.Lang) {
 			next.OnClick(func() { a.wizardNext() })
 			next.OnClick(func() { a.wizardNext() })
 		}, func() {
-			create := u.PrimaryButton(i18n.T(l, i18n.WizardSaveStart)).Style(s.NoShrink(true))
+			create := primaryBtn(i18n.T(l, i18n.WizardSaveStart)).Style(s.NoShrink(true))
 			create.OnClick(func() { a.wizardSave() })
 		})
 	})

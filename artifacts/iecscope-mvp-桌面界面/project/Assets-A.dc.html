@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>资产库</title>
+<title>Asset library</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
@@ -12,19 +12,19 @@
   .assets-h{display:flex;align-items:center;gap:10px;padding:16px 20px 12px;flex:0 0 auto;}
   .assets-h h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em;}
   .assets-h .sp{flex:1 1 auto;}
-  .assets-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 320px;overflow:hidden;}
+  .assets-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 320px;gap:12px;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
   .alist{min-width:0;overflow:auto;padding:0 20px 20px;}
   .arow{display:grid;grid-template-columns:1fr 168px 108px 84px;gap:12px;align-items:center;
-        padding:10px 12px;border-radius:var(--r);border:1px solid var(--line);
+        padding:10px 12px;border-radius:var(--r-card);border:1px solid var(--line);
         background:var(--surface);margin-bottom:8px;box-shadow:var(--shadow);cursor:default;}
   .arow:hover{background:var(--surface-2);}
   .arow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow);}
   .arow .nm{font-size:var(--fs);font-weight:600;}
-  .arow .sub{font-size:10.5px;color:var(--text-2);margin-top:2px;}
-  .arow .m{font-size:10.5px;color:var(--text-2);font-variant-numeric:tabular-nums;
+  .arow .sub{font-size:11px;color:var(--text-2);margin-top:2px;}
+  .arow .m{font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums;
             white-space:nowrap;}
   .arow .badge{justify-self:start;}
-  .aside2{border-left:1px solid var(--line);background:var(--surface);overflow:auto;padding:16px;}
+  .aside2{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:auto;padding:16px;}
   .kvrow .k{color:var(--text-2);}
 </style>
 </head>
@@ -114,7 +114,7 @@
         <div class="assets-h">
           <h2>资产库</h2>
           <span class="sp"></span>
-          <button class="btn"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg>保存当前为数据集</button>
+          <button class="btn on">新建数据集</button>
         </div>
         <div class="assets-body">
           <div class="alist">
@@ -160,10 +160,10 @@
 
             <div class="side-t" style="margin-top:16px">操作</div>
             <div class="ins-acts" style="grid-template-columns:1fr 1fr;">
-              <button class="btn sm">改名</button>
-              <button class="btn sm">复制</button>
-              <button class="btn sm">编辑</button>
-              <button class="btn sm err">删除</button>
+              <button class="btn">改名</button>
+              <button class="btn">复制</button>
+              <button class="btn">编辑</button>
+              <button class="btn err">删除</button>
             </div>
             <div class="hint-line" style="margin-top:10px">
               删除不影响已拷贝它的实例 —— 实例里是副本。
@@ -174,11 +174,11 @@
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

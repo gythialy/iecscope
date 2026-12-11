@@ -131,7 +131,7 @@ func (a *App) settingsDrawer(p palette) {
 				return a.st.dir
 			}).Style(s.Grow(1), s.FontSize(typeData), s.TextColor(p.Text)).
 				Tooltip(observableText(l, ObsInstanceSettingsDataDir))
-			change := u.Button(i18n.T(l, i18n.InstanceSettingsChange)).Style(s.NoShrink(true))
+			change := btn(i18n.T(l, i18n.InstanceSettingsChange)).Style(s.NoShrink(true))
 			change.OnClick(func() {
 				// A directory nobody picked yet goes to the next free name under
 				// the root; the picker proper is the window's, and this is the
@@ -160,7 +160,7 @@ func (a *App) settingsDrawer(p palette) {
 				// library entry (F13.4). It is a press of its own because it
 				// throws away the current table and the values in it; the ledger
 				// stays, which is why it is not a delete.
-				reimport := u.Button(i18n.T(l, i18n.ActionReimport)).Style(s.NoShrink(true)).
+				reimport := btn(i18n.T(l, i18n.ActionReimport)).Style(s.NoShrink(true)).
 					Label(observableText(l, ObsInstanceSettingsReimport))
 				reimport.OnClick(func() { a.reimportDataset(inst) })
 			})
@@ -190,7 +190,7 @@ func (a *App) settingsDrawer(p palette) {
 				names[i] = it.Name
 			}
 			a.segmented(p, &a.st.profile, i18n.T(l, i18n.InstanceSettingsProfile), names...)
-			apply := u.Button(i18n.T(l, i18n.InstanceSettingsApply)).Style(s.NoShrink(true)).
+			apply := btn(i18n.T(l, i18n.InstanceSettingsApply)).Style(s.NoShrink(true)).
 				Label(observableText(l, ObsInstanceSettingsApplyProfile))
 			apply.OnClick(func() { a.applyProfile() })
 		})
@@ -216,9 +216,9 @@ func (a *App) settingsDrawer(p palette) {
 			if a.st.confirmDelete {
 				u.Text(i18n.T(l, i18n.DeleteConfirmTitle)).Style(
 					s.FontSize(typeLabel), s.TextColor(p.Danger))
-				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 				cancel.OnClick(func() { a.st.confirmDelete = false })
-				del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
+				del := btn(i18n.T(l, i18n.ActionDelete)).Style(
 					s.Padding(0, 16), s.Height(28), s.NoShrink(true),
 					s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 				del.OnClick(func() {
@@ -228,11 +228,11 @@ func (a *App) settingsDrawer(p palette) {
 				})
 				return
 			}
-			del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
+			del := btn(i18n.T(l, i18n.ActionDelete)).Style(
 				s.Padding(0, 16), s.Height(28), s.NoShrink(true),
 				s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 			del.OnClick(func() { a.st.confirmDelete = true })
-			closeBtn := u.Button(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
+			closeBtn := btn(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
 			closeBtn.OnClick(func() { a.closeSettings() })
 		})
 	})

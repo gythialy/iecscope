@@ -3,43 +3,17 @@
 > 由 `01` 建，之后每步只改自己那一行。`06` 的 G7 读这张表：`done` 必须有可重跑命令，
 > `N/A` 必须有理由。台账不存在 = 流程失败；红着不许填 `done`。
 
+**2026-12-10 重置**：按产品定位重新审规格，并清除 MVP / P1 / P2 分层；01 已按新口径重做，
+02–08 重新走。旧台账与 2026-12-09 的遗留记录已移出仓库，备份在 `/tmp/iecscope-history-20261210/`；
+本文件是唯一的交付台账（`feature-breakdown.md` §0 不再留第二份）。
+
 | stage | status | artifact | flow | evidence | approved |
 | ----- | ------ | -------- | ---- | -------- | -------- |
-| 01 | done | docs/product/feature-breakdown.md | 11 US · 16 场景 / 69 步 | `contract.mjs verify docs/design/contract.json` → `all checks passed` | 2026-12-07 |
-| 02 | done | contract §stack / §baseline | — | 同一条命令 → `✓ schema: schema 2, track=ui, stack=mygo, baseline=none` | 2026-12-07 |
-| 03 | done | docs/design/contract.json | — | `contract.mjs verify` → `✓ canvas: canvas hash matches`；`✓ artboards: 32 board(s)`；`✓ stateMatrix: 44 screen/state pair(s)` | 2026-12-07 |
-| 04 | in-review | open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca | 20 屏 / 42 板 / 5 页 | `parity.mjs --skip-build`（2026-12-09）→ 17/18 绿，`✗ structure: action.disconnect declared, never rendered`。`build/canvas/self-check.md` 记两条画布自身缺陷：6 块设置/实例板 17 处说明文字装不下、19 块全窗板底部 56px 死白（修法已验证，改共享 `board.css` 待批） | — |
-| 05 | blocked | 代码 + 测试 | 16 条 flow 全实现 | `go test ./...` → 全绿（含 `-race`，2026-12-09）；新增对象页检查器（强制… / 取消强制）、文件页导出 / 重试该段 / 当前失败、概览「修改」；`field_parity` → overview/objects/files 三屏一致。阻塞理由：04 未 done（画布缺陷待批） | — |
-| 06 | blocked | 本行 + gates 输出 | 11/11 US · 79/79 F · 69/69 step | `debt.mjs` → `69 step(s) · test 69 (100%) · id 69 (100%) · shape 5 (7%) · text-observable 19`；`gates.mjs` → G1/G3/G4/G5/G10 绿，G7 因 04 未 done 拦顺序，G8 SKIP，G9 红（goldfish 报告旧于所审文件）。阻塞理由：04 未 done | — |
-| 07 | pending | OA verify 页 | — | — | — |
-| 08 | pending | MEMORY.md 或 docs/design/ | — | — | — |
-
-## 2026-12-09 状态
-
-- 画布 42 板全部绑定单画布；四个屏的 field parity 已与板一致（overview / objects / files），
-  ledger 与 commands 两屏仍是「代码有、板无」的字段（见下）。
-- 栈：`stack/01-canvas` → `stack/02-workspace` → `stack/03-flow-tests`，PR #52–54 保持 draft。
-  旧 dependabot #56 已关（本栈用 mygo v1.0.0-beta.9）。
-
-## 画布欠账（field parity 提示，不算红）
-
-2026-12-09 口径：板不可能画全功能规格，**代码实现了规格而板没画，是画布欠账，不是代码缺陷**。
-`field_parity` 只在「板有、代码无」或契约漂移时判红；「代码有、板无」只打印提示。
-
-| 屏 | 代码有、板无 | 说明 |
-| --- | --- | --- |
-| ledger（Telegrams-A） | 命令结果 · 读点位 · 过滤此 IOA · 通道 · 针对选中对象 · 链路 | 检查器的命令结果 / 本会话 / 针对选中对象三块和链路列；板只画帧内容 + 字段解析 |
-| commands（Workspace-A） | 参数 · 发计数器 · 复位 · 总请求 · 计数器 | 命令列的两组请求族，板上装不下；计划新增 `Workspace-P2` 板 |
-
-## 不一致的根因
-
-见 `docs/verification/design-parity-causes.md`（2026-12-09 归类，含已落地修法与流程建议）。
-
-## 其它遗留
-
-- `action.disconnect` 的结构计数帧（`waitFrame` 等 Ready）在结构转储里仍可能挂起；详见
-  `build/canvas/self-check.md` §1。
-- shape 断言偏低：`debt.mjs` 的 `shape` 只统计测试里出现 `Bounds/AccessAll/AccessInfo/measure`
-  的步，多数流仍只断言文字。
-- G9：`docs/verification/goldfish/` 最新报告早于 `contract.json` 与 `docs/design/stack-mygo.md`
-  的改动，需要重跑 goldfish 才能转绿。
+| 01 | done | docs/product/feature-breakdown.md | 17 US · 28 场景 / 123 步，C1–C8 全部拆完 | PM 复审通过（2026-12-10） | 逐项评审 2026-12-10：68 保留 / 6 改 / 3 砍 / 1 并入 / 1 已取代；按定位重写（非目标、NFR、实例术语、MCP 工作台端点、依赖顺序）；复查后 3 个依赖环清零、F13.5 并入 F10.1、await 改每实例、101 向导补 CA/OA、补 NFR12–16（无障碍）；再补 S1.7（复制实例）、F9.8（应用日志）、数据目录不自动删除；去掉实例上限（F12.3、US10、S9）；S13–S16 写回规格（S9 作废） | 2026-12-10 |
+| 02 | done | docs/design/skeleton.md | 4 区 · 5 视图 · 4 断点 · 设置 4 页 | `make stack-check` → `mygo v1.0.0-beta.9 — 3 skill(s) agree`；骨架 v1 经 goldfish（18 条已处置）并经用户 2026-12-10 批准；本轮未改动，用户确认按完成记 | 2026-12-10 |
+| 03 | done | docs/design/contract.json | 29 flows / 123 步，74/74 覆盖 | PM 复审通过 + Evaluator 终审通过（2026-12-10） | `node ~/.config/alma/skills/03-plan-contract/scripts/contract.mjs verify --contract docs/design/contract.json` → all checks passed | — |
+| 04 | done | 画布（Open Artifact） | 56 块板（29 流程板 + 27 屏板/规格板） | OA `check` → problems: 0；`build/canvas/self-check.md`（视口级快照，用户 2026-12-10 决定采用）；parity 画布项全绿 | 2026-12-10 |
+| 05 | done | 代码 + 测试 | 123 步全有测试，结构 26/26 | `go test ./... -count=1` → 552 passed（17 包）；parity → all checks passed（flow tests 123/123）；契约 verify / semantics / style-ownership 全绿。PM 首轮复核不通过后逐项修复（手动断开改走 `a.link()`、定时器持锁赋值 + 失败循环重拨、S22.2 真链路、ReplayInit 只作用于重连、SkipVerify 不丢证书、观察者改到主站分发处修 ACT_CON 时序竞态），Evaluator 按 PM 清单复验通过（必须修 6/6、应修 5/5）；follow-up 的 ReplayInit 仅重连、证书装配断言、ze_debug 删除均已在本轮一并关闭 | 2026-12-11 |
+| 06 | pending | 本行 + gates 输出 | 待重走 | — | — |
+| 07 | pending | OA verify 页 | 待重走 | — | — |
+| 08 | pending | MEMORY.md 或 docs/design/ | 待重走 | — | — |

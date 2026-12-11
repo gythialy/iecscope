@@ -17,36 +17,41 @@ import (
 func (a *App) bootstrapView(p palette) {
 	l := a.language()
 	u.Column().Style(s.Width(s.Percent(100)), s.Height(s.Percent(100)), s.MinHeight(0),
-		s.Background(p.Surface), s.Align(s.Center), s.Justify(s.Center),
-		s.Padding(24)).Children(func() {
-		u.Column().Style(s.Width(bootstrapCardW), s.Padding(28, 32), s.Gap(16),
-			s.Background(p.Panel), s.Radius(cardRadius),
-			s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
-			u.Text(i18n.T(l, i18n.BootstrapTitle)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.BootstrapHint)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		s.Background(p.Surface)).Children(func() {
+		a.shell(p, func() {
+			u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+				s.Align(s.Center), s.Justify(s.Center),
+				s.Padding(24)).Children(func() {
+				u.Column().Style(s.Width(bootstrapCardW), s.Padding(28, 32), s.Gap(16),
+					s.Background(p.Panel), s.Radius(cardRadius),
+					s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
+					u.Text(i18n.T(l, i18n.BootstrapTitle)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+					u.Text(i18n.T(l, i18n.BootstrapHint)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-			a.bootstrapChoice(p, l, i18n.BootstrapStation, i18n.BootstrapStationHint, true)
-			a.bootstrapChoice(p, l, i18n.BootstrapMaster, i18n.BootstrapMasterHint, false)
+					a.bootstrapChoice(p, l, i18n.BootstrapStation, i18n.BootstrapStationHint, true)
+					a.bootstrapChoice(p, l, i18n.BootstrapMaster, i18n.BootstrapMasterHint, false)
 
-			// A window that has been used before lists what it opened last, so
-			// the operator can go back to it rather than rebuilding it.
-			if recent := a.instances.List(); len(recent) > 0 {
-				u.Text(i18n.T(l, i18n.BootstrapRecent)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold),
-					s.TextColor(p.TextMuted), s.Padding(8, 0, 0, 0))
-				for _, inst := range recent {
-					b := u.ButtonBase().Label(inst.Spec.Name).Style(s.Width(s.Percent(100)), s.Height(rowHeight), s.Radius(fieldRadius),
-						s.Padding(0, 10), s.Align(s.Center), s.Gap(8))
-					b.Children(func() {
-						u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(3),
-							s.Background(instanceInk(inst, p)))
-						u.Text(inst.Spec.Name).Style(s.FontSize(typeData), s.TextColor(p.Text),
-							s.SingleLine(true), s.Ellipsis("…"), s.Grow(1))
-						u.Text(inst.Endpoint).Style(s.FontSize(typeHint),
-							s.TextColor(p.TextMuted), s.NoShrink(true))
-					})
-					b.OnClick(func() { a.openInstance(inst.ID) })
-				}
-			}
+					// A window that has been used before lists what it opened last, so
+					// the operator can go back to it rather than rebuilding it.
+					if recent := a.instances.List(); len(recent) > 0 {
+						u.Text(i18n.T(l, i18n.BootstrapRecent)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold),
+							s.TextColor(p.TextMuted), s.Padding(8, 0, 0, 0))
+						for _, inst := range recent {
+							b := u.ButtonBase().Label(inst.Spec.Name).Style(s.Width(s.Percent(100)), s.Height(rowHeight), s.Radius(fieldRadius),
+								s.Padding(0, 10), s.Align(s.Center), s.Gap(8))
+							b.Children(func() {
+								u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(3),
+									s.Background(instanceInk(inst, p)))
+								u.Text(inst.Spec.Name).Style(s.FontSize(typeData), s.TextColor(p.Text),
+									s.SingleLine(true), s.Ellipsis("…"), s.Grow(1))
+								u.Text(inst.Endpoint).Style(s.FontSize(typeHint),
+									s.TextColor(p.TextMuted), s.NoShrink(true))
+							})
+							b.OnClick(func() { a.openInstance(inst.ID) })
+						}
+					}
+				})
+			})
 		})
 	})
 }

@@ -25,6 +25,25 @@ type pillStyle struct {
 	// pill has no label of its own beyond the word it shows, and that word is
 	// the state, not an identifier.
 	Tooltip string
+	// Desc is the same id as an accessibility description, without the
+	// tooltip: a machine's name for the pill is not something to show the
+	// operator on hover.
+	Desc []string
+}
+
+// btn is the text-button helper: the contract's button geometry (30 high,
+// padX 12, radius 6) applied once. Callers stack further Style on top;
+// later styles win, so local overrides stay possible.
+func btn[V u.StringValue](label V) u.Element {
+	return u.Button(label).Style(
+		s.Height(btnHeight), s.PaddingX(btnPadX), s.Radius(btnRadius),
+		s.NoShrink(true))
+}
+
+func primaryBtn[V u.StringValue](label V) u.Element {
+	return u.PrimaryButton(label).Style(
+		s.Height(btnHeight), s.PaddingX(btnPadX), s.Radius(btnRadius),
+		s.NoShrink(true))
 }
 
 func pill(label string, st pillStyle) {
@@ -46,7 +65,12 @@ func pill(label string, st pillStyle) {
 		if st.Bold {
 			attrs = append(attrs, s.FontWeight(s.Bold))
 		}
-		u.Text(label).Style(attrs...)
+		txt := u.Text(label).Style(attrs...)
+		// The description goes on the text, not the group around it: a group
+		// with no role is folded away, and what it said with it.
+		for _, d := range st.Desc {
+			txt = txt.Description(d)
+		}
 	})
 }
 
@@ -93,7 +117,7 @@ func (a *App) segmentedOnCell(p palette, cell *u.Signal[int], chosenIndex int, l
 	seg.Group.Children(func() {
 		for i, name := range labels {
 			chosen := i == chosenIndex
-			segEl := seg.Segment().Style(s.Height(segHeight), s.PaddingX(segPadX), s.Radius(fieldRadius))
+			segEl := seg.Segment().Style(s.Height(segHeight), s.PaddingX(segPadX), s.MinWidth(segMinWidth), s.Radius(fieldRadius))
 			segEl.Label(name)
 			// The chosen segment's state is the choice base's own: it is a radio
 			// group, so "which one is on" is Checked, not Selected, and writing
@@ -124,6 +148,8 @@ type readoutStyle struct {
 	LabelWidth, Gap                  float32
 	LabelSize, ValueSize             float32
 	Mono, BoldLabel, BoldValue, Fill bool
+	// Desc rides the value as its accessibility description.
+	Desc string
 }
 
 func readout(p palette, label, value string, st readoutStyle) {
@@ -158,7 +184,10 @@ func readoutAt[T u.StringValue](p palette, label string, value T, st readoutStyl
 		if st.Fill {
 			vattrs = append(vattrs, s.SingleLine(true), s.Ellipsis("…"))
 		}
-		u.Text(value).Style(vattrs...)
+		val := u.Text(value).Style(vattrs...)
+		if st.Desc != "" {
+			val.Description(st.Desc)
+		}
 	})
 }
 

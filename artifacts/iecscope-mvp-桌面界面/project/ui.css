@@ -18,8 +18,11 @@
     --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.04);
   }
   :root{
-    --r:8px; --r-sm:6px; --r-pill:999px;
-    --sp:4px; --fs:13px; --fs-sm:11.5px; --row:30px;
+    /* 半径三档：卡片 12 / 控件 8 / 小件 6，全应用只用这三档 + 圆形(50%/999px)。
+       --r-seg 是分段轨道专用档（契约 segTrackRadius=10），--r-xs 是进度条/
+       代码块高亮这类贴边小件的 4px。全应用禁止再写裸 px 半径。 */
+    --r-card:12px; --r-seg:10px; --r:8px; --r-sm:6px; --r-xs:4px; --r-pill:999px;
+    --sp:4px; --fs:14px; --fs-sm:12.5px; --row:30px;
   }
 
   *{box-sizing:border-box;}
@@ -29,7 +32,7 @@
        -webkit-font-smoothing:antialiased;}
   .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;}
 
-  .app{display:flex;flex-direction:column;height:calc(100% - 56px);}
+  .app{display:flex;flex-direction:column;height:100%;}
   .shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--side-w) 1fr;--side-w:240px;}
 
   /* ---------- 侧栏通栏 ---------- */
@@ -48,6 +51,9 @@
   .lights i:nth-child(1){background:#ff5f57;}
   .lights i:nth-child(2){background:#febc2e;}
   .lights i:nth-child(3){background:#28c840;}
+  .lights .l.close{background:#ff5f57;}
+  .lights .l.min{background:#febc2e;}
+  .lights .l.max{background:#28c840;}
   .brand{display:flex;align-items:center;gap:7px;flex:0 0 auto;min-width:0;}
   .brand b{width:20px;height:20px;border-radius:var(--r-sm);background:var(--accent-bg);
            color:var(--accent-text);display:grid;place-items:center;font-size:9.5px;
@@ -163,49 +169,44 @@
   .tb-right{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;
             gap:4px;flex:0 0 auto;}
   /* 坑 3：图标按钮 padding 归零 */
-  .icon{width:28px;height:28px;padding:0;flex:0 0 28px;border-radius:var(--r-sm);
+  .icon{width:30px;height:30px;padding:0;flex:0 0 30px;border-radius:var(--r);
         border:1px solid transparent;background:transparent;display:grid;place-items:center;
         color:var(--text-2);box-sizing:border-box;cursor:default;}
   .icon:hover{background:var(--surface-3);color:var(--text);}
-  .icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;
+    .tb{width:26px;height:26px;padding:0;display:grid;place-items:center;flex:0 0 26px;
+       border:1px solid transparent;border-radius:var(--r-sm);background:transparent;
+       color:var(--text-2);box-sizing:border-box;cursor:default;}
+  .tb:hover{background:var(--surface-3);color:var(--text);}
+  .tb svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+  .icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;
             stroke-linecap:round;stroke-linejoin:round;}
 
   .toolbar{display:flex;align-items:center;gap:10px;flex:0 0 auto;height:40px;
            padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);}
   .seg-wrap{display:flex;align-items:center;justify-content:flex-start;gap:2px;
-            padding:2px;border-radius:var(--r);background:var(--surface-3);}
+            padding:3px;border-radius:var(--r-seg);background:var(--surface-2);}
   .seg{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-sm);
-       height:24px;padding:0 11px;border-radius:var(--r-sm);display:inline-flex;
+       height:28px;padding:0 12px;border-radius:var(--r);display:inline-flex;
        align-items:center;justify-content:center;gap:6px;cursor:default;white-space:nowrap;}
-  .seg.on{background:var(--surface);color:var(--text);font-weight:600;}
-  .more{width:26px;height:26px;padding:0;flex:0 0 26px;display:grid;place-items:center;
-        border:1px solid transparent;border-radius:var(--r-sm);background:transparent;
+  .seg.on{background:var(--surface);color:var(--text);font-weight:650;box-shadow:0 1px 2px rgba(0,0,0,.10);}
+  .more{width:30px;height:30px;padding:0;flex:0 0 30px;display:grid;place-items:center;
+        border:1px solid transparent;border-radius:var(--r);background:transparent;
         color:var(--text-2);box-sizing:border-box;cursor:default;}
   .more:hover{background:var(--surface-3);color:var(--text);}
-  .more svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;}
+  .more svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;}
   .tb-sp{flex:1 1 auto;}
-  /* 坑 5：动作按钮文字居中 */
-  .act{display:inline-flex;align-items:center;justify-content:center;gap:6px;
-       height:26px;padding:0 10px;border-radius:var(--r-sm);border:1px solid var(--line);
-       background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm);
-       font-weight:500;white-space:nowrap;box-sizing:border-box;cursor:default;}
-  .act:hover{background:var(--surface-3);}
-  .act svg{width:13px;height:13px;flex:0 0 13px;fill:none;stroke:currentColor;
-           stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
-  .act.danger{color:var(--danger);}
-  /* A disabled action keeps its place and loses its ink: removing it would make
-     the bar's buttons move, and the operator would be pressing the neighbour of
-     the one they meant. The frame is drawn; the press is not. */
-  .act[disabled]{color:var(--text-2);background:var(--surface-2);border-color:var(--line-soft);
-                 opacity:.55;}
-  .act[disabled]:hover{background:var(--surface-2);}
 
-  .workspace{flex:1 1 auto;min-height:0;display:grid;min-width:0;background:var(--bg);}
-  .cmd{display:flex;flex-direction:column;gap:12px;padding:16px;min-width:0;overflow:auto;}
+  .workspace{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 388px;min-width:0;background:var(--bg);padding:12px;gap:12px;box-sizing:border-box;}
+  .workspace > :only-child{grid-column:1 / -1;}
+  /* 左右双卡（与代码 commandsPanel 一致）：左 .cmd（表单+发送行，整卡滚动）、右 .log 388px（常驻报文表，表区独占滚动）。 */
+  .cmd{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:auto;
+       background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);
+       padding:16px;box-shadow:var(--shadow);box-sizing:border-box;}
+  .cmd .card{box-shadow:none;}
   .cmd-h{display:flex;align-items:baseline;gap:8px;}
   .cmd-h h2{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;}
   .cmd-h .hint{font-size:var(--fs-sm);color:var(--text-2);}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);
         padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);}
   .f{display:flex;flex-direction:column;gap:5px;min-width:0;}
   .field-label{font-size:var(--fs-sm);color:var(--text-2);}
@@ -219,12 +220,7 @@
            padding:10px;display:flex;flex-direction:column;gap:6px;}
   .preview div{font-size:10.5px;line-height:1.6;word-break:break-all;color:var(--text);}
   .preview b{color:var(--text-2);font-weight:600;display:inline-block;width:28px;}
-  .sw{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);}
-  .sw .track{width:26px;height:14px;border-radius:var(--r-pill);background:var(--accent);position:relative;flex:0 0 26px;}
-  .sw .track::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;
-                    border-radius:50%;background:#fff;}
   .actions{display:flex;gap:8px;align-items:center;}
-  .to{margin-left:auto;font-size:10.5px;color:var(--text-2);}
 
   /* ---------- 表格：全应用只有这一套 ---------- */
   table{width:100%;min-width:100%;border-collapse:collapse;font-size:10.5px;
@@ -248,9 +244,9 @@
 
   /* ---------- 按钮体系：全应用只有这三个层级 ----------
      ① .btn     次要动作（描边）
-     ② .btn.on  主操作（实底主色，一屏最多一个）
+     ② .btn.on  主操作（实底主色，一屏最多一个；规格画廊板 SendStates 为陈列例外）
      ③ .linkbtn 行内文字按钮（无边框、有下划线感、不是 pill）
-     尺寸统一：高度 26/30、圆角 --r-sm、内边距 0 10px、字号 --fs-sm、字重 500/600 */
+     尺寸统一：文本按钮只有一档 .btn 高 30（无图标，与代码 u.Button/PrimaryButton 一致）；纯图标钮走 .icon/.tb/.more */
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
        height:30px;padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--line);
        background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm);
@@ -258,15 +254,23 @@
   .btn:hover{background:var(--surface-3);}
   .btn.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
   .btn.on:hover{filter:brightness(1.06);}
-  .btn.sm{height:26px;padding:0 10px;}
   .btn.done{background:var(--ok);border-color:var(--ok);color:#fff;}
   .btn.err{background:transparent;border-color:var(--danger);color:var(--danger);}
+  /* 发送失败态（代码 sendstate.go）：保留主色底，danger 边框+红字，与 .btn.err 透明底区分 */
+  .btn.sendfailed{background:var(--accent);border-color:var(--danger);color:var(--danger);font-weight:600;}
+  /* 禁用：保位、失墨、不响应 hover。on/err/done 禁用时同样
+     失活——实底主操作不该在一片灰里还亮着主色。 */
+  .btn[disabled]{color:var(--text-2);background:var(--surface-2);border-color:var(--line-soft);
+                 opacity:.55;}
+  .btn[disabled]:hover{background:var(--surface-2);}
+  .btn.on[disabled],.btn.done[disabled]{background:var(--surface-2);border-color:var(--line-soft);color:var(--text-2);}
+  .btn.err[disabled]{border-color:var(--line-soft);color:var(--text-2);}
   .btn .spin{animation:spin .8s linear infinite;transform-origin:50% 50%;}
   @keyframes spin{to{transform:rotate(360deg);}}
   @media (prefers-reduced-motion:reduce){.btn .spin{animation:none;}}
-  .btn svg{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;
-           stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
-  /* 行内文字按钮：用于「选择…／重新导入／在 Finder 中」这类附属动作 */
+  .btn.sending{pointer-events:none;}
+  .send4{width:96px !important;flex:0 0 96px;}
+  /* 行内文字按钮：用于「选择…／重新导入／在文件管理器中显示」这类附属动作 */
   .linkbtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;
            height:24px;padding:0 8px;border:0;border-radius:var(--r-sm);
            background:transparent;color:var(--accent-text);font:inherit;
@@ -278,6 +282,8 @@
   /* 字段里的「▾」只是图标，不是按钮——不带任何按钮外观 */
   .field .chev{margin-left:auto;color:var(--text-2);font-size:10px;flex:0 0 auto;
                width:12px;text-align:center;}
+  .field .chev svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;
+               stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 
   .status{display:flex;align-items:center;gap:10px;height:28px;flex:0 0 auto;
           padding:0 12px;background:var(--surface-2);border-top:1px solid var(--line);
@@ -290,7 +296,7 @@
         background:var(--surface-2);border-top:1px dashed var(--line);
         font-size:10.5px;color:var(--text-2);
         overflow:hidden;}
-  .note .tag{background:var(--on-surface);color:var(--surface);padding:2px 8px;border-radius:999px;
+  .note .tag{background:var(--on-surface);color:var(--surface);padding:2px 8px;border-radius:var(--r-card);
              font-weight:700;flex:0 0 auto;}
   .note .k{color:var(--text);font-weight:650;flex:0 0 auto;}
 
@@ -305,7 +311,7 @@
 
 /* ② .ro-tag / .ed-tag / .stt  状态标记（不可点） */
 .ro-tag,.ed-tag,.stt{display:inline-flex;align-items:center;justify-content:center;
-      height:18px;padding:0 7px;border-radius:999px;font-size:9.5px;font-weight:700;
+      height:18px;padding:0 7px;border-radius:var(--r-card);font-size:9.5px;font-weight:700;
       letter-spacing:.04em;white-space:nowrap;flex:0 0 auto;box-sizing:border-box;}
 .ro-tag{background:var(--surface-3);color:var(--text-2);}
 .ed-tag{background:var(--accent-bg);color:var(--accent-text);}
@@ -321,12 +327,14 @@
 .chip i{width:5px;height:5px;border-radius:50%;background:var(--ok);flex:0 0 5px;}
 
 /* ---------- 分段控件：二选一（不是两个按钮） ---------- */
-.segs-pair{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:2px;
-           border-radius:var(--r-sm);background:var(--surface-3);box-sizing:border-box;}
+.segs-pair{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:3px;
+           border-radius:var(--r-seg);background:var(--surface-3);box-sizing:border-box;}
+.segs-pair.hug{display:inline-flex;align-self:flex-start;}
+  .segs-pair.hug .segbtn{min-width:64px;}
 .segbtn{height:28px;border:0;background:transparent;color:var(--text-2);font:inherit;
-        font-size:var(--fs-sm);font-weight:550;border-radius:calc(var(--r-sm) - 1px);
+        font-size:var(--fs-sm);font-weight:550;border-radius:var(--r);
         display:inline-flex;align-items:center;justify-content:center;cursor:default;
-        box-sizing:border-box;white-space:nowrap;padding:0;}
+        box-sizing:border-box;white-space:nowrap;padding:0 12px;}
 .segbtn.on{background:var(--surface);color:var(--text);font-weight:650;
            box-shadow:0 1px 2px rgba(0,0,0,.10);}
 .segbtn:hover:not(.on){color:var(--text);}
@@ -379,6 +387,7 @@
 .cat .cnt{margin-left:auto;font-size:10.5px;color:var(--text-2);
           font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:20px;text-align:right;}
 /* 类别面板的分组标题与侧栏同高同字 */
+.catpane{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;}
 .catpane .t{display:flex;align-items:center;height:34px;padding:0 8px;
             font-size:10.5px;font-weight:700;letter-spacing:.06em;
             text-transform:uppercase;color:var(--text-2);flex:0 0 auto;}
@@ -392,7 +401,7 @@
 .log-table{flex:1 1 auto;min-height:0;overflow:auto;background:var(--surface);}
 
 /* ---------- 多选复选框（表格行首） ---------- */
-.cb{width:14px;height:14px;border-radius:3px;border:1px solid var(--line);
+.cb{width:14px;height:14px;border-radius:var(--r-xs);border:1px solid var(--line);
     background:var(--surface);display:inline-block;position:relative;
     box-sizing:border-box;cursor:default;flex:0 0 14px;
     vertical-align:middle;margin-top:-2px;}
@@ -403,7 +412,7 @@
 
 /* ---------- 规则标记：让「这个点由哪条规则驱动」一行可见（F5.1/S5.1/S11.1） ---------- */
 .rtag{display:inline-flex;align-items:center;height:16px;padding:0 6px;
-      border-radius:999px;font-size:9.5px;font-weight:600;white-space:nowrap;
+      border-radius:var(--r-card);font-size:9.5px;font-weight:600;white-space:nowrap;
       box-sizing:border-box;vertical-align:middle;line-height:1;
       /* 标记比行高低，不能把它撑高 —— 用负外边距抵消 */
       margin-top:-1px;margin-bottom:-1px;}
@@ -416,14 +425,16 @@
           color:var(--text-2);margin:0 0 8px;}
 .kvrow{display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:5px 0;
          border-bottom:1px solid var(--line-soft);}
-.grp{font-weight:600;white-space:nowrap;color:#16202a;}
+.grp{font-weight:600;white-space:nowrap;color:var(--text);}
+.grp:has(.grp-h){background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-card);padding:14px 16px;margin-bottom:12px;white-space:normal;}
 /* .grp is also a settings group container; its rows must wrap, not inherit the
    label's nowrap and overflow their 200px column. */
 .fld .lbl, .fld .why, .hint{white-space:normal;}
 .row{display:grid;grid-template-columns:64px 44px 1fr;gap:10px;align-items:start;
        border-bottom:1px solid var(--line-soft);padding:2px 0;line-height:1.75;}
 .log{display:flex;flex-direction:column;min-width:0;min-height:0;
-       background:var(--surface);border-left:1px solid var(--line);}
+       background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);
+       box-shadow:var(--shadow);overflow:hidden;box-sizing:border-box;}
 .log-head{display:flex;align-items:center;gap:8px;height:34px;flex:0 0 auto;
             padding:0 12px;border-bottom:1px solid var(--line);}
 .tx{color:var(--accent-text);font-weight:700;}
@@ -431,7 +442,7 @@
 .ov{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:20px 24px;overflow:auto;min-height:0;}
 .ov-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
         max-width:920px;margin-bottom:16px;}
-.ov-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);
+.ov-card{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);
            max-width:920px;box-shadow:var(--shadow);overflow:hidden;}
 .kv{display:grid;grid-template-columns:150px 1fr auto;gap:0 14px;
       padding:11px 16px;border-bottom:1px solid var(--line-soft);align-items:baseline;}
@@ -447,7 +458,7 @@
 .sec-t{max-width:920px;margin:20px 0 8px;font-size:10.5px;font-weight:700;
          letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);}
 .win{display:flex;flex-direction:column;
-       background:var(--surface);border-radius:12px;overflow:hidden;
+       background:var(--surface);border-radius:var(--r-card);overflow:hidden;
        border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.18);}
 .winbar{display:flex;align-items:center;gap:10px;height:38px;flex:0 0 38px;
           padding:0 12px;background:var(--surface-2);border-bottom:1px solid var(--line);}
@@ -472,14 +483,13 @@
 .unit{font-size:10.5px;color:var(--text-2);white-space:nowrap;}
 .stepper{display:inline-flex;align-items:center;height:30px;border:1px solid var(--line);
            border-radius:var(--r-sm);background:var(--surface);overflow:hidden;}
-.seg-small{display:inline-flex;padding:2px;border-radius:var(--r-sm);background:var(--surface-3);}
 .wiz{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:hidden;
        background:var(--bg);}
 .wiz-wrap{flex:1 1 auto;min-height:0;overflow:auto;display:flex;justify-content:center;
             padding:28px 24px;}
 .wiz-card{width:100%;max-width:640px;background:var(--surface);border:1px solid var(--line);
-            border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;
-            height:fit-content;}
+            border-radius:var(--r-card);box-shadow:var(--shadow);display:flex;flex-direction:column;
+            height:fit-content;max-height:100%;}
 .steps{display:flex;align-items:center;gap:0;padding:16px 20px;border-bottom:1px solid var(--line-soft);}
 .step{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--text-2);}
 .step-bar{flex:1 1 auto;height:1px;background:var(--line);margin:0 10px;}
@@ -487,10 +497,10 @@
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .opt{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:var(--r);
        border:1px solid var(--line);background:var(--surface);cursor:default;}
-.wiz-body{padding:20px;display:flex;flex-direction:column;gap:16px;}
+.wiz-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;}
 .wiz-h{font-size:15px;font-weight:700;margin:0;}
 .wiz-sub{font-size:var(--fs-sm);color:var(--text-2);line-height:1.6;margin:-8px 0 0;}
-.wiz-foot{display:flex;align-items:center;gap:8px;padding:14px 20px;
+.wiz-foot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:14px 20px;
             border-top:1px solid var(--line-soft);background:var(--surface-2);}
 .sum{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);
        padding:10px 12px;font-size:11px;line-height:1.65;color:var(--text-2);}
@@ -499,7 +509,7 @@
   .ws2{flex:1 1 auto;display:grid;grid-template-columns:1fr 360px;min-height:0;
         min-width:0;overflow:hidden;}
   .simpane{display:flex;flex-direction:column;gap:12px;padding:16px;min-width:0;overflow:auto;}
-  .sec{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);
+  .sec{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);
        padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);}
   .connrows{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);
             border-radius:var(--r-sm);background:var(--surface);overflow:hidden;}
@@ -510,7 +520,7 @@
   .cr .ce{color:var(--text-2);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .cr .cm{color:var(--text-2);font-size:10px;text-align:right;font-variant-numeric:tabular-nums;}
   .side{display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto;
-        border-left:1px solid var(--line);background:var(--surface);}
+        background:var(--bg);box-sizing:border-box;}
   .ptl{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
        color:var(--text-2);margin:2px 0 4px;}
   .pr{display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -533,6 +543,10 @@
 .step.now{color:var(--text);font-weight:600;}
 .step.now>.n{color:var(--accent);font-weight:700;}
 .sendrow{display:flex;align-items:center;gap:8px;}
+.sbe-row{display:flex;align-items:center;gap:8px;}
+.sbe-hint{font-size:11px;color:var(--text-2);}
+.hist-line{font-size:11px;color:var(--text-2);}
+.to{font-size:10.5px;color:var(--text-2);}
 
 /* A detail card's caption: the block title and its one-line sample. Read by
    more than one board, so it lives here rather than in each. */
@@ -540,3 +554,36 @@
 .dcard-t b{font-size:var(--fs-sm);font-weight:700;}
 .dcard-t .sub{font-size:10px;color:var(--text-2);margin-left:auto;white-space:nowrap;}
 
+/* ---------- 报文账本布局（Telegrams 共用，避免两板复制） ---------- */
+.logfull{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) 388px;gap:12px;min-height:0;min-width:0;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
+/* 窄窗（&lt;1280）：无右侧列，检查器改底部展开条。 */
+.logfull-narrow{flex:1 1 auto;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
+.logfull-narrow .loginspector{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;max-height:360px;flex:0 0 auto;}
+.logfull-narrow .fl{border:1px solid var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;box-shadow:var(--shadow);}
+.logfull-narrow .log-table{border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r-card) var(--r-card);box-shadow:var(--shadow);}
+.narrow-strip{height:28px;flex:0 0 28px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);font-size:11px;color:var(--text-2);}
+  .logmain{display:flex;flex-direction:column;min-height:0;min-width:0;}
+  .logfull .loginspector{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;}
+  .logfull .fl{border:1px solid var(--line);border-bottom:0;border-radius:var(--r-card) var(--r-card) 0 0;box-shadow:var(--shadow);}
+  .logfull .log-table{border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r-card) var(--r-card);box-shadow:var(--shadow);}
+  .fl{display:flex;align-items:center;gap:8px;height:38px;flex:0 0 auto;padding:0 12px;
+      border-bottom:1px solid var(--line);background:var(--surface);}
+  .fl b{font-size:var(--fs-sm);font-weight:700;}
+  .fl .sp{flex:1 1 auto;}
+  /* 详情收进右侧检查器（与代码 ledgerPanel 一致），不再占底部带 */
+  .dcard{align-self:start;min-width:0;gap:8px;padding:12px 14px;}
+  .hex{font-size:11px;line-height:1.85;word-break:break-all;
+       font-family:"SF Mono",ui-monospace,Menlo,monospace;color:var(--text);
+       display:flex;flex-direction:column;gap:8px;justify-content:flex-start;min-width:0;}
+  .hex .bytes{padding-left:2px;}
+  .hex .fseg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--text-2);
+            margin-top:2px;padding-top:8px;border-top:1px solid var(--line-soft);}
+  .hex .fseg span{white-space:nowrap;}
+  .hex .fseg b{color:var(--text);font-weight:600;}
+  .hex b{color:var(--accent-text);}
+  .hex .lbl{color:var(--text-2);font-weight:600;}
+  .dside{display:flex;flex-direction:column;gap:6px;justify-content:flex-start;min-width:0;}
+  .dside .dnote{margin-top:auto;padding-top:8px;font-size:11px;color:var(--text-2);line-height:1.55;
+                border-top:1px solid var(--line-soft);}
+  .dside dt{color:var(--text-2);margin:0;}
+  .dside dd{margin:0;font-variant-numeric:tabular-nums;}

@@ -30,6 +30,10 @@ type Filter struct {
 	// Types and Cats are capture's own lists and go straight through.
 	Types []iec.TypeID
 	Cats  []iec.Category
+	// Paths narrow the list to the connections a frame came through ("A", "B"
+	// on a redundant session). It is matched on the row, not the ASDU, so a
+	// frame with no decodable body is still attributable to its link.
+	Paths []string
 	// Fields is the ASDU header layout the filter decodes with, so it reads a
 	// frame exactly as the session that recorded it did. Zero means the IEC 104
 	// default.
@@ -39,7 +43,7 @@ type Filter struct {
 // Empty reports whether the filter constrains nothing.
 func (f Filter) Empty() bool {
 	return len(f.CA) == 0 && len(f.IOA) == 0 && len(f.COT) == 0 &&
-		len(f.Types) == 0 && len(f.Cats) == 0
+		len(f.Types) == 0 && len(f.Cats) == 0 && len(f.Paths) == 0
 }
 
 // Match reports whether r passes the filter. A nil or empty filter matches every
@@ -61,7 +65,10 @@ type compiled struct {
 	groups [][]capture.Filter
 	// types records that the operator named a type, which is the one constraint
 	// that can rule out a frame with no decodable ASDU.
-	types  bool
+	types bool
+	// paths is the connection filter, matched on the row before the ASDU is
+	// even looked at.
+	paths  []string
 	fields iec.FieldLengths
 }
 
@@ -70,7 +77,8 @@ func (f Filter) compile() *compiled {
 	ca := slices.DeleteFunc(slices.Clone(f.CA), isAnyCA)
 	ioa := slices.DeleteFunc(slices.Clone(f.IOA), isAnyIOA)
 	cot := slices.DeleteFunc(slices.Clone(f.COT), isAnyCOT)
-	if len(ca)+len(ioa)+len(cot)+len(f.Types)+len(f.Cats) == 0 {
+	paths := slices.DeleteFunc(slices.Clone(f.Paths), func(v string) bool { return v == "" })
+	if len(ca)+len(ioa)+len(cot)+len(f.Types)+len(f.Cats)+len(paths) == 0 {
 		return nil
 	}
 
@@ -78,7 +86,7 @@ func (f Filter) compile() *compiled {
 	if fl == (iec.FieldLengths{}) {
 		fl = iec.IEC104Fields()
 	}
-	c := &compiled{types: len(f.Types) > 0, fields: fl}
+	c := &compiled{types: len(f.Types) > 0, paths: paths, fields: fl}
 	c.base = capture.Filter{Types: f.Types, Categories: f.Cats, Fields: fl}
 	if len(ca) == 1 {
 		c.base.CA = ca[0]
@@ -120,6 +128,11 @@ func isAnyIOA(v uint32) bool  { return v == 0 }
 func isAnyCOT(v iec.COT) bool { return v == 0 }
 
 func (c *compiled) match(r Row) bool {
+	// The connection is judged first: it belongs to the row, and a frame the
+	// decoder cannot read still came through one link.
+	if len(c.paths) > 0 && !slices.Contains(c.paths, r.Path) {
+		return false
+	}
 	asdu, ok := asduOf(r.Raw)
 	if !ok {
 		// Nothing to judge: an S or U frame, a payload that is not -104, or one
@@ -179,12 +192,14 @@ type Query struct {
 	COT      string
 	TypeID   string
 	Category string
+	// Path is the connection a frame came through, as the sidebar sets it.
+	Path string
 }
 
 // Empty reports whether every field is blank. A field holding only separators is
 // blank too: it names no value, so it constrains nothing.
 func (q Query) Empty() bool {
-	for _, field := range []string{q.CA, q.IOA, q.COT, q.TypeID, q.Category} {
+	for _, field := range []string{q.CA, q.IOA, q.COT, q.TypeID, q.Category, q.Path} {
 		if len(values(field)) > 0 {
 			return false
 		}
@@ -216,6 +231,7 @@ func (q Query) Compile() (Filter, error) {
 	if f.Cats, err = categories(q.Category); err != nil {
 		return Filter{}, err
 	}
+	f.Paths = values(q.Path)
 	return f, nil
 }
 

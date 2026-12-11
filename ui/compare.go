@@ -255,7 +255,7 @@ func (a *App) compareBody(p palette, l i18n.Lang, rows []ledger.Row,
 			u.Text(compareSummary(compared, len(frames), l)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true)).
 				Label(observableText(l, ObsCompareSummary))
 			u.Row().Style(s.Grow(1), s.Basis(0))
-			b := u.Button(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
+			b := btn(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
 			b.OnClick(func() { a.cmp = nil })
 		})
 
@@ -293,11 +293,15 @@ func (a *App) compareRow(p palette, l i18n.Lang, r comparedField, n int) {
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
 		name := u.Text(compareRowLabel(r.Key)).Style(s.Width(150), s.NoShrink(true), s.FontSize(typeLabel),
 			s.TextColor(nameInk), s.SingleLine(true), s.Ellipsis("…"))
-		// S15.2 watches the information element be the only marked row when the
-		// frames differ only in their time tag. The tag is not a field of its
-		// own: g60870's trace reports it inside "information element", so that
-		// is the row the id can honestly go on.
-		if r.Key.Name == fieldInformationElement {
+		// S15.2/S17.5 watch the information element be the only marked row when
+		// the frames differ only in their time tag. The tag is not a field of
+		// its own: g60870's trace reports it inside "information element", so
+		// that is the row the id can honestly go on.
+		//
+		// Only while it differs: the observable's property is "marked", and an
+		// id that was there on every comparison would answer yes for a row with
+		// no mark on it.
+		if r.Differ && r.Key.Name == fieldInformationElement {
 			name.Label(observableText(l, ObsCompareTimeTag))
 		}
 		for i := range n {

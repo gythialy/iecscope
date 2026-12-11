@@ -241,8 +241,9 @@ func silentPeer(t *testing.T) string {
 	return ln.Addr().String()
 }
 
-// TestConnectShowsEndpoint is S2.2: once the link is up the connection bar names
-// the endpoint it is talking to.
+// TestConnectShowsEndpoint is S2.2: once the link is up the send-row recipient
+// chip names the connection it would send to (by logical name, not the
+// ephemeral port).
 func TestConnectShowsEndpoint(t *testing.T) {
 	addr := s2Station(t)
 	app := s2App(t, addr)
@@ -260,10 +261,18 @@ func TestConnectShowsEndpoint(t *testing.T) {
 		return st == session.Ready
 	})
 
-	// The endpoint is the instance's own address, so the expectation is built
-	// from the harness rather than from the contract's sample.
-	if !tt.HasText(addr) {
-		t.Fatalf("the connection bar does not read %q:\n%s", addr, strings.Join(tt.Texts(), "\n"))
+	// The chip names the instance by its logical name; the ephemeral port is
+	// not part of the identity an operator checks before sending (S2.2).
+	want := i18n.Tf(i18n.Default, i18n.CommandSendTo, "RTU-1")
+	info, ok := accessByDescription(t, tt, ObsCommandTarget)
+	if !ok {
+		t.Fatalf("no chip announced %s:\n%s", ObsCommandTarget, strings.Join(tt.Texts(), "\n"))
+	}
+	if info.Name != want {
+		t.Fatalf("%s reads %q, want %q", ObsCommandTarget, info.Name, want)
+	}
+	if strings.Contains(info.Name, addr) {
+		t.Fatalf("%s reads %q, which carries the ephemeral endpoint %q", ObsCommandTarget, info.Name, addr)
 	}
 }
 

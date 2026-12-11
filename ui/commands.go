@@ -148,6 +148,13 @@ type commandForm struct {
 	paramKindCell *u.Signal[int]
 	paramIOA      string
 	paramText     string
+	// paramLine is the last parameter answer as the pane draws it, and
+	// paramLineID names which observable it is: the read-back of a read or a
+	// write, or the activation's confirmation. The id travels with the text
+	// because the two are separate lines in the contract and the text alone
+	// cannot say which one it is.
+	paramLine   string
+	paramLineID string
 }
 
 // newCommandForm starts the form on the value an operator sends most: a single
@@ -196,7 +203,7 @@ func (a *App) counterSection(p palette) {
 				if a.cmd.counterGroup == g {
 					label = "· " + label
 				}
-				b := u.Button(label).Style(s.NoShrink(true))
+				b := btn(label).Style(s.NoShrink(true))
 				b.OnClick(func() {
 					a.cmd.counterGroup = g
 					a.setCmdErr("")
@@ -229,7 +236,7 @@ func (a *App) counterSection(p palette) {
 			}).Style(s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
 		})
 		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-			send := u.Button(i18n.T(l, i18n.ActionSendCounter)).Style(s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Sunken))
+			send := btn(i18n.T(l, i18n.ActionSendCounter)).Style(s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Sunken))
 			send.OnClick(func() {
 				if a.busy {
 					return
@@ -247,6 +254,14 @@ func (a *App) counterSection(p palette) {
 		if len(counters) == 0 {
 			return
 		}
+		// The fold's summary, and S21.1's observable: how many counters the
+		// answer left, under the qualifier that asked for them. It is drawn from
+		// the same table the rows below are, so the count and the rows cannot
+		// disagree.
+		u.Text(observableText(l, ObsCountersSummary, a.counterQCC().String(), len(counters))).
+			Description(ObsCountersSummary).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
 		const shown = 4
 		for i, r := range counters {
 			if i == shown {
@@ -350,7 +365,7 @@ func (a *App) parameterSection(p palette) {
 			for _, op := range []session.ParameterOp{
 				session.ParameterRead, session.ParameterSet, session.ParameterActivate,
 			} {
-				b := u.Button(func() string {
+				b := btn(func() string {
 					if session.ParameterOp(a.cmd.paramOpCell.Get()) == op {
 						return "· " + op.String()
 					}
@@ -374,7 +389,7 @@ func (a *App) parameterSection(p palette) {
 					if before, _, ok := strings.Cut(label, " · "); ok && before != "" {
 						label = before
 					}
-					b := u.Button(func() string {
+					b := btn(func() string {
 						if iec.ValueKind(a.cmd.paramKindCell.Get()) == kind {
 							return "· " + label
 						}
@@ -413,7 +428,7 @@ func (a *App) parameterSection(p palette) {
 		})
 
 		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-			send := u.Button(i18n.T(l, i18n.ActionSendParam)).Style(s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Sunken))
+			send := btn(i18n.T(l, i18n.ActionSendParam)).Style(s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Sunken))
 			send.OnClick(func() {
 				if a.busy {
 					return
@@ -422,6 +437,15 @@ func (a *App) parameterSection(p palette) {
 				go a.sendParameter()
 			})
 		})
+
+		// The last answer. A read or a write leaves the value the station now
+		// holds; an activation leaves the confirmation it gave. The id rides the
+		// description, because the visible words are the answer itself.
+		if a.cmd.paramLine != "" {
+			u.Text(a.cmd.paramLine).Description(a.cmd.paramLineID).Style(
+				s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+		}
 	})
 }
 
@@ -471,8 +495,18 @@ func (a *App) sendParameter() {
 		a.setCmdErr(err.Error())
 	} else {
 		a.setCmdErr("")
-		if value != "" {
-			a.notice = i18n.Tf(a.language(), i18n.NoticeParam, target, value)
+		l := a.language()
+		switch {
+		case spec.Op == session.ParameterActivate:
+			// The station confirmed P_AC_NA_1: the line says which parameter
+			// set is active, and the observable is the confirmation word.
+			a.cmd.paramLine = i18n.Tf(l, i18n.NoticeParam, target, observableText(l, ObsParamsActivateResult))
+			a.cmd.paramLineID = ObsParamsActivateResult
+			a.notice = a.cmd.paramLine
+		case value != "":
+			a.cmd.paramLine = observableText(l, ObsParamsReadback, target, value)
+			a.cmd.paramLineID = ObsParamsReadback
+			a.notice = a.cmd.paramLine
 		}
 	}
 	a.mu.Unlock()
@@ -625,8 +659,13 @@ func (a *App) send() {
 		a.mu.Lock()
 		if err != nil {
 			a.setCmdErr(err.Error())
+			a.setCmdResult("")
 		} else {
 			a.setCmdErr("")
+			out, reason := lastCommand(sess)
+			if out != "" {
+				a.setCmdResult(i18n.Tf(a.language(), i18n.CommandResult, out, reason))
+			}
 		}
 		a.mu.Unlock()
 	}

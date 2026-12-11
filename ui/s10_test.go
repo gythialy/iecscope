@@ -173,6 +173,21 @@ func TestSerialSessionReady(t *testing.T) {
 		!strings.Contains(label, "Ready") {
 		t.Fatalf("the ready label reads %q", label)
 	}
+
+	// And the chip itself, drawn: the window's fallback session is this
+	// link, so the status bar's chip carries ConnectionBar.State and reads
+	// the ready word — the surface the step names, not just the state enum.
+	app := panelApp()
+	app.Sess = sess
+	tt := u.NewTester(app.View, 1440, 900)
+	tt.Frame()
+	info, ok := accessByDescription(t, tt, ObsConnectionBarState)
+	if !ok {
+		t.Fatalf("no chip announced %s:\n%s", ObsConnectionBarState, strings.Join(tt.Texts(), "\n"))
+	}
+	if want := stateLabel(i18n.Default, session.Ready); info.Name != want {
+		t.Fatalf("%s reads %q, want the ready word %q", ObsConnectionBarState, info.Name, want)
+	}
 }
 
 // TestSerialInterrogation is S10.5: the interrogation goes out over the line and

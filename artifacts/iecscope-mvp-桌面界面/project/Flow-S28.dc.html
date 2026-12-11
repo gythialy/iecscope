@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S28 · agent goes connect then await then command, no window</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S28</span>
+    <span class="t">agent goes connect then await then command, no window</span>
+    <span class="sub">US17 · 4 步 · 板 flow-s28</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：SettingsAgent-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S28.1</div>
+      <div>用错误 token 连 agent 端点<div class="ann-note mono">TestWrongToken401NoToolRuns</div></div>
+      <div class="state">none → none</div>
+      <div>AgentEndpoint.Status text = "401"<div class="ann-note">板 settingsagenta</div></div>
+      <div class="ann-note">A missing token behaves identically</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S28.2</div>
+      <div>在设置里打开 agent 开关<div class="ann-note mono">TestAgentSwitchStartsOwnWorkspace</div></div>
+      <div class="state">idle → listening</div>
+      <div>listening · 127.0.0.1:7700<div class="ann-note">板 settingsagenta</div></div>
+      <div class="ann-note">Port 7700 taken: the status row says so, no random port is substituted; an unwritable token file: it does not start and says why</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S28.3</div>
+      <div>agent 自建实例连接并 await ready<div class="ann-note mono">TestAgentLedgerFillsWindowUnchanged</div></div>
+      <div class="state">none → ready</div>
+      <div>AgentWorkspace.LedgerRows text = "agent 42 · window 0"<div class="ann-note">板 settingsagenta</div></div>
+      <div class="ann-note">Two agents awaiting different instances resolve independently</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S28.4</div>
+      <div>agent 发命令并读结果<div class="ann-note mono">TestAgentCommandResultLine</div></div>
+      <div class="state">ready → ready</div>
+      <div>AgentWorkspace.Result text = "ACT_CON positive · COT 7"<div class="ann-note">板 settingsagenta</div></div>
+      <div class="ann-note">Non-loopback bind without TLS: startup refused (TLS/mTLS designed, not implemented)</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">4 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

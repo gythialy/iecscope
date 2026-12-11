@@ -11,6 +11,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -91,7 +92,7 @@ func (a *App) redundancyPanel(p palette) {
 			u.Row().Style(s.Height(30), s.NoShrink(true),
 				s.Width(s.Percent(100))).Children(func() {
 				if a.dual == nil {
-					open := u.Button(i18n.T(l, i18n.ActionOpenDual)).Style(s.NoShrink(true))
+					open := btn(i18n.T(l, i18n.ActionOpenDual)).Style(s.NoShrink(true))
 					open.OnClick(func() {
 						if a.red.busy {
 							return
@@ -101,7 +102,7 @@ func (a *App) redundancyPanel(p palette) {
 					})
 					return
 				}
-				force := u.Button(i18n.T(l, i18n.ActionForceSwitch)).Style(s.NoShrink(true))
+				force := btn(i18n.T(l, i18n.ActionForceSwitch)).Style(s.NoShrink(true))
 				force.OnClick(func() {
 					if a.red.busy {
 						return
@@ -109,7 +110,7 @@ func (a *App) redundancyPanel(p palette) {
 					a.red.busy = true
 					go a.forceDual()
 				})
-				inter := u.Button(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
+				inter := btn(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
 				inter.OnClick(func() {
 					if a.busy {
 						return
@@ -117,7 +118,7 @@ func (a *App) redundancyPanel(p palette) {
 					a.setBusy(true)
 					go a.interrogate()
 				})
-				closeDual := u.Button(i18n.T(l, i18n.ActionDisconnect)).Style(s.NoShrink(true))
+				closeDual := btn(i18n.T(l, i18n.ActionDisconnect)).Style(s.NoShrink(true))
 				closeDual.OnClick(func() {
 					if a.red.busy {
 						return
@@ -148,15 +149,22 @@ func (a *App) redundancyStatus(p palette) {
 			s.Background(p.Sunken),
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
 		).Children(func() {
-			u.Text(i18n.T(l, i18n.RedStatus)).Style(
-				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			if a.dual == nil {
+				u.Text(i18n.T(l, i18n.RedStatus)).Style(
+					s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 				u.Text(i18n.T(l, i18n.RedNotOpen)).Style(
 					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 				return
 			}
 			st := a.dual.Status()
-			u.Text(planeLabel(l, st.Active)).Style(
+			// The overall verdict (S25.2): the catalogue's both-down sentence
+			// while the group reports no live plane, its title otherwise.
+			u.Text(redOverallLine(l, st)).Description(ObsRedundancyOverall).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			// The active-plane line (S25.1): which plane carries traffic, why
+			// it took over, and how long the switch took. Before any switch
+			// the reason is the first activation's own.
+			u.Text(redActiveLine(l, st, a.dual.Switches())).Description(ObsRedundancyActive).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(planeInk(st, p)))
 			u.Text(st.Phase.String()).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
@@ -222,12 +230,39 @@ func (a *App) redundancyStatus(p palette) {
 	})
 }
 
-// planeLabel names the plane a status reports, including the empty case.
-func planeLabel(l i18n.Lang, plane string) string {
-	if plane == "" {
-		return i18n.T(l, i18n.RedNoPlane)
+// redActiveLine renders the active-plane line (S25.1): the plane carrying
+// traffic, the reason it took over, and how long that took. The newest
+// completed switch is the reason; before any switch the first activation's
+// own entry stands in. With no plane live the line is the both-down verdict
+// (S25.2), which is also what Redundancy.Overall names.
+func redActiveLine(l i18n.Lang, st redundancy.Status, log []redundancy.Switch) string {
+	if st.Active == "" {
+		return i18n.T(l, i18n.RedBothDown)
 	}
-	return i18n.Tf(l, i18n.RedPlane, plane)
+	reason, took := "", "—"
+	for i := len(log) - 1; i >= 0; i-- {
+		if log[i].OK && !log[i].Suppressed {
+			reason = log[i].Reason.String()
+			if log[i].Duration > 0 {
+				took = fmt.Sprintf("%.1f s", log[i].Duration.Seconds())
+			}
+			break
+		}
+	}
+	if reason == "" {
+		reason = "initial"
+	}
+	return i18n.Tf(l, i18n.RedActiveLine, st.Active, reason, took)
+}
+
+// redOverallLine is the both-down verdict the status header carries
+// (S25.2): the catalogue's own sentence, so the observable and the screen
+// agree.
+func redOverallLine(l i18n.Lang, st redundancy.Status) string {
+	if st.Phase == gored.PhaseDown && st.Active == "" {
+		return i18n.T(l, i18n.RedBothDown)
+	}
+	return i18n.T(l, i18n.RedStatus)
 }
 
 // planeInk colours the active-plane badge.
