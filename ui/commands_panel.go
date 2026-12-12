@@ -22,140 +22,153 @@ import (
 // it, which is the board's .log half.
 func (a *App) commandsPanel(p palette) {
 	l := a.language()
-	u.Row().Style(
+	if a.residentOpen == nil {
+		a.residentOpen = u.NewSignal(false)
+	}
+	u.Column().Style(
 		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
 	).Children(func() {
-		// The command column: the board's section.cmd — heading, card, send row,
-		// target line, and the two request families below them.
-		// The board's .cmd: the left half of the workspace, as wide as what the
-		// resident log leaves it. A fixed 560 was a column that stopped short of
-		// the card the board draws across the whole half.
-		// The command column scrolls. It holds the form, the send row, the target
-		// line and two more request families (F4.7 counters, F4.8 parameters); at
-		// 900px tall those last blocks were pushed to the bottom and squeezed —
-		// 发参数 ended up 2px high at y=898, inside the window and impossible to
-		// press. A column that cannot scroll cannot show its fourth block.
-		// The left column is a card, like resultsTable on the right: one
-		// bordered surface holding heading, form card, send row and the two
-		// extra families. It scrolls as a whole when the families below the
-		// fold need room; the send row is part of that scroll surface, not
-		// a second one beside it.
-		u.Column().Style(
-			s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinWidth(0), s.MinHeight(0),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-			s.Radius(cardRadius),
+		u.Row().Style(
+			s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
 		).Children(func() {
-			u.ScrollView().Style(
-				s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0), s.MinHeight(0),
+			// The command column: the board's section.cmd — heading, card, send row,
+			// target line, and the two request families below them.
+			// The board's .cmd: the left half of the workspace, as wide as what the
+			// resident log leaves it. A fixed 560 was a column that stopped short of
+			// the card the board draws across the whole half.
+			// The command column scrolls. It holds the form, the send row, the target
+			// line and two more request families (F4.7 counters, F4.8 parameters); at
+			// 900px tall those last blocks were pushed to the bottom and squeezed —
+			// 发参数 ended up 2px high at y=898, inside the window and impossible to
+			// press. A column that cannot scroll cannot show its fourth block.
+			// The left column is a card, like resultsTable on the right: one
+			// bordered surface holding heading, form card, send row and the two
+			// extra families. It scrolls as a whole when the families below the
+			// fold need room; the send row is part of that scroll surface, not
+			// a second one beside it.
+			u.Column().Style(
+				s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinWidth(0), s.MinHeight(0),
+				s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+				s.Radius(cardRadius),
 			).Children(func() {
-				u.Column().Style(
-					s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0),
-					s.Padding(16), s.Gap(12),
+				u.ScrollView().Style(
+					s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0), s.MinHeight(0),
 				).Children(func() {
-					// .cmd-h: the family and its one-line hint.
-					u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Baseline)).Children(func() {
-						// The board's section heading is 过程命令; the family on
-						// screen is named again by the card's own picker below.
-						u.Text(i18n.T(l, i18n.CommandsTitle)).Style(
-							s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-						u.Text(a.commandHint(l)).Style(
-							s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-					})
-
-					// .card: the fields, on the panel surface with the canvas's radius.
-					// No Grow: the card takes the height its fields need, and the send row
-					// below it stays on screen. A card that grows pushes everything after
-					// it out of the column.
 					u.Column().Style(
-						s.Width(s.Percent(100)), s.NoShrink(true),
-						s.Background(p.Panel), s.Radius(cardRadius),
-						s.BorderWidth(1), s.BorderColor(p.Hairline),
-						s.Padding(14, 16), s.Gap(10),
+						s.Grow(1), s.Basis(0), s.Width(s.Percent(100)), s.MinWidth(0),
+						s.Padding(16), s.Gap(12),
 					).Children(func() {
-						a.commandKindField(p, l)
-						u.Row().Style(s.Width(s.Percent(100)), s.Gap(12), s.NoShrink(true)).Children(func() {
-							u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
-								u.Text(i18n.T(l, i18n.FieldCA)).Style(
-									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-								// The instance's own CA, not the link's: a station answers
-								// masters on its own address, and a master's link carries
-								// the address it dials. Reading the link here showed 0 on a
-								// station, which is the one case where the two differ.
-								u.Text(func() string {
-									_ = a.tick.Get()
-									return fmt.Sprint(a.instanceCA())
-								}).Style(s.FontSize(typeData), s.TextColor(p.Text))
-							})
-							u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
-								u.Text(i18n.T(l, i18n.FieldIOA)).Style(
-									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-								ioaIn := u.TextInput(a.textCell(&a.cmd.ioa, "cmd.ioa"))
-								ioaIn.Label(i18n.T(l, i18n.FieldIOA))
-								// The ink is stated: over the card's own surface an input's
-								// default colour is the ground's, and the value reads as an
-								// empty box.
-								ioaIn.Style(s.Width(s.Percent(100)), s.Height(fieldHeight),
-									s.TextColor(p.Text), s.Background(p.Sunken))
-							})
+						// .cmd-h: the family and its one-line hint.
+						u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Baseline)).Children(func() {
+							// The board's section heading is 过程命令; the family on
+							// screen is named again by the card's own picker below.
+							u.Text(i18n.T(l, i18n.CommandsTitle)).Style(
+								s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+							u.Text(a.commandHint(l)).Style(
+								s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 						})
-						a.commandValueField(p, l)
-						a.commandQualifierRow(p, l)
-						if a.cmd.kind.allowSBE() {
-							u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-								u.Text(i18n.T(l, i18n.CmdSBE)).Style(
-									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-								sbe := btn(sbeLabel(l, a.cmd.sbe)).Style(s.NoShrink(true))
-								sbe.OnClick(func() { a.cmd.sbe = !a.cmd.sbe })
-								u.Text(i18n.T(l, i18n.CmdSBEHint)).Style(
-									s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+
+						// .card: the fields, on the panel surface with the canvas's radius.
+						// No Grow: the card takes the height its fields need, and the send row
+						// below it stays on screen. A card that grows pushes everything after
+						// it out of the column.
+						u.Column().Style(
+							s.Width(s.Percent(100)), s.NoShrink(true),
+							s.Background(p.Panel), s.Radius(cardRadius),
+							s.BorderWidth(1), s.BorderColor(p.Hairline),
+							s.Padding(14, 16), s.Gap(10),
+						).Children(func() {
+							a.commandKindField(p, l)
+							u.Row().Style(s.Width(s.Percent(100)), s.Gap(12), s.NoShrink(true)).Children(func() {
+								u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
+									u.Text(i18n.T(l, i18n.FieldCA)).Style(
+										s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+									// The instance's own CA, not the link's: a station answers
+									// masters on its own address, and a master's link carries
+									// the address it dials. Reading the link here showed 0 on a
+									// station, which is the one case where the two differ.
+									u.Text(func() string {
+										_ = a.tick.Get()
+										return fmt.Sprint(a.instanceCA())
+									}).Style(s.FontSize(typeData), s.TextColor(p.Text))
+								})
+								u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(4)).Children(func() {
+									u.Text(i18n.T(l, i18n.FieldIOA)).Style(
+										s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+									ioaIn := u.TextInput(a.textCell(&a.cmd.ioa, "cmd.ioa"))
+									ioaIn.Label(i18n.T(l, i18n.FieldIOA))
+									// The ink is stated: over the card's own surface an input's
+									// default colour is the ground's, and the value reads as an
+									// empty box.
+									ioaIn.Style(s.Width(s.Percent(100)), s.Height(fieldHeight),
+										s.TextColor(p.Text), s.Background(p.Sunken))
+								})
 							})
+							a.commandValueField(p, l)
+							a.commandQualifierRow(p, l)
+							if a.cmd.kind.allowSBE() {
+								u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+									u.Text(i18n.T(l, i18n.CmdSBE)).Style(
+										s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+									sbe := btn(sbeLabel(l, a.cmd.sbe)).Style(s.NoShrink(true))
+									sbe.OnClick(func() { a.cmd.sbe = !a.cmd.sbe })
+									u.Text(i18n.T(l, i18n.CmdSBEHint)).Style(
+										s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+								})
+							}
+							a.commandPreview(p, l)
+						})
+
+						// .sendrow: the primary action and its one companion.
+						u.Row().Style(s.NoShrink(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+							a.commandSendRow(p, l)
+						})
+						// Recipient chip: the logical connection name only. The ephemeral
+						// port changes on every reconnect, so it cannot be the thing an
+						// operator checks before sending; the endpoint stays in the
+						// sidebar row and the chip tooltip.
+						u.Text(func() string {
+							_ = a.tick.Get()
+							return a.commandTargetChip(l)
+						}).Description(ObsCommandTarget).Tooltip(a.commandTarget(l)).Style(
+							s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+							s.SingleLine(true), s.Ellipsis("…"))
+
+						if msg := a.cmdErrNow(); msg != "" {
+							u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
+								s.SingleLine(true), s.Ellipsis("…"))
+						} else if res := a.lastCommandLine(l); res != "" {
+							// Persistent result line: the session's newest Record,
+							// formatted here — the same record the history below lists.
+							u.Text(res).Style(s.FontSize(typeLabel), s.TextColor(p.Text),
+								s.SingleLine(true), s.Ellipsis("…"))
 						}
-						a.commandPreview(p, l)
+
+						// Command history (read-only): the session keeps the last
+						// maxResults outcomes; the panel shows the newest few so a
+						// completed send stays auditable after the button resets.
+						a.commandHistory(p, l)
+
+						// The two request families that share this panel but not the wire:
+						// the counter interrogation (F4.7) and the parameter operations
+						// (F4.8). The board draws only the process command, but the contract
+						// gives these their own flows and a panel that lost them would fail
+						// steps S3 and S4.
+						a.counterSection(p)
+						a.parameterSection(p)
 					})
-
-					// .sendrow: the primary action and its one companion.
-					u.Row().Style(s.NoShrink(true), s.Gap(10), s.Align(s.Center)).Children(func() {
-						a.commandSendRow(p, l)
-					})
-					// Recipient chip: the logical connection name only. The ephemeral
-					// port changes on every reconnect, so it cannot be the thing an
-					// operator checks before sending; the endpoint stays in the
-					// sidebar row and the chip tooltip.
-					u.Text(func() string {
-						_ = a.tick.Get()
-						return a.commandTargetChip(l)
-					}).Description(ObsCommandTarget).Tooltip(a.commandTarget(l)).Style(
-						s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-						s.SingleLine(true), s.Ellipsis("…"))
-
-					if msg := a.cmdErrNow(); msg != "" {
-						u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
-							s.SingleLine(true), s.Ellipsis("…"))
-					} else if res := a.lastCommandLine(l); res != "" {
-						// Persistent result line: the session's newest Record,
-						// formatted here — the same record the history below lists.
-						u.Text(res).Style(s.FontSize(typeLabel), s.TextColor(p.Text),
-							s.SingleLine(true), s.Ellipsis("…"))
-					}
-
-					// Command history (read-only): the session keeps the last
-					// maxResults outcomes; the panel shows the newest few so a
-					// completed send stays auditable after the button resets.
-					a.commandHistory(p, l)
-
-					// The two request families that share this panel but not the wire:
-					// the counter interrogation (F4.7) and the parameter operations
-					// (F4.8). The board draws only the process command, but the contract
-					// gives these their own flows and a panel that lost them would fail
-					// steps S3 and S4.
-					a.counterSection(p)
-					a.parameterSection(p)
 				})
 			})
-		})
 
-		u.Row().Style(s.Width(16), s.NoShrink(true))
-		a.resultsTable(p)
+			// Gap + resident column at full width; below 1280 the 388 column
+			// would squeeze the form, so the resident telegrams move to the
+			// bottom strip (same breakpoint as the ledger inspector).
+			u.Row().Style(s.Width(16), s.NoShrink(true))
+			u.Show(func() bool { return u.Current().Size().Get().Width >= residentBreak }, func() {
+				a.resultsTable(p)
+			})
+		})
+		a.residentStrip(p, l)
 	})
 }
 
@@ -248,29 +261,31 @@ func (a *App) commandHint(l i18n.Lang) string {
 	return i18n.T(l, i18n.CommandsHint)
 }
 
-// commandKindField is the command family as a segmented picker, which is what the
-// board draws (.field with a chevron): one row, the chosen family in the ink.
+// commandKindField is the command family as a segmented picker. The board
+// once drew it as a select .field whose long value (单点命令 · C_SC_NA_1 (45))
+// clipped at the card edge; the revised Workspace-A board draws the segment
+// track instead. The track wraps inside the card (Width 100%) so the last
+// segment is never cut: segments shrink their padding before they clip.
 func (a *App) commandKindField(p palette, l i18n.Lang) {
-	u.Column().Style(s.Gap(4), s.NoShrink(true)).Children(func() {
+	u.Column().Style(s.Gap(4), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		u.Text(i18n.T(l, i18n.CommandsKind)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.Row().Style(s.NoShrink(true), s.Gap(6)).Children(func() {
-			for _, k := range commandKinds {
-				chosen := a.cmd.kind == k.id
-				label := i18n.T(l, k.name)
-				bg, ink := p.Panel, p.TextMuted
-				if chosen {
-					bg, ink = p.Selection, p.Text
-				}
-				b := btn(label).Style(s.NoShrink(true), s.Radius(fieldRadius),
-					s.Background(bg), s.TextColor(ink), s.Padding(8, 6),
-					s.FontSize(typeLabel))
-				b.OnClick(func() {
-					a.cmd.kind = k.id
-					a.setCmdErr("")
-				})
-			}
+		labels := make([]string, len(commandKinds))
+		for i, k := range commandKinds {
+			labels[i] = i18n.T(l, k.name)
+		}
+		// The press hook promotes the segment to kind. The segment follows
+		// kind because segCell seeds a fresh cell from *kindSeg and flushCells
+		// copies cell→field each frame; the drawer (a handler) keeps both in
+		// step via syncCmdKindSeg. No signal write happens in this body.
+		a.cmd.kindSeg = kindSegIndex(a.cmd.kind)
+		a.onSegChoice("cmd.kind", func(v int) {
+			a.cmd.kindSeg = v
+			a.cmd.kind = kindAtSeg(v)
+			a.setCmdErr("")
+			a.bump()
 		})
+		a.segmentedKey(p, &a.cmd.kindSeg, "cmd.kind", i18n.T(l, i18n.CommandsKind), labels...)
 	})
 }
 
@@ -364,7 +379,7 @@ func (a *App) commandPreview(p palette, l i18n.Lang) {
 func (a *App) commandSendRow(p palette, l i18n.Lang) {
 	if a.cmd.kind.allowSBE() && a.cmd.sbe {
 		selectBtn := btn(i18n.T(l, i18n.CommandSelect)).Style(s.NoShrink(true))
-		selectBtn.Disabled(func() bool { return a.busyNow() || a.replayRunning() })
+		selectBtn.Disabled(func() bool { return a.commandNotReady() })
 		selectBtn.OnClick(func() {
 			if a.busyNow() {
 				return
@@ -373,7 +388,7 @@ func (a *App) commandSendRow(p palette, l i18n.Lang) {
 			a.doSelect()
 		})
 		execBtn := btn(i18n.T(l, i18n.CommandExecute)).Style(s.NoShrink(true))
-		execBtn.Disabled(func() bool { return !a.commandChosen() || a.busyNow() || a.replayRunning() })
+		execBtn.Disabled(func() bool { return !a.commandChosen() || a.commandNotReady() })
 		execBtn.OnClick(func() {
 			if a.busyNow() {
 				return
@@ -524,3 +539,41 @@ func (a *App) previewLines(l i18n.Lang) []string {
 }
 
 // typeForKind is the ASDU type a command family travels as.
+
+// residentBreak is the width below which the commands view's resident
+// telegrams column becomes a bottom strip: the ledger's inspector breakpoint.
+const residentBreak = 1280
+
+// residentStrip is the <1280 form of the resident telegrams: one collapsed
+// line, expanding below the command form to the same table at full width.
+func (a *App) residentStrip(p palette, l i18n.Lang) {
+	if a.residentOpen == nil {
+		a.residentOpen = u.NewSignal(false)
+	}
+	u.Show(func() bool { return u.Current().Size().Get().Width < residentBreak }, func() {
+		u.Column().Style(s.Width(s.Percent(100)), s.NoShrink(true),
+			s.Background(p.Panel), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
+			u.Row().Style(s.Height(28), s.Width(s.Percent(100)), s.Padding(0, 12),
+				s.Align(s.Center), s.Gap(8)).Children(func() {
+				u.Text(i18n.T(l, i18n.PaneTelegrams)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+				u.Row().Style(s.Grow(1), s.Basis(0))
+				arrow := "▸"
+				if a.residentOpen.Peek() {
+					arrow = "▾"
+				}
+				b := btn(arrow).Style(s.Height(22), s.PaddingX(8))
+				b.OnClick(func() {
+					a.residentOpen.Set(!a.residentOpen.Peek())
+					a.bump()
+				})
+			})
+			u.Show(func() bool { return a.residentOpen.Get() }, func() {
+				size := u.Untrack(func() u.Size { return u.Current().Size().Get() })
+				u.Box().Style(s.Width(s.Percent(100)), s.Height(size.Height*0.4), s.Overflow(s.ScrollBoth)).Children(func() {
+					a.resultsTableSized(p, size.Width)
+				})
+			})
+		})
+	})
+}

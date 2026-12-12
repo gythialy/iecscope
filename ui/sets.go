@@ -124,7 +124,7 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 	u.DialogBase(open, func(backdrop, panel u.Element) {
 		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
 		panel.Style(
-			s.Width(460), s.Padding(18, 20), s.Radius(14),
+			s.Width(460), s.Padding(18, 20), s.Radius(cardRadius),
 			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
 			s.Gap(10),
 		).Children(func() {

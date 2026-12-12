@@ -137,6 +137,8 @@ func s24App(t *testing.T, backend *s24Files) (*App, *u.Tester) {
 	t.Cleanup(connectCancel)
 
 	app := New(rows, sess, nil, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenWorkspace)
 	app.panel.Set(panelFiles)
 	tt := settle(t, app, app.View)

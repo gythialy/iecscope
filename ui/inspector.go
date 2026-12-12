@@ -115,7 +115,7 @@ func (a *App) inspectorFrame(p palette, row ledger.Row) {
 		u.Text(hexLine(row.Raw)).Style(
 			s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"),
-			s.Padding(8, 9), s.Radius(7), s.Background(p.Sunken),
+			s.Padding(8, 9), s.Radius(btnRadius), s.Background(p.Sunken),
 			s.BorderWidth(1), s.BorderColor(p.Hairline))
 
 		open := btn(i18n.T(l, i18n.ActionOpenDetail)).Style(s.NoShrink(true))

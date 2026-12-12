@@ -11,7 +11,7 @@
   "canvas": {
     "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
     "dir": "artifacts/iecscope-mvp-桌面界面/project",
-    "hash": "sha256:5c9da4be9151035629088489c23269fef96658b5ad9b1324b19b26fd7ed7767d",
+    "hash": "sha256:f297bb63313fc98e9a2a0061a321bc0afa391814413c4878c5e61a68d92866b9",
     "pages": [
       "style-a",
       "flows",
@@ -5016,7 +5016,8 @@
     "E-17",
     "E-18",
     "E-19",
-    "E-20"
+    "E-20",
+    "E-21"
   ],
   "why": {
     "tokens": "取自已批准画布 board.css 的 .light/.dark 两块；改值先改画布，再改这里，再 emit。",
@@ -5139,9 +5140,9 @@
       "why": "溢出按钮是容器不是视图，归 B 工具栏"
     },
     {
-      "when": "width < 1280",
+      "when": "width < 1440",
       "do": "对象视图的右侧详情条改成行内展开",
-      "why": "工作区优先"
+      "why": "工作区优先；1280–1439 常驻 388 会把点表挤出卡外（B-3 方案A）"
     },
     {
       "when": "width < 900",
@@ -5151,7 +5152,7 @@
     {
       "when": "width < 1280",
       "do": "报文视图的右侧检查器改底部展开条（默认收起一行，展开最高 40% 窗口高）",
-      "why": "账本全高优先；与对象视图同断点"
+      "why": "账本全高优先；与对象视图 1440 断点不同（报文视图独立保留 1280）"
     }
   ],
   "components": {

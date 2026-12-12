@@ -164,7 +164,8 @@ func (a *App) flushCells() {
 }
 
 // segCell is the cell one segmented control is bound to, keyed by its name. The
-// choice lives in the cell; *selected catches up on the next read.
+// choice lives in the cell; flushCells copies it into *selected each frame, and
+// a press arrives through the control's OnChange, never through a watch.
 func (a *App) segCell(selected *int, name string) *u.Signal[int] {
 	if a.segCells == nil {
 		a.segCells = make(map[string]*u.Signal[int])
@@ -181,19 +182,19 @@ func (a *App) segCell(selected *int, name string) *u.Signal[int] {
 	cell := u.NewSignal(*selected)
 	a.segCells[name] = cell
 	a.segFields[name] = selected
-	// One watch per cell, made with it: a switch's choice has to reach the field
-	// the rest of the app reads, and the body that made the control runs once.
-	// The pointer belongs to the caller's struct field, not to a local of the
-	// painter — a switch handed a local's address would write into a dead frame.
-	u.Watch(func() int { return cell.Get() }, func(v, prev int) {
-		if v == prev {
-			return
-		}
-		if p := a.segFields[name]; p != nil {
-			*p = v
-		}
-	})
+	// No watch: flushCells copies every cell into its field each frame, and a
+	// press reaches its hook directly through the control's OnChange. A watch
+	// made with the cell would belong to whatever effect built it and could
+	// outlive the control it stands for.
 	return cell
+}
+
+// onSegChoice registers the one hook a segmented control's changes call.
+func (a *App) onSegChoice(name string, fn func(int)) {
+	if a.segHooks == nil {
+		a.segHooks = make(map[string]func(int))
+	}
+	a.segHooks[name] = fn
 }
 
 // deferred is a copy that has to wait for the frame: the field it writes is

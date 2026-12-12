@@ -8,6 +8,7 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/session"
 )
@@ -16,7 +17,10 @@ import (
 // connected, which is what the builder pane has to survive: it must draw, preview
 // and refuse without a session behind it.
 func builderApp() *App {
-	return New(ledger.New(64), session.New(ledger.New(64)), nil, testManager())
+	a := New(ledger.New(64), session.New(ledger.New(64)), nil, testManager())
+	// Seed is System now; pin the concrete default for host independence.
+	a.lang.Set(i18n.Default)
+	return a
 }
 
 // descriptorRun counts the runs of the descriptor test. The registry a custom type

@@ -14,6 +14,7 @@ package ui
 import (
 	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -365,7 +366,7 @@ func (a *App) fileResults(p palette) {
 		u.Column().Style(s.NoShrink(true), s.Gap(2), s.Padding(8, 8)).Children(func() {
 			u.Text(i18n.T(l, i18n.FilesCurrentFailure)).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Warning))
-			u.Text(last.Target+" · "+last.Detail).Style(
+			u.Text(last.Target+" · "+a.fileResultDetail(last.Detail)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 				s.SingleLine(true), s.Ellipsis("…"))
 			u.Text(i18n.T(l, i18n.FilesRetryAdvice)).Style(
@@ -487,6 +488,26 @@ func (a *App) endFile() {
 	a.redraw()
 }
 
+// fileErrText maps a transfer error onto the pane's wording: the
+// no-connected-master refusal is the one case every operation shares, and
+// its raw engine sentence must not reach the screen untranslated.
+// fileResultDetail localizes a stored result detail for display: the
+// record keeps the engine's raw sentence (CSV export, tests), the pane
+// shows the mapped wording for the one shared refusal.
+func (a *App) fileResultDetail(detail string) string {
+	if detail == filetransfer.ErrNoMaster.Error() {
+		return i18n.T(a.language(), i18n.ErrFileNoMaster)
+	}
+	return detail
+}
+
+func (a *App) fileErrText(err error) string {
+	if errors.Is(err, filetransfer.ErrNoMaster) {
+		return i18n.T(a.language(), i18n.ErrFileNoMaster)
+	}
+	return err.Error()
+}
+
 // fileNotice puts one line of wording on the pane, under fileMu.
 func (a *App) fileNotice(msg string) {
 	a.setFileMsg(msg)
@@ -521,7 +542,7 @@ func (a *App) listFiles() {
 	if err != nil {
 		// A failed read leaves the listing that is on screen alone: it is still
 		// what the station answered last time.
-		a.file.msg = err.Error()
+		a.file.msg = a.fileErrText(err)
 	} else {
 		l := a.language()
 		a.file.entries = entries
@@ -549,7 +570,7 @@ func (a *App) download() {
 
 	saved, err := a.fileClient().Download(ctx, req)
 	if err != nil {
-		a.fileNotice(err.Error())
+		a.fileNotice(a.fileErrText(err))
 		return
 	}
 	a.fileNoticef(i18n.NoticeDownloaded, saved.Bytes, saved.Path)
@@ -574,7 +595,7 @@ func (a *App) upload() {
 	defer cancel()
 
 	if err := a.fileClient().Upload(ctx, filetransfer.UploadRequest{IOA: ioa, Path: path}); err != nil {
-		a.fileNotice(err.Error())
+		a.fileNotice(a.fileErrText(err))
 		return
 	}
 	a.fileNoticef(i18n.NoticeUploaded, filepath.Base(path))
@@ -589,7 +610,7 @@ func (a *App) retryFile() {
 	defer cancel()
 
 	if err := a.fileClient().Retry(ctx); err != nil {
-		a.fileNotice(err.Error())
+		a.fileNotice(a.fileErrText(err))
 		return
 	}
 	a.fileNoticef(i18n.NoticeRetried)
@@ -608,14 +629,14 @@ func (a *App) exportFileResults() {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		a.fileNotice(err.Error())
+		a.fileNotice(a.fileErrText(err))
 		a.redraw()
 		return
 	}
 	path := filepath.Join(home, "iecscope-files-"+time.Now().Format("20060102-150405")+".csv")
 	f, err := os.Create(path)
 	if err != nil {
-		a.fileNotice(err.Error())
+		a.fileNotice(a.fileErrText(err))
 		a.redraw()
 		return
 	}
@@ -718,7 +739,7 @@ func (a *App) fileResultRow(p palette, l i18n.Lang, r filetransfer.Result) {
 		u.Text(peerOfResult(r)).Style(s.Width(120), s.NoShrink(true),
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
-		u.Text(r.Detail).Style(
+		u.Text(a.fileResultDetail(r.Detail)).Style(
 			s.FontSize(typeData), s.TextColor(p.TextMuted),
 			s.Grow(1), s.Basis(0), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 	})

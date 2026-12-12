@@ -43,9 +43,14 @@ func s29App(t *testing.T, page settingsPage) (*App, *u.Tester) {
 	sess := session.New(ledger.New(256))
 	sess.SetParams(session.DefaultParams())
 	a := New(ledger.New(256), sess, sets, instance.NewManager(root, instance.DefaultCeiling))
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
-	a.settings.open = true
-	a.settings.page = page
+	a.setSettingsOpen(true)
+	// Seed System now resolves against the host locale; pin the concrete
+	// default so this fixture's Chinese-first assertions stay stable.
+	a.lang.Set(i18n.Default)
+	a.setSettingsPage(page)
 	a.settings.draft = a.global
 	a.settings.backoffText = fmt.Sprint(int(a.global.Backoff.Seconds()))
 	t.Cleanup(func() {
@@ -62,8 +67,8 @@ func s29App(t *testing.T, page settingsPage) (*App, *u.Tester) {
 // an assertion about what a page draws needs it back.
 func settingsPageOf(a *App, tt *u.Tester, page settingsPage) {
 	edit(a, func() {
-		a.settings.open = true
-		a.settings.page = page
+		a.setSettingsOpen(true)
+		a.setSettingsPage(page)
 	})
 	frame(a, tt)
 }
@@ -149,7 +154,7 @@ func TestLanguageSwitchNoResidue(t *testing.T) {
 	// result's target, for one): that vocabulary belongs to the commands pane's
 	// flow, not to the language switch this slice implements.
 	for _, page := range settingsPages {
-		edit(a, func() { a.settings.page = page.page })
+		edit(a, func() { a.setSettingsPage(page.page) })
 		page := settle(t, a, paneFrame(a, func() {
 			a.settingsContent(paletteFor(false), i18n.EN)
 		}))

@@ -212,7 +212,6 @@ func parseAddr(s string) (uint32, error) {
 // datasetScreen is the editor.
 func (a *App) datasetScreen() {
 	p := paletteFor(a.Dark.Peek())
-	u.Current().SetTheme(theme(a.Dark.Peek()))
 	l := a.language()
 
 	u.Column().Style(
@@ -268,10 +267,6 @@ func (a *App) datasetTopbar(p palette, l i18n.Lang) {
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(14), s.Align(s.Center),
 	).Children(func() {
-		back := btn(i18n.T(l, i18n.ActionBack)).Style(s.NoShrink(true))
-		back.OnClick(func() {
-			a.screen.Set(screenAssets)
-		})
 		u.Text(i18n.T(l, i18n.PageDataset)).Style(
 			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Row().Style(s.Grow(1), s.Basis(0))

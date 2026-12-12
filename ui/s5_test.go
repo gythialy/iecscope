@@ -53,6 +53,8 @@ func s5App(t *testing.T, spec instance.Spec) (*App, *instance.Manager, *u.Tester
 		t.Fatalf("create: %v", err)
 	}
 	app := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	// S5.1 reads the list's row: the window is put on the list rather than left
 	// on the workspace it resumes into.
 	app.screen.Set(screenInstances)
@@ -115,7 +117,7 @@ func TestRuleTicksEmitSpontaneous(t *testing.T) {
 	// Two periods of the faster rule is a fifth of a second; the wait is what the
 	// step means by "等 2 个周期", and it is bounded so a runner that never fires
 	// fails loudly.
-	want := i18n.T(i18n.Default, i18n.SourceRule)
+	want := i18n.T(i18n.Default, i18n.SourceRulePeriodic)
 	if !waitText(t, app, tt, want) {
 		t.Fatalf("the source column never reads %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 	}
@@ -189,7 +191,7 @@ func TestNoRulesMeansNoTicks(t *testing.T) {
 	deadline := time.Now().Add(400 * time.Millisecond)
 	for time.Now().Before(deadline) {
 		tt.Frame()
-		if tt.HasText(i18n.T(i18n.Default, i18n.SourceRule)) {
+		if tt.HasText(i18n.T(i18n.Default, i18n.SourceRulePeriodic)) {
 			t.Fatalf("a point was moved by a rule on an instance with none")
 		}
 		time.Sleep(10 * time.Millisecond)

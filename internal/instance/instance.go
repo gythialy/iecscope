@@ -197,7 +197,6 @@ type Instance struct {
 	State    State
 	Endpoint string
 	Points   int
-	Tx, Rx   uint64
 	Masters  int
 	// Rules is how many rules this instance's dataset configured and the station
 	// is running (S5.1). Zero means the points only move when a master writes.
@@ -561,6 +560,11 @@ func (m *Manager) Remove(id string) error {
 		return fmt.Errorf("%w: %s is %s", ErrRunning, inst.Spec.Name, inst.State)
 	}
 	m.list = slices.DeleteFunc(m.list, func(other *Instance) bool { return other.ID == id })
+	// A removed row cannot stay the remembered one: LastOpen must never name a
+	// row Get cannot return, in this run or the next (restore drops it too).
+	if m.lastOpen == id {
+		m.lastOpen = ""
+	}
 	return m.persist()
 }
 

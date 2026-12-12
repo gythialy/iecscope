@@ -63,8 +63,13 @@ func (a *App) overviewPanel(p palette) {
 				mastersLine(l, inst.Masters))
 			// The board's row is 监听端口 with the port alone; the full endpoint
 			// is the toolbar's and the status bar's. A reading of "0.0.0.0:2404"
-			// where the design says "2404" is the same fact said twice.
-			a.overviewRow(p, l, i18n.FieldListenPort, strconv.Itoa(inst.Spec.Port))
+			// where the design says "2404" is the same fact said twice. A 101
+			// line has no port: the row names the device instead.
+			if inst.Spec.Proto == instance.Proto101 {
+				a.overviewRow(p, l, i18n.FieldDevice, inst.Spec.Device)
+			} else {
+				a.overviewRow(p, l, i18n.FieldListenPort, strconv.Itoa(inst.Spec.Port))
+			}
 			a.overviewRowText(p, i18n.T(l, i18n.FieldCA), fmt.Sprint(inst.Spec.CA))
 			a.overviewRow(p, l, i18n.FieldParams, a.paramsLine(l, inst))
 			a.overviewRowTrailing(p, l, i18n.FieldPointTable, a.pointTableLine(l, inst),
@@ -79,8 +84,10 @@ func (a *App) overviewPanel(p palette) {
 
 		a.overviewCard(p, func() {
 			a.overviewRow(p, l, i18n.FieldStartedAt, a.startedLine(l, inst))
-			a.overviewRow(p, l, i18n.FieldTraffic,
-				i18n.Tf(l, i18n.OverviewTraffic, inst.Tx, inst.Rx))
+			// Window-total traffic (I5-TxRx): Row.Path is a redundant plane,
+			// not an instance id, so the shared ledger cannot be filtered
+			// per instance. The label says so; the number is the window's.
+			a.overviewRow(p, l, i18n.FieldTrafficWindow, a.trafficLine(l, inst))
 			a.overviewRowTrailing(p, l, i18n.FieldErrTimeout, a.errorLine(inst),
 				i18n.T(l, i18n.OverviewReadOnly))
 			a.overviewRow(p, l, i18n.FieldLedgerRows,
@@ -152,6 +159,40 @@ func shortPath(p string) string {
 		parts = append([]string{"…"}, parts[len(parts)-2:]...)
 	}
 	return "~/" + strings.Join(parts, "/")
+}
+
+// trafficLine is the window ledger's sent/received counts. It is NOT a
+// per-instance count: Row.Path names a redundant plane (A/B) or stays empty
+// on single-link sessions, never an instance id, so filtering the shared
+// buffer by instance is impossible today (I5-TxRx; per-instance Buffer is
+// registered follow-up work). Callers label it 窗口总量. A station owns no
+// session ledger here, so it says — rather than a borrowed 0.
+func (a *App) trafficLine(l i18n.Lang, inst *instance.Instance) string {
+	tx, rx, ok := a.instanceTraffic(inst.ID)
+	if !ok {
+		return "—"
+	}
+	return i18n.Tf(l, i18n.OverviewTraffic, tx, rx)
+}
+
+// instanceTraffic reads one instance's counters from the ledger its link fills:
+// a master's session, or the window's fallback when nobody is open. A station
+// has no such ledger (its frames are answered in-process), so ok is false.
+func (a *App) instanceTraffic(id string) (tx, rx uint64, ok bool) {
+	inst, err := a.instances.Get(id)
+	if err != nil || inst.Spec.Role == instance.Slave {
+		return 0, 0, false
+	}
+	if id == a.openID.Peek() {
+		s := a.link()
+		if s != nil {
+			return s.Rows().Tx(), s.Rows().Rx(), true
+		}
+	}
+	if s := a.lives[id]; s != nil {
+		return s.Rows().Tx(), s.Rows().Rx(), true
+	}
+	return 0, 0, false
 }
 
 // overviewLabelW is the label column: wide enough for the longest field name at
@@ -279,12 +320,15 @@ func (a *App) startedLine(l i18n.Lang, inst *instance.Instance) string {
 	return i18n.Tf(l, i18n.OverviewStartedAt, inst.StartedAt.Format("15:04:05"))
 }
 
-// errorLine is the last refusal and the timeout count. The board writes them as
-// one row because both mean "something did not come back".
+// errorLine is the refusal and timeout count of the open link's session —
+// the same source the status bar reads, so the two surfaces cannot disagree
+// (the previous version counted only a remembered LastError and hardcoded
+// zero timeouts). An instance that is not the open one has no session here
+// to read: it shows an em dash rather than a borrowed zero.
 func (a *App) errorLine(inst *instance.Instance) string {
-	errs := 0
-	if inst.LastError != "" {
-		errs = 1
+	if inst.ID != a.openID.Peek() {
+		return "—"
 	}
-	return fmt.Sprintf("%d / %d", errs, 0)
+	errs, timeouts := a.link().ResultCounts()
+	return fmt.Sprintf("%d / %d", errs, timeouts)
 }

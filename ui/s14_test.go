@@ -373,7 +373,10 @@ func TestSendShowsProgress(t *testing.T) {
 	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionSend)); err != nil {
 		t.Fatalf("click 发送: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
 	}
+	// Snapshot under mu: the send goroutine writes sendState in endCommand.
+	a.mu.Lock()
 	state := a.cmd.sendState
+	a.mu.Unlock()
 	if state != sendBusy && state != sendDone && state != sendFailed {
 		t.Fatalf("the send state is %v, want sending (or a state past it already)", state)
 	}
@@ -498,6 +501,8 @@ func TestSidebarNewDisabledAtCeiling(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	a := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	tt := u.NewTester(a.View, 1440, 900)
 	tt.Frame()
 

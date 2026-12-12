@@ -28,33 +28,33 @@ const (
 	pageAgent
 )
 
-// settingsPages is the navigation, in order.
+// settingsPages is the navigation, in order. icon is the board's .cic glyph
+// per page (Settings-A): globe, clock, record dot, theme half, terminal.
 var settingsPages = []struct {
 	page settingsPage
 	key  i18n.Key
+	icon func() *u.SVG
 }{
-	{pageNetwork, i18n.SettingsTabNetwork},
-	{pageData, i18n.SettingsTabData},
-	{pageRecords, i18n.SettingsTabRecords},
-	{pageAppearance, i18n.SettingsTabAppearance},
-	{pageAgent, i18n.SettingsTabAgent},
+	{pageNetwork, i18n.SettingsTabNetwork, func() *u.SVG { return iconNavNetwork }},
+	{pageData, i18n.SettingsTabData, func() *u.SVG { return iconNavClock }},
+	{pageRecords, i18n.SettingsTabRecords, func() *u.SVG { return iconNavRecord }},
+	{pageAppearance, i18n.SettingsTabAppearance, func() *u.SVG { return iconTheme }},
+	{pageAgent, i18n.SettingsTabAgent, func() *u.SVG { return iconNavAgent }},
 }
 
 // settingsWindow is the overlay. It is drawn last in the frame, so it covers
 // everything: a settings window behind the thing it configures is a window an
 // operator cannot reach.
 func (a *App) settingsWindow(p palette) {
-	if !a.settings.open {
+	// Read the cell: the tree is built once, so a plain bool read at build
+	// time would decide while the window is still closed and it could never
+	// appear afterwards — the same trap as the delete confirmation. The cell
+	// is the single source (settingsOpenCell); Get subscribes.
+	if !a.settingsOpenCell().Get() {
 		return
 	}
 	l := a.language()
-
-	open := u.NewSignal(a.settings.open)
-	a.deferred(func() {
-		if !open.Get() && a.settings.open {
-			a.closeSettingsWindow()
-		}
-	})
+	open := a.settingsOpenCell()
 
 	u.DialogBase(open, func(_, panel u.Element) {
 		panel.Style(s.Width(settingsWindowW), s.Height(settingsWindowH),
@@ -98,9 +98,12 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 		u.Text(i18n.T(l, i18n.SettingsGroupGeneral)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted),
 			s.Padding(0, 6), s.Height(sidebarGroupHeight))
 		for _, entry := range settingsPages {
-			chosen := entry.page == a.settings.page
+			chosen := entry.page == a.settingsPageNow()
+			// .navitem is left-aligned (icon + text from the row's left
+			// edge): Align(Start), never Center, which centered both icon
+			// and label in the 176 column (designer non-blocking item).
 			b := u.ButtonBase().Label(i18n.T(l, entry.key)).Style(s.Width(s.Percent(100)), s.Height(settingsNavRow), s.Radius(fieldRadius),
-				s.Padding(0, 8), s.Align(s.Center))
+				s.Padding(0, 8), s.Gap(8), s.Align(s.Start), s.Justify(s.Start))
 			// The chosen page takes the selection tint. Panel-on-Sunken is below
 			// 1.05:1 and invisible on a projector, which is how the first
 			// version of this navigation looked selected on one screen only.
@@ -109,7 +112,7 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 			}
 			b = b.Role(u.RoleTab).AccessSelected(chosen)
 			b.OnClick(func() {
-				a.settings.page = entry.page
+				a.setSettingsPage(entry.page)
 				a.bump()
 			})
 			b.Children(func() {
@@ -117,6 +120,8 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 				if chosen {
 					ink = p.Accent
 				}
+				u.Icon(entry.icon()).Style(s.Width(15), s.Height(15), s.NoShrink(true),
+					s.FontSize(15), s.TextColor(ink))
 				u.Text(i18n.T(l, entry.key)).Style(s.FontSize(typeData), s.TextColor(ink), s.SingleLine(true))
 			})
 		}
@@ -129,18 +134,14 @@ func (a *App) settingsContent(p palette, l i18n.Lang) {
 		s.Height(s.Percent(100))).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 			u.Column().Style(s.Width(s.Percent(100)), s.Padding(20), s.Gap(16)).Children(func() {
-				switch a.settings.page {
-				case pageNetwork:
-					a.settingsNetwork(p, l)
-				case pageData:
-					a.settingsData(p, l)
-				case pageRecords:
-					a.settingsRecords(p, l)
-				case pageAppearance:
-					a.settingsAppearance(p, l)
-				case pageAgent:
-					a.agentSection(p)
-				}
+				// Show per page, like the wizard's steps: settings.page is a
+				// plain field read at build time, so a switch here baked the
+				// first page in forever and the rail could never change it.
+				u.Show(func() bool { return a.settingsPageNow() == pageNetwork }, func() { a.settingsNetwork(p, l) })
+				u.Show(func() bool { return a.settingsPageNow() == pageData }, func() { a.settingsData(p, l) })
+				u.Show(func() bool { return a.settingsPageNow() == pageRecords }, func() { a.settingsRecords(p, l) })
+				u.Show(func() bool { return a.settingsPageNow() == pageAppearance }, func() { a.settingsAppearance(p, l) })
+				u.Show(func() bool { return a.settingsPageNow() == pageAgent }, func() { a.agentSection(p) })
 			})
 		})
 	})
@@ -148,11 +149,17 @@ func (a *App) settingsContent(p palette, l i18n.Lang) {
 
 // settingsFooter is the 52px bar: 取消 on the left, 保存 on the right. The changes
 // are applied on commit, which is what F1.4 asks for: nothing is written until
-// 保存, and 取消 throws the draft away.
+// 保存, and 取消 throws the draft away. A refused save (validation or a failed
+// write) draws its reason here, beside the buttons that caused it.
 func (a *App) settingsFooter(p palette, l i18n.Lang) {
 	u.Row().Style(s.Height(settingsFooterH), s.NoShrink(true), s.Width(s.Percent(100)),
 		s.Padding(0, 20), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
+		if a.settings.err != "" {
+			u.Text(a.settings.err).Style(
+				s.FontSize(typeHint), s.TextColor(p.Danger),
+				s.SingleLine(true), s.Ellipsis("…"))
+		}
 		cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 		cancel.Label(observableText(l, ObsSettingsDiscard))
 		cancel.OnClick(func() { a.closeSettingsWindow() })
@@ -300,21 +307,23 @@ func (a *App) settingsAppearance(p palette, l i18n.Lang) {
 			case "dark":
 				idx = 1
 			}
-			a.segmented(p, &idx, i18n.T(l, i18n.FieldTheme), codes...)
-			a.deferred(func() {
-				var want string
-				switch idx {
+			// Hook first: register before segmented() builds the control, so
+			// its OnChange finds the hook on the first press already.
+			a.onSegChoice("settings.theme", func(v int) {
+				// Write through the live draft field, not the build-time
+				// pointer: open/cancel replace the draft value, and a
+				// captured &draft from an earlier build would write a
+				// dead copy (the round-5 desync).
+				switch v {
 				case 0:
-					want = "light"
+					a.settings.draft.Theme = "light"
 				case 1:
-					want = "dark"
+					a.settings.draft.Theme = "dark"
 				default:
-					want = "system"
-				}
-				if d.Theme != want {
-					d.Theme = want
+					a.settings.draft.Theme = "system"
 				}
 			})
+			a.segmentedKey(p, &idx, "settings.theme", i18n.T(l, i18n.FieldTheme), codes...)
 		})
 		settingsRow(p, i18n.T(l, i18n.FieldLanguage), i18n.T(l, i18n.DescLanguage), func() {
 			// The two names come from the catalogue: 中文 is the key that is the same
@@ -329,22 +338,19 @@ func (a *App) settingsAppearance(p palette, l i18n.Lang) {
 			}
 			// The control carries the observable: the chosen segment's word is
 			// what the step reads, and it is the language's own name.
-			a.segmented(p, &idx, i18n.T(l, i18n.FieldLanguage), codes...).
-				Description(ObsSettingsLanguage)
-			a.deferred(func() {
-				var want i18n.Lang
-				switch idx {
+			// Hook before segmented(), as on the theme row above.
+			a.onSegChoice("settings.language", func(v int) {
+				switch v {
 				case 0:
-					want = i18n.ZH
+					a.settings.draft.Language = i18n.ZH
 				case 1:
-					want = i18n.EN
+					a.settings.draft.Language = i18n.EN
 				default:
-					want = i18n.System
-				}
-				if d.Language != want {
-					d.Language = want
+					a.settings.draft.Language = i18n.System
 				}
 			})
+			a.segmentedKey(p, &idx, "settings.language", i18n.T(l, i18n.FieldLanguage), codes...).
+				Description(ObsSettingsLanguage)
 		})
 	})
 }

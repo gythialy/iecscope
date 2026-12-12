@@ -104,6 +104,8 @@ func setApp(t *testing.T) (*App, *config.Store) {
 		t.Fatalf("config: %v", err)
 	}
 	app := New(ledger.New(16), session.New(ledger.New(16)), sets, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenWorkspace)
 	t.Cleanup(func() {
 		app.mu.Lock()

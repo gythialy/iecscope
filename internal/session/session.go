@@ -167,6 +167,10 @@ func New(rows *ledger.Buffer) *Session {
 // Objects returns the information object table this session maintains.
 func (s *Session) Objects() *objects.Store { return s.points }
 
+// Rows returns the ledger this session fills: the one counter source the
+// status surfaces read, so 收发 cannot disagree between panes.
+func (s *Session) Rows() *ledger.Buffer { return s.rows }
+
 // Source is where one point's value came from: an interrogation answer, a
 // spontaneous change, a read, or the value this window last sent. The panel shows
 // it because "12.5" means different things depending on whether the station said

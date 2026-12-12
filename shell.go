@@ -38,8 +38,7 @@ func runWindow(ctx context.Context, rows *ledger.Buffer, sess *session.Session, 
 
 	mygo.App.SetName("iecscope")
 	mygo.App.WhenReady(func() {
-		win := mygo.NewWindow(windowMode(myui.View(app.View)))
-		app.SetUpdater(func(fn func()) { win.Update(fn) })
+		_ = mygo.NewWindow(windowMode(myui.View(app.View)))
 		if opts.AutoConnect {
 			go app.Connect()
 		}

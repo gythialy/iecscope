@@ -189,7 +189,7 @@ func (a *App) settingsDrawer(p palette) {
 			for i, it := range items {
 				names[i] = it.Name
 			}
-			a.segmented(p, &a.st.profile, i18n.T(l, i18n.InstanceSettingsProfile), names...)
+			a.segmentedKey(p, &a.st.profile, "st.profile", i18n.T(l, i18n.InstanceSettingsProfile), names...)
 			apply := btn(i18n.T(l, i18n.InstanceSettingsApply)).Style(s.NoShrink(true)).
 				Label(observableText(l, ObsInstanceSettingsApplyProfile))
 			apply.OnClick(func() { a.applyProfile() })

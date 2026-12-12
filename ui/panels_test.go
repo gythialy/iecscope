@@ -16,6 +16,7 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/redundancy"
@@ -28,16 +29,15 @@ import (
 // instance list, because the panes it exists to draw live there.
 func panelApp() *App {
 	a := New(ledger.New(256), session.New(ledger.New(256)), nil, testManager())
+	// Host independence: the seed is System now, so pin the concrete
+	// default directly here (SeedSystemLanguage only resolves System) —
+	// every pane test asserts in Chinese unless it says otherwise.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
 	// The window's queue, as a real one has: what a goroutine posts runs on the
 	// test's own thread, which is what keeps a pane out of a goroutine.
 	var mu sync.Mutex
 	var queue []func()
-	a.SetUpdater(func(fn func()) {
-		mu.Lock()
-		queue = append(queue, fn)
-		mu.Unlock()
-	})
 	a.drain = func() {
 		for {
 			mu.Lock()
@@ -246,10 +246,14 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 	if r := a.files.Results(); r[len(r)-1].Out.String() != "失败" {
 		t.Fatalf("the refused read is %s, want a failure line", r[len(r)-1].Out)
 	}
-	frame(a, tt)
-	if !tt.HasText("filetransfer: no connected master") {
-		t.Fatalf("the refusal is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
+	// The refusal text lands on screen via the window queue, not in the
+	// click's own frame: poll frames until it shows (waitFrame paradigm,
+	// 10s bound) instead of asserting on the single next frame, which raced
+	// the drain. No assertion weakened — the same text must appear.
+	refusal := i18n.T(i18n.Default, i18n.ErrFileNoMaster)
+	waitFrame(t, tt, "the refusal to reach the screen", func() bool {
+		return tt.HasText(refusal)
+	})
 }
 
 // TestLedgerMarksTheConnection is #16's ledger half: the row says which

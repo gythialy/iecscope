@@ -136,6 +136,8 @@ func s25App(t *testing.T) (*App, *u.Tester, *s25Station, *s25Station) {
 	sess := session.New(rows)
 	sess.SetParams(session.DefaultParams())
 	app := New(rows, sess, nil, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenWorkspace)
 	app.panel.Set(panelRedundancy)
 

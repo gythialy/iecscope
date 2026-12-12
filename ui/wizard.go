@@ -214,8 +214,13 @@ func (a *App) openWizard() {
 			delete(a.textFields, name)
 		}
 	}
+	// Every wizard seg cell lives under the wizard. prefix (wizard.proto,
+	// wizard.role, wizard.dataset, wizard.<field>…): clear by prefix so a new
+	// control cannot leak a stale choice into the next draft. The dataset
+	// picker used to key by its localized label, which orphaned a cell per
+	// language (I2); it is wizard.dataset now.
 	for name := range a.segCells {
-		if name == "wizard.proto" || name == "wizard.role" || strings.HasPrefix(name, i18n.T(a.language(), i18n.WizardDataset)) {
+		if strings.HasPrefix(name, "wizard.") {
 			delete(a.segCells, name)
 			delete(a.segFields, name)
 		}
@@ -224,15 +229,6 @@ func (a *App) openWizard() {
 	// The dialog is shown by this cell: a draft that is open but whose cell is
 	// false never draws, which is the wizard that "does not open".
 	a.dialogCell("wizard").Set(true)
-	a.bump()
-}
-
-// openWizardFor opens the draft on a role, which is what the first-launch
-// screen's two doors do: an operator who pressed 新建主站 has already answered
-// step 1's second question, and asking it again is a form that did not listen.
-func (a *App) openWizardFor(role instance.Role) {
-	a.openWizard()
-	a.wi.role = role
 	a.bump()
 }
 
@@ -261,7 +257,7 @@ func (a *App) wizardDialog(p palette, l i18n.Lang) {
 				s.Align(s.Center), s.Justify(s.Center),
 			).Children(func() {
 				u.Column().Style(
-					s.Width(760), s.Padding(18, 20), s.Radius(14),
+					s.Width(760), s.Padding(18, 20), s.Radius(cardRadius),
 					s.Background(p.Panel),
 					s.BorderWidth(1), s.BorderColor(p.Hairline), s.Gap(14),
 				).Children(func() {
@@ -513,7 +509,7 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 				labels[i] = d.name
 			}
 			u.Row().Style(s.NoShrink(true)).Children(func() {
-				a.segmented(p, &a.wi.dataset, i18n.T(l, i18n.WizardDataset), labels...)
+				a.segmentedKey(p, &a.wi.dataset, "wizard.dataset", i18n.T(l, i18n.WizardDataset), labels...)
 			})
 		})
 		u.Row().Style(s.Grow(1), s.Basis(0))
@@ -550,7 +546,7 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 	// The summary follows the choices, so it is a binding, not a value: the
 	// body runs once, and a text built from the form here would be frozen at
 	// what the form held when the dialog first opened.
-	datasetCell := a.segCell(&a.wi.dataset, i18n.T(l, i18n.WizardDataset))
+	datasetCell := a.segCell(&a.wi.dataset, "wizard.dataset")
 	u.Row().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Radius(cardRadius),
 		s.Background(p.Sunken),
 		s.BorderWidth(1), s.BorderColor(p.Hairline), s.Align(s.Center)).Children(func() {
@@ -1000,7 +996,7 @@ func (a *App) wizardChoices(p palette, title i18n.Key, value *int, labels ...str
 	u.Column().Style(s.Gap(3)).Children(func() {
 		a.wizardLabel(p, title)
 		u.Row().Style(s.NoShrink(true)).Children(func() {
-			a.segmented(p, value, i18n.T(a.language(), title), labels...)
+			a.segmentedKey(p, value, "wizard."+string(title), i18n.T(a.language(), title), labels...)
 		})
 	})
 }

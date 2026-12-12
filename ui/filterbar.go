@@ -30,9 +30,8 @@ func (a *App) filterbar(p palette) {
 	})
 }
 
-// statusBand is the ledger's one-line state strip: replay (hardest) >
-// paused (with pending count) > filter-active (hit/total), joined in one
-// row. Empty when nothing applies, so a running ledger keeps its height.
+// statusBand is the ledger's one-line state strip; empty when nothing applies,
+// so a running ledger keeps its height.
 func (a *App) statusBand(p palette, l i18n.Lang) {
 	u.Show(func() bool {
 		_ = a.tick.Get()
@@ -48,10 +47,6 @@ func (a *App) statusBand(p palette, l i18n.Lang) {
 					_ = a.tick.Get()
 					return i18n.Tf(l, i18n.LedgerPausedBand, a.pendingWhilePaused())
 				}).Style(s.FontSize(typeLabel), s.TextColor(p.WarnInk))
-			}
-			if a.filterActive() {
-				u.Text(i18n.Tf(l, i18n.FilterHits, a.Rows.Visible(), a.Rows.Len())).Style(
-					s.FontSize(typeLabel), s.TextColor(p.WarnInk))
 			}
 		})
 	})
@@ -216,7 +211,7 @@ func (a *App) advancedFilterDialog(p palette, l i18n.Lang) {
 	u.DialogBase(open, func(backdrop, panel u.Element) {
 		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
 		panel.Style(
-			s.Width(440), s.Padding(18, 20), s.Radius(14),
+			s.Width(440), s.Padding(18, 20), s.Radius(cardRadius),
 			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
 			s.Gap(10),
 		).Children(func() {

@@ -75,7 +75,6 @@ func TestSidebarIsOnEveryScreen(t *testing.T) {
 		name   string
 		screen screen
 	}{
-		{"bootstrap", screenBootstrap},
 		{"instances", screenInstances},
 		{"workspace", screenWorkspace},
 		{"dataset", screenDataset},
@@ -423,6 +422,8 @@ func TestSidebarCeilingIsInline(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	a := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	tt := u.NewTester(a.View, 1440, 900)
 	tt.Frame()
 
@@ -444,6 +445,8 @@ func TestSidebarWidthSurvivesARestart(t *testing.T) {
 	t.Cleanup(func() { _ = m.Close() })
 
 	a := New(ledger.New(64), session.New(ledger.New(64)), sets, m)
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	tt := u.NewTester(a.View, 1440, 900)
 	tt.Frame()
 
@@ -461,6 +464,8 @@ func TestSidebarWidthSurvivesARestart(t *testing.T) {
 	}
 
 	next := New(ledger.New(64), session.New(ledger.New(64)), sets, m)
+	// Seed is System now; pin concrete default for host independence.
+	next.lang.Set(i18n.Default)
 	if got := next.sidebarActualWidth(); got != want {
 		t.Fatalf("the next window opens at %v, want %v", got, want)
 	}

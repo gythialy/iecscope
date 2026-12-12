@@ -125,9 +125,11 @@ func main() {
 		sample(rows)
 
 		app := ui.New(rows, sess, nil, instance.NewManager("", instance.DefaultCeiling))
+		app.SeedSystemLanguage()
 		app.Workspace()
 		app.Dark.Set(shot.dark)
 		tt := myui.NewTester(app.View, 1440, 900)
+		tt.SetLocale("zh")
 		tt.Frame()
 		// Select a middle frame so the inspector has something to show.
 		if err := tt.Click("10:24:31.074"); err != nil {
@@ -159,9 +161,11 @@ func main() {
 		sess.SetParams(session.DefaultParams())
 		mgr := instance.NewManager("", instance.DefaultCeiling)
 		app := ui.New(rows, sess, nil, mgr)
+		app.SeedSystemLanguage()
 		app.Workspace()
 		app.SelectView(v.idx)
 		tt := myui.NewTester(app.View, 1440, 900)
+		tt.SetLocale("zh")
 		tt.Frame()
 		path := filepath.Join(*out, "view-"+v.name+".png")
 		f, err := os.Create(path)
@@ -185,11 +189,13 @@ func main() {
 			sess := session.New(rows)
 			sess.SetParams(session.DefaultParams())
 			app := ui.New(rows, sess, nil, instance.NewManager("", instance.DefaultCeiling))
+			app.SeedSystemLanguage()
 			app.Workspace()
 			app.Dark.Set(dark)
 			app.OpenSettings()
 			app.SelectSettingsTab(i)
 			tt := myui.NewTester(app.View, 1440, 900)
+			tt.SetLocale("zh")
 			tt.Frame()
 			theme := "light"
 			if dark {
@@ -281,8 +287,10 @@ func main() {
 		defer func() { _ = mgr.Close() }()
 
 		app := ui.New(rows, sess, nil, mgr)
+		app.SeedSystemLanguage()
 		app.Dark.Set(dark)
 		tt := myui.NewTester(app.View, width, height)
+		tt.SetLocale("zh")
 		tt.Frame()
 		if drive != nil {
 			drive(app, tt)
@@ -434,7 +442,7 @@ func main() {
 		{"overview-edit", false, open(0, "修改")},
 		{"instance-settings", false, open(0, "修改")},
 		{"telegrams", false, open(1)},
-		{"objects", false, open(2)},
+		{"objects", false, open(2, "点位 2003")},
 		{"commands", false, open(3)},
 		{"files", false, open(4)},
 		{"workspace-dark", true, open(3)},

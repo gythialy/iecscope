@@ -36,6 +36,8 @@ func ledgerApp(t *testing.T, capacity int) (*App, *u.Tester) {
 	sess := session.New(rows)
 	sess.SetParams(session.DefaultParams())
 	a := New(rows, sess, nil, testManager())
+	// Seed is System now; pin the concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
 	a.panel.Set(panelLedger)
 	tt := u.NewTester(a.View, 1440, 900)
@@ -440,7 +442,7 @@ func TestPointsSourceIDsCarryProvenance(t *testing.T) {
 	// cell must then carry its provenance id — Description on a plain text
 	// does not reach the access tree, so the id is asserted where the
 	// contract's step reads it: on the cell inside the row.
-	if !waitRowSource(t, app, tt, 1001, i18n.SourceRule) {
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceRulePeriodic) {
 		t.Fatalf("row 1001 never read the rule source:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 	if got := app.pointsSourceID(i18n.Default, openInstanceID(app), 1001, nil); got != ObsPointsSourceRule {
@@ -463,6 +465,57 @@ func TestPointsSourceIDsCarryProvenance(t *testing.T) {
 	// tree through the same Description path the row button uses.
 	if !shown(tt2, ObsInstanceRowMasters) {
 		t.Fatalf("the instances list carries no %s:\n%s", ObsInstanceRowMasters, strings.Join(tt2.Texts(), "\n"))
+	}
+	_ = tt
+}
+
+// TestCommandsNarrowKeepsFormUsable is the <1280 commands layout: the
+// resident 388 column gives way to a bottom strip, so the form keeps its
+// width and the table is one expand away — same breakpoint as the ledger.
+func TestCommandsNarrowKeepsFormUsable(t *testing.T) {
+	app, tt := ledgerApp(t, 64)
+	app.panel.Set(panelCommands)
+	narrow := u.NewTester(app.View, 1024, 640)
+	narrow.Frame()
+	// The form is drawn at full narrow width.
+	if !narrow.HasText(i18n.T(i18n.Default, i18n.CommandsTitle)) {
+		t.Fatalf("the command form is missing at 1024:\\n%s", strings.Join(narrow.Texts(), "\n"))
+	}
+	// The strip title is the resident table's heading.
+	if !narrow.HasText(i18n.T(i18n.Default, i18n.PaneTelegrams)) {
+		t.Fatalf("the resident strip title is missing at 1024:\\n%s", strings.Join(narrow.Texts(), "\n"))
+	}
+	_ = tt
+}
+
+// TestTelegramsNarrowExpandsVertically is N4=A: below 1280 the expanded strip
+// is one vertical card column — frame content first on screen — with no
+// sideways scroll box.
+func TestTelegramsNarrowExpandsVertically(t *testing.T) {
+	app, tt := ledgerApp(t, 64)
+	app.Rows.Append(ledger.Row{Seq: 1, At: time.Now(), Dir: ledger.Rx, Type: "M_SP_NA_1", Cause: "总召 · 20", CA: "1", IOA: "1001", Length: 16, Summary: "合", Raw: []byte{0x68, 1}})
+	app.panel.Set(panelLedger)
+	narrow := u.NewTester(app.View, 1180, 900)
+	narrow.Frame()
+	if err := narrow.Click("▸"); err != nil {
+		t.Fatalf("expand the narrow strip: %v\n%s", err, strings.Join(narrow.Texts(), "\\n"))
+	}
+	narrow.Frame()
+	if !narrow.HasText(i18n.T(i18n.Default, i18n.InspectorSelected)) {
+		t.Fatalf("expanded strip has no frame-content card:\\n%s", strings.Join(narrow.Texts(), "\\n"))
+	}
+	frameInfo, ok := access(t, narrow, i18n.T(i18n.Default, i18n.InspectorSelected))
+	if !ok {
+		t.Fatalf("frame-content heading not in access tree:\\n%s", strings.Join(narrow.Texts(), "\\n"))
+	}
+	if frameInfo.Bounds.W <= 0 || frameInfo.Bounds.H <= 0 {
+		t.Fatalf("frame-content heading has no shape: %+v", frameInfo.Bounds)
+	}
+	// Vertical order: frame content sits above the results card.
+	if res, ok := access(t, narrow, i18n.T(i18n.Default, i18n.InspectorResults)); ok {
+		if !(frameInfo.Bounds.Y < res.Bounds.Y) {
+			t.Fatalf("cards not vertical: frame Y=%v results Y=%v", frameInfo.Bounds.Y, res.Bounds.Y)
+		}
 	}
 	_ = tt
 }

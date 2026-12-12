@@ -47,11 +47,15 @@ func (a *App) treeDetail(l i18n.Lang, inst *instance.Instance) string {
 	if inst.Spec.Role == instance.Slave {
 		role = i18n.T(l, i18n.InstancesRoleSlave)
 	}
-	// The canvas's own line: protocol, role, then the port the row is about
-	// (Workspace-A: .side-item .meta "104 从站 · 2404"). CA is not on it.
+	// The canvas's own line: protocol, role, then the endpoint the row is
+	// about (Workspace-A: .side-item .meta "104 从站 · 2404"). A 101 row has
+	// no port: its endpoint is the device node, and printing port 0 there
+	// said nothing. CA is not on it either way.
 	proto := "104"
+	where := fmt.Sprint(inst.Spec.Port)
 	if inst.Spec.Proto == instance.Proto101 {
 		proto = "101"
+		where = inst.Spec.Device
 	}
-	return i18n.Tf(l, i18n.InstancesTreeDetail, proto, role, fmt.Sprint(inst.Spec.Port))
+	return i18n.Tf(l, i18n.InstancesTreeDetail, proto, role, where)
 }

@@ -109,6 +109,8 @@ func s21App(t *testing.T) (*App, *u.Tester) {
 	t.Cleanup(connectCancel)
 
 	app := New(rows, sess, nil, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenWorkspace)
 	app.panel.Set(panelCommands)
 

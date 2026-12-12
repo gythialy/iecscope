@@ -30,9 +30,8 @@ const (
 	settingsWindowH = 700
 	sendButtonW     = 96
 	overflowAt      = 1180
-	helpAt          = 1280 // 低于它顶栏不画帮助按钮，避免窄窗挤成滚动 // 骨架 §4：低于它在工具栏右半收起 4 个操作
-	settingsPaneW   = 584  // 760 − 导航 176
-	dataRootW       = 340  // 584 − 标签 200 − 内距 32
+	settingsPaneW   = 584 // 760 − 导航 176
+	dataRootW       = 340 // 584 − 标签 200 − 内距 32
 	winBarHeight    = 38
 	settingsNavW    = 176
 	settingsNavRow  = 30
@@ -64,14 +63,49 @@ const (
 )
 
 // Column widths of the telegram list, in the order they are drawn.
+// colLen fits the two-glyph header 长度 at typeLabel plus padding; at 46 the
+// header ellipsised to … on the telegrams board (designer non-blocking item).
 const (
-	colTime      = 104
-	colDir       = 38
-	colSeq       = 56
-	colType      = 124
-	colCause     = 92
-	colCA        = 44
-	colPointName = 160
-	colIOA       = 64
-	colLen       = 46
+	colTime  = 104
+	colDir   = 38
+	colSeq   = 56
+	colType  = 124
+	colCause = 92
+	colCA    = 44
+	colIOA   = 64
+	colLen   = 56
 )
+
+// Point-table columns (Objects-A), in board order: 名称 | IOA | 类型 | 值 |
+// 来源 | 品质 | 时标 | COT | 更新.
+//
+// Three numbers converged here (B-3): the board's natural table (~820 wide,
+// th.nw nowrap), the old code's compressed set (624 fixed + slack), and the
+// 1440 window's middle-card inner width (564: 1440 − sidebar 240 − tree 200
+// − inspector 388 − paddings/gaps). The board set cannot fit the card, so
+// the board's column order is kept and widths are compressed to the card:
+// 56+44+72+72+64+40+88+64+40 = 540 ≤ 564. The 更新 column takes the slack
+// (Grow) instead of a fixed width; these constants are the wide-window set.
+// Below 1440 the inspector folds inline and the card widens, so the same
+// set fits with slack (1280–1439 with the 388 rail resident overflowed the
+// card — B-3 方案A); at the 1080 minimum the 时标 column folds away by
+// rule (see pointsColumns) rather than scrolling inside the card. The
+// 时标 cell splits HH:MM:SS / .mmm across two lines: the 12-glyph stamp
+// ellipsised inside 88px at typeData, and widening it would break the
+// 540 ≤ 564 ledger above. The inner column is Width(Percent(100)) —
+// never the old hardcoded 820.
+const (
+	colPointName    = 56
+	colPointIOA     = 44
+	colPointType    = 72
+	colPointValue   = 72
+	colPointSource  = 64
+	colPointQuality = 40
+	colPointStamp   = 88
+	colPointCause   = 64
+	colPointUpdates = 40
+)
+
+// pointsCardInner1440 is the verifiable budget: nine fixed columns at 1440.
+const pointsFixedSum1440 = colPointName + colPointIOA + colPointType + colPointValue +
+	colPointSource + colPointQuality + colPointStamp + colPointCause + colPointUpdates

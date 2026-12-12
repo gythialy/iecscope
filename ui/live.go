@@ -16,9 +16,9 @@ import (
 // or leaves grows the buffer, so "did it grow since the last look" is the whole
 // question and it needs no clock from the session.
 //
-// An earlier draft read instance.Tx/Rx, which nothing ever writes — the dot
-// would have been permanently still and its tests passed on a fixture that moved
-// the counters by hand. The ledger is what actually moves.
+// An earlier draft read counters off the instance snapshot, which nothing ever
+// writes — the dot would have been permanently still and its tests passed on a
+// fixture that moved the counters by hand. The ledger is what actually moves.
 
 // liveQuiet is how long without a frame makes a connection "quiet" (S14.8:
 // three seconds).

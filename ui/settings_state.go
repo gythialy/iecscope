@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	u "github.com/egoist/mygo/ui"
+
 	"github.com/gythialy/iecscope/internal/config"
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/ledger"
@@ -75,10 +77,15 @@ func appLogDir(root string) string {
 	return filepath.Join(root, "logs")
 }
 
-// globalDraft is the window's working copy.
+// globalDraft is the window's working copy. Open state has exactly one
+// source: the "settings" dialog cell (see settingsOpenCell). There is no
+// parallel bool field — the field+cell pair drifted whenever a test or a
+// dismiss path wrote one and not the other (I1).
 type globalDraft struct {
-	open bool
 	page settingsPage
+	// pageCell is the page as a signal: Show conditions read it, so the
+	// rail's choice remakes the content without rebuilding the window.
+	pageCell *u.Signal[settingsPage]
 	// draft is what the panes edit; committed is what 保存 last wrote, kept so
 	// 取消 can restore without re-reading the file.
 	draft     globalSettings
@@ -91,24 +98,156 @@ type globalDraft struct {
 	err string
 }
 
+// settingsRoot is the one directory every settings write goes to: the
+// instance manager's root, which is config.AppDir() in production (main
+// passes filepath.Dir(DefaultDir()) == AppDir()). It was historically read
+// from Sets.Root() in agent.go and instances.Root() here — two spellings of
+// the same tree that diverged in tests where the store and the manager were
+// given different temp dirs, so appearance writes landed in a tree the
+// agent never read. All three writers (toggleTheme, saveSettingsWindow,
+// saveAgent) now go through settingsRoot + config.UpdateSettings.
+//
+// DataRoot semantics: changing DataRoot via SetRoot moves the instance list
+// (instances.json) to the new root; settings.json, the token and sets stay
+// in the app root. Appearance writes therefore keep landing in the app root
+// file — never in a fresh empty new root. settingsRoot deliberately reads
+// the app root, not a.freeRoot(): if a future build moves settings.json
+// under DataRoot, this is the one place to change.
+func (a *App) settingsRoot() string {
+	if a.Sets != nil && a.Sets.Root() != "" {
+		return a.Sets.Root()
+	}
+	return instancesRootOf(a)
+}
+
+// settingsOpenCell is the single setter/source for the settings window's
+// open state. Writers go through setSettingsOpen; readers that need the
+// current value without subscribing use Peek here, and reactive readers
+// (Show/Dynamic) read the cell directly.
+func (a *App) settingsOpenCell() *u.Signal[bool] { return a.dialogCell("settings") }
+
+func (a *App) setSettingsOpen(open bool) { a.settingsOpenCell().Set(open) }
+
+func (a *App) settingsOpen() bool { return a.settingsOpenCell().Peek() }
+
+// settingsPageNow is the current settings page, cell first.
+func (a *App) settingsPageNow() settingsPage {
+	if a.settings.pageCell != nil {
+		// Get, not Peek: Show conditions subscribe, so a page change
+		// re-runs them; Peek would freeze the first page forever.
+		return a.settings.pageCell.Get()
+	}
+	return a.settings.page
+}
+
+func (a *App) setSettingsPage(pg settingsPage) {
+	a.settings.page = pg
+	if a.settings.pageCell == nil {
+		a.settings.pageCell = u.NewSignal(pg)
+	} else {
+		a.settings.pageCell.Set(pg)
+	}
+}
+
 // openSettingsWindow takes a copy and shows the first page.
 func (a *App) openSettingsWindow() {
-	a.settings.open = true
+	a.setSettingsOpen(true)
 	a.bump()
 	a.settings.draft = a.global
 	a.settings.backoffText = fmt.Sprint(int(a.global.Backoff.Seconds()))
 	a.settings.err = ""
-	a.settings.page = pageNetwork
+	a.syncAppearanceSegCells()
+	a.setSettingsPage(pageNetwork)
 	a.bump()
 }
 
-// closeSettingsWindow throws the draft away, which is what 取消 does.
+// closeSettingsWindow is 取消: drop the draft and close, through the one
+// cancel path every dismissal (button, Esc, backdrop) shares.
 func (a *App) closeSettingsWindow() {
-	a.settings.open = false
+	a.cancelSettingsWindow()
+	a.setSettingsOpen(false)
 	a.bump()
+}
+
+// cancelSettingsWindow discards the draft without touching the drawn window:
+// the draft never previewed, so committed appearance needs no restore.
+// Idempotent: restoring an already-restored draft is a no-op in effect, and
+// the cell is already false on the Esc/backdrop path (DialogBase wrote it
+// first), so this must NOT gate on settingsOpen() — the Watch that calls it
+// runs precisely when the cell just went false.
+func (a *App) cancelSettingsWindow() {
+	a.setSettingsOpen(false)
 	a.settings.draft = a.global
 	a.settings.backoffText = fmt.Sprint(int(a.global.Backoff.Seconds()))
 	a.settings.err = ""
+	a.syncAppearanceSegCells()
+}
+
+// toggleTheme is the topbar theme button (N3): flip light/dark, commit, and
+// persist through the same settings file the settings window writes. Under
+// System the first press pins the opposite of the effective appearance.
+func (a *App) toggleTheme() {
+	next := "dark"
+	if a.Dark != nil && a.Dark.Peek() {
+		next = "light"
+	}
+	a.global.Theme = next
+	if a.Dark != nil {
+		a.Dark.Set(next == "dark")
+	}
+	// Single locked write path (M2): only Theme changes; Language and the MCP
+	// group already on disk survive untouched. A failure surfaces in the
+	// status notice instead of being swallowed — the in-memory flip stands
+	// for this run, but the operator is told it will not restart.
+	if root := a.settingsRoot(); root != "" {
+		if _, err := config.UpdateSettings(root, func(s *config.Settings) { s.Theme = next }); err != nil {
+			a.notice = err.Error()
+		}
+	}
+	// The framework theme follows on the next frame (applyWindowTheme keys on
+	// themeMode); calling it here would need a window context a headless
+	// toggle does not have.
+	a.bump()
+}
+
+// syncAppearanceSegCells writes the fresh draft's appearance indices into
+// the surviving seg cells (open/cancel reset the draft; the cells do not
+// reset themselves, and a stale cell value fires no Watch — the press
+// that should change it then looks like no change at all).
+func (a *App) syncAppearanceSegCells() {
+	a.setSegCell("settings.language", langIndex(a.settings.draft.Language))
+	a.setSegCell("settings.theme", themeIndex(a.settings.draft.Theme))
+}
+
+func langIndex(l i18n.Lang) int {
+	switch l {
+	case i18n.ZH:
+		return 0
+	case i18n.EN:
+		return 1
+	default:
+		return 2
+	}
+}
+
+func themeIndex(t string) int {
+	switch t {
+	case "light":
+		return 0
+	case "dark":
+		return 1
+	default:
+		return 2
+	}
+}
+
+// setSegCell aligns a registered seg cell with the draft: a direct Set fires
+// no hook (presses arrive only through the control's OnChange), so aligning
+// can never preview or persist.
+func (a *App) setSegCell(name string, v int) {
+	if c, ok := a.segCells[name]; ok {
+		c.Set(v)
+	}
 }
 
 // saveSettingsWindow commits the draft after validating it.
@@ -149,20 +288,25 @@ func (a *App) saveSettingsWindow() {
 		}
 	}
 
-	a.global = d
-	// Appearance persists beside the agent settings; a write failure keeps
-	// the in-memory choice working for this run.
-	if root := instancesRootOf(a); root != "" {
-		if cur, err := config.LoadSettings(root); err == nil {
-			cur.Language = string(d.Language)
-			cur.Theme = d.Theme
-			_ = config.SaveSettings(root, cur)
+	// Appearance persists through the single locked entry (M2): only
+	// Language/Theme change, so an agent save racing the window cannot lose
+	// either group. A failure refuses the commit — the window stays open
+	// with the reason in settings.err instead of closing over a lost write.
+	if root := a.settingsRoot(); root != "" {
+		if _, err := config.UpdateSettings(root, func(s *config.Settings) {
+			s.Language = string(d.Language)
+			s.Theme = d.Theme
+		}); err != nil {
+			a.settings.err = err.Error()
+			a.bump()
+			return
 		}
 	}
+	a.global = d
 	a.applyReconnectPolicy()
 	a.settings.committed = d
 	a.settings.err = ""
-	a.settings.open = false
+	a.setSettingsOpen(false)
 	a.bump()
 	// System (empty) resolves through the framework Locale at read time
 	// (language() in view.go); saving the default keeps the language already
@@ -175,7 +319,9 @@ func (a *App) saveSettingsWindow() {
 	a.applyThemeMode()
 }
 
-// instancesRootOf is the config root the window writes appearance to.
+// instancesRootOf is the instance manager's root. Production: AppDir().
+// Kept only as the fallback inside settingsRoot and for callers that
+// genuinely need the instance tree (logs live beside it via appLogDir).
 func instancesRootOf(a *App) string {
 	if a.instances == nil {
 		return ""

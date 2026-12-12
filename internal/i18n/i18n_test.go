@@ -50,8 +50,6 @@ func TestLanguagesDiffer(t *testing.T) {
 		// The file transfer page's subtitle names three ASDU types — F_SC, F_SR,
 		// F_LS_NA_1 — which the standard spells in one alphabet.
 		FilesHint: true,
-		// The first-launch screen's title is the protocol's own name.
-		BootstrapTitle: true,
 		// The sidebar's instance line is a format — protocol, role, port — and
 		// its words are filled in from localized role names; the shape itself is
 		// the same in both languages.

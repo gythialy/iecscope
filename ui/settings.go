@@ -90,15 +90,19 @@ func (a *App) settingsCard(p palette, l i18n.Lang) {
 // the controls. controls builds them as a row, so a row holding K and W is one
 // call with two inputs.
 func settingsRow(p palette, title, desc string, controls func()) {
-	u.Row().Style(s.Width(s.Percent(100)), s.Padding(4, 0), s.Gap(16), s.Align(s.Center)).Children(func() {
-		u.Column().Style(s.Width(settingsLabelWidth), s.NoShrink(true), s.Gap(2)).Children(func() {
-			u.Text(title).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
-			if desc != "" {
-				u.Text(desc).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
-					s.SingleLine(true), s.Ellipsis("…"))
-			}
+	// Label over description over controls (SettingsAppearance-A): the title
+	// leads, its one-line why sits under it, and the control right-aligned
+	// controls follow — no fixed label column squeezing the seg to a third.
+	u.Column().Style(s.Width(s.Percent(100)), s.Padding(4, 0), s.Gap(6)).Children(func() {
+		u.Row().Style(s.Width(s.Percent(100)), s.Gap(16), s.Align(s.Center)).Children(func() {
+			u.Text(title).Style(s.FontSize(typeCaption), s.FontWeight(s.Semibold), s.TextColor(p.Text))
+			u.Row().Style(s.Grow(1), s.Basis(0))
+			u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(controls)
 		})
-		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(8)).Children(controls)
+		if desc != "" {
+			u.Text(desc).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+		}
 	})
 }
 
@@ -151,10 +155,10 @@ func (a *App) short(p palette, caption i18n.Key, value *string, key string) {
 
 func (a *App) protocolRows(p palette, l i18n.Lang) {
 	settingsRow(p, i18n.T(l, i18n.FieldProtocol), i18n.T(l, i18n.DescProtocol), func() {
-		a.segmented(p, &a.form.proto, i18n.T(l, i18n.FieldProtocol), "IEC 104", "IEC 101")
+		a.segmentedKey(p, &a.form.proto, "form.proto", i18n.T(l, i18n.FieldProtocol), "IEC 104", "IEC 101")
 	})
 	settingsRow(p, i18n.T(l, i18n.FieldCarrier), i18n.T(l, i18n.DescCarrier), func() {
-		a.segmented(p, &a.form.carrier, i18n.T(l, i18n.FieldCarrier),
+		a.segmentedKey(p, &a.form.carrier, "form.carrier", i18n.T(l, i18n.FieldCarrier),
 			carrierLabels(l, a.form.proto)...)
 	})
 	if a.form.proto == proto104 && a.form.carrier == carrierSpecial {
@@ -241,7 +245,7 @@ func (a *App) tlsRows(p palette, l i18n.Lang) {
 		if a.form.skipVerify {
 			verify = 1
 		}
-		a.segmented(p, &verify, i18n.T(l, i18n.FieldVerify),
+		a.segmentedKey(p, &verify, "verify", i18n.T(l, i18n.FieldVerify),
 			i18n.T(l, i18n.VerifyStrict), i18n.T(l, i18n.VerifySkip))
 		a.deferred(func() {
 			if v := a.segCells["verify"].Get(); v == 1 != a.form.skipVerify {
@@ -261,23 +265,23 @@ func (a *App) lineRows(p palette, l i18n.Lang) {
 		settingsRow(p, i18n.T(l, i18n.FieldBaud), i18n.T(l, i18n.DescBaud), func() {
 			a.setInput(p, "", i18n.FieldBaud, &a.form.baud, "baud", 90)
 		})
-		segTextRow(a, p, l, i18n.FieldDataBits, i18n.DescDataBits, &a.form.dataBits, []string{"5", "6", "7", "8"})
-		segIndexRow(a, p, l, i18n.FieldParity, i18n.DescParity, &a.form.parity,
+		segTextRow(a, p, l, "form.dataBits", i18n.FieldDataBits, i18n.DescDataBits, &a.form.dataBits, []string{"5", "6", "7", "8"})
+		segIndexRow(a, p, l, "form.parity", i18n.FieldParity, i18n.DescParity, &a.form.parity,
 			[]string{i18n.T(l, i18n.ParityNone), i18n.T(l, i18n.ParityEven), i18n.T(l, i18n.ParityOdd)})
-		segTextRow(a, p, l, i18n.FieldStopBits, i18n.DescStopBits, &a.form.stopBits, []string{"1", "2"})
+		segTextRow(a, p, l, "form.stopBits", i18n.FieldStopBits, i18n.DescStopBits, &a.form.stopBits, []string{"1", "2"})
 	}
 
 	settingsRow(p, i18n.T(l, i18n.FieldLinkAddr), i18n.T(l, i18n.DescLinkAddr), func() {
 		a.setInput(p, "", i18n.FieldLinkAddr, &a.form.linkAddr, "linkAddr", 90)
 	})
-	segIndexRow(a, p, l, i18n.FieldMode, i18n.DescMode, &a.form.mode,
+	segIndexRow(a, p, l, "form.mode", i18n.FieldMode, i18n.DescMode, &a.form.mode,
 		[]string{i18n.T(l, i18n.ModeUnbalanced), i18n.T(l, i18n.ModeBalanced)})
 	if a.form.mode == int(profile.Balanced) {
 		settingsRow(p, i18n.T(l, i18n.FieldOwnAddr), i18n.T(l, i18n.DescOwnAddr), func() {
 			a.setInput(p, "", i18n.FieldOwnAddr, &a.form.ownAddr, "ownAddr", 90)
 		})
 	}
-	segTextRow(a, p, l, i18n.FieldAddrLen, i18n.DescAddrLen, &a.form.linkAddrLen, []string{"1", "2"})
+	segTextRow(a, p, l, "form.linkAddrLen", i18n.FieldAddrLen, i18n.DescAddrLen, &a.form.linkAddrLen, []string{"1", "2"})
 	settingsRow(p, i18n.T(l, i18n.FieldRetries), i18n.T(l, i18n.DescRetries), func() {
 		a.setInput(p, "", i18n.FieldRetries, &a.form.retries, "retries", 90)
 	})
@@ -290,7 +294,7 @@ func (a *App) lineRows(p palette, l i18n.Lang) {
 
 // segTextRow is a row whose chosen segment is written back as the text the form
 // later parses, so a segmented control and a typed field share one validator.
-func segTextRow(a *App, p palette, lang i18n.Lang, title, desc i18n.Key, value *string, labels []string) {
+func segTextRow(a *App, p palette, lang i18n.Lang, key string, title, desc i18n.Key, value *string, labels []string) {
 	settingsRow(p, i18n.T(lang, title), i18n.T(lang, desc), func() {
 		chosen := 0
 		for i, l := range labels {
@@ -301,7 +305,7 @@ func segTextRow(a *App, p palette, lang i18n.Lang, title, desc i18n.Key, value *
 		}
 		// segmented copies the choice back through the pointer, so the write
 		// into *value happens in the watch it installs.
-		a.segmented(p, &chosen, i18n.T(lang, title), labels...)
+		a.segmentedKey(p, &chosen, key, i18n.T(lang, title), labels...)
 		a.deferred(func() {
 			if v := chosen; v >= 0 && v < len(labels) {
 				*value = labels[v]
@@ -310,9 +314,9 @@ func segTextRow(a *App, p palette, lang i18n.Lang, title, desc i18n.Key, value *
 	})
 }
 
-func segIndexRow(a *App, p palette, l i18n.Lang, title, desc i18n.Key, value *int, labels []string) {
+func segIndexRow(a *App, p palette, l i18n.Lang, key string, title, desc i18n.Key, value *int, labels []string) {
 	settingsRow(p, i18n.T(l, title), i18n.T(l, desc), func() {
-		a.segmented(p, value, i18n.T(l, title), labels...)
+		a.segmentedKey(p, value, key, i18n.T(l, title), labels...)
 	})
 }
 
@@ -490,7 +494,7 @@ func kvAside(p palette, key, value string) {
 func (a *App) asideConfig(p palette, l i18n.Lang) {
 	asideCard(p, i18n.T(l, i18n.AsideConfigTitle), func() {
 		u.Column().Style(
-			s.Width(s.Percent(100)), s.Padding(8, 9), s.Radius(7),
+			s.Width(s.Percent(100)), s.Padding(8, 9), s.Radius(btnRadius),
 			s.Background(p.Sunken),
 			s.BorderWidth(1), s.BorderColor(p.Hairline),
 		).Children(func() {

@@ -176,6 +176,43 @@ func TestUnknownVersionIsRefused(t *testing.T) {
 	}
 }
 
+// TestLastOpenSurvivesRestart: the remembered row is part of the file, so a
+// relaunch restores it; a removed row clears it rather than dangling.
+func TestLastOpenSurvivesRestart(t *testing.T) {
+	root := t.TempDir()
+	first := NewManager(root, DefaultCeiling)
+	a, err := first.Create(station(root, "RTU-2", 2404))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := first.Create(station(root, "RTU-3", 2405)); err != nil {
+		t.Fatalf("create second: %v", err)
+	}
+	first.SetLastOpen(a.ID)
+	if err := first.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	second := NewManager(root, DefaultCeiling)
+	defer func() { _ = second.Close() }()
+	if got := second.LastOpen(); got != a.ID {
+		t.Fatalf("LastOpen after restart = %q, want %q", got, a.ID)
+	}
+	if err := second.Remove(a.ID); err != nil {
+		t.Fatalf("remove the remembered row: %v", err)
+	}
+	if got := second.LastOpen(); got != "" {
+		t.Fatalf("LastOpen right after removing its row = %q, want cleared", got)
+	}
+	third := NewManager(root, DefaultCeiling)
+	defer func() { _ = third.Close() }()
+	// Semantics: Remove does not rewrite LastOpen in memory, but restore
+	// drops a remembered id with no row, so the next launch lands on the list.
+	if got := third.LastOpen(); got != "" {
+		t.Fatalf("LastOpen after removing its row = %q, want cleared on restore", got)
+	}
+}
+
 // TestCeilingSurvivesRestart: the ceiling is part of the file, so a lowered one
 // does not silently come back to the default.
 func TestCeilingSurvivesRestart(t *testing.T) {

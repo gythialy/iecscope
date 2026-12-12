@@ -74,6 +74,44 @@ func TestTokenIsCreatedOnceAndRegenerates(t *testing.T) {
 	}
 }
 
+// TestUpdateSettingsComposesGroups: three writers (theme, appearance save,
+// agent save) each changing only their own fields must compose in any order
+// instead of the last whole-file write erasing the others (M2).
+func TestUpdateSettingsComposesGroups(t *testing.T) {
+	dir := t.TempDir()
+	steps := []func(*config.Settings){
+		func(s *config.Settings) { s.Theme = "dark" },
+		func(s *config.Settings) { s.MCPAddr = "127.0.0.1:7711"; s.MCPEnabled = true },
+		func(s *config.Settings) { s.Language = "en"; s.Theme = "light" },
+		func(s *config.Settings) { s.MCPControl = true },
+	}
+	for _, step := range steps {
+		if _, err := config.UpdateSettings(dir, step); err != nil {
+			t.Fatalf("update: %v", err)
+		}
+	}
+	got, err := config.LoadSettings(dir)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if got.Theme != "light" || got.Language != "en" || !got.MCPEnabled || !got.MCPControl || got.MCPAddr != "127.0.0.1:7711" {
+		t.Fatalf("composed settings = %+v, want theme light, lang en, MCP on/7711/control", got)
+	}
+}
+
+// TestUpdateSettingsSurfacesWriteFailure: an unwritable root returns the
+// error instead of swallowing it, so the UI can show why the save was lost.
+func TestUpdateSettingsSurfacesWriteFailure(t *testing.T) {
+	dir := t.TempDir()
+	fileRoot := filepath.Join(dir, "afile")
+	if err := os.WriteFile(fileRoot, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.UpdateSettings(fileRoot, func(s *config.Settings) { s.Theme = "dark" }); err == nil {
+		t.Fatal("update into a file path succeeded, want a surfaced error")
+	}
+}
+
 // TestEmptySettingsFileFallsBackToTheDefaultAddress: an older or hand-edited file
 // without an address still yields an endpoint an operator can read.
 func TestEmptySettingsFileFallsBackToTheDefaultAddress(t *testing.T) {

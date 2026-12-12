@@ -516,20 +516,20 @@ func (a *App) objectsPanel(p palette) {
 				a.commandBar(p, l)
 			})
 		}
-		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-			s.Width(s.Percent(100))).Children(func() {
-			u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
-				s.MinHeight(0)).Children(func() {
-				a.categoryList(p, l)
+		// Objects-A 三栏：类别竖树 | 点表面板 | 388 检查器；<1440 检查器收回行内（B-3 方案A：1280–1439 常驻会把点表挤出卡外，见 sizeBucketObjects）。
+		// The three columns live behind a DynamicOn keyed on the size bucket:
+		// crossing 1440 remakes the table (inspector folds) once, instead of
+		// leaving the wide build stranded at the narrow width.
+		u.DynamicOn(func() int { return sizeBucketObjects() }, func(int) {
+			u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+				s.Width(s.Percent(100)), s.Padding(12), s.Gap(12),
+				s.Background(p.Surface)).Children(func() {
+				a.categoryTree(p, l)
 				a.objectsTable(p)
+				u.Show(func() bool { return u.Current().Size().Get().Width >= 1440 }, func() {
+					a.objectInspector(p, l, a.pointSel)
+				})
 			})
-			// The board keeps a column beside the table for the selected
-			// point (Objects-A: 选中 2004 · 无功功率 … 强制… 取消强制). It is
-			// drawn only once a row was pressed: an empty inspector would be a
-			// column of dashes pretending to be a reading.
-			if a.pointSel != 0 {
-				a.objectInspector(p, l, a.pointSel)
-			}
 		})
 	})
 }
@@ -538,20 +538,21 @@ func (a *App) objectsPanel(p palette) {
 // how many objects came back. It is drawn on the points pane and on the ledger,
 // because an answering link is a statement about the connection.
 func (a *App) interrogateLine(p palette, l i18n.Lang) {
-	u.Show(func() bool { return a.phaseSeen }, func() {
+	// A text binding over the subscribed snapshot inside a Show on `seen`:
+	// the Show mounts the line once it has run, and the binding re-reads on
+	// every phase write, so Sent→Confirmed→Done updates the words in place
+	// instead of freezing on the branch's first build.
+	u.Show(func() bool { return a.phaseState().seen }, func() {
 		u.Row().Style(s.Height(filterHeight), s.NoShrink(true),
 			s.Width(s.Percent(100)), s.Padding(0, 14),
 			s.Align(s.Center)).Children(func() {
 			u.Text(func() string {
-				// The phase is the session's, not a signal: the counter is what
-				// makes this run again.
-				_ = a.tick.Get()
-				phase, objects := a.phaseNow()
-				switch phase {
+				st := a.phaseState()
+				switch st.phase {
 				case session.PhaseSent:
 					return observableText(l, ObsActionInterrogateHint)
 				case session.PhaseDone:
-					return observableText(l, ObsInterrogateResult, objects)
+					return observableText(l, ObsInterrogateResult, st.count)
 				}
 				return observableText(l, ObsInterrogateState)
 			}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted),
@@ -568,61 +569,31 @@ func (a *App) objectsTable(p palette) {
 	// was answered with, and a station's own table is the one its masters read
 	// and write.
 	sess := a.link()
-	rows := a.pointRows(sess)
-	if a.objCat != 0 {
-		kept := rows[:0]
-		for _, o := range rows {
-			if catOf(o.Type) == a.objCat {
-				kept = append(kept, o)
-			}
-		}
-		rows = kept
-	}
-	if q := strings.TrimSpace(a.objSearch); q != "" {
-		kept := rows[:0]
-		for _, o := range rows {
-			if strings.Contains(fmt.Sprint(o.IOA), q) {
-				kept = append(kept, o)
-			}
-		}
-		rows = kept
-	}
-	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-		s.Width(s.Percent(100)), s.Background(p.Panel)).Children(func() {
+	rows := a.filteredRows()
+	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.MinWidth(0),
+		s.Height(s.Percent(100)), s.Background(p.Panel), s.Radius(cardRadius),
+		s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
 		u.Row().Style(
-			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken),
-			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
+			s.Height(36), s.NoShrink(true), s.Width(s.Percent(100)),
+			s.Background(p.Panel),
+			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+			s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
 		).Children(func() {
-			u.Text(i18n.T(l, i18n.ObjectsTitle)).Style(
-				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			u.Text(a.categoryWord(l)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			if rng := a.categoryRange(rows); rng != "" {
+				pill(rng, pillStyle{Ink: p.TextMuted, BG: p.Sunken, Height: 18, PadX: 6, Radius: 999, Font: typeHint, Mono: true})
+			}
+			if bl := a.categoryBlocksText(l, rows); bl != "" {
+				pill(bl, pillStyle{Ink: p.TextMuted, BG: p.Sunken, Height: 18, PadX: 6, Radius: 999, Font: typeHint})
+			}
 			u.Text(i18n.Tf(l, i18n.ObjectsCount, len(rows))).Description(ObsPointsObjectCount).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			search := u.TextInput(a.textCell(&a.objSearch, "obj.search")).Style(s.Width(140), s.Height(28))
-			search.Label("objSearch")
 			u.Row().Style(s.Grow(1), s.Basis(0))
-			u.Text(i18n.T(l, i18n.StatusUTC)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			// A station's answer becomes a point table in the library (F5.5,
-			// S8.2): a dataset whose rules are empty, in the same store, so an
-			// operator has one place to look for "the devices I know".
-			save := btn(i18n.T(l, i18n.ActionSavePointTable)).Style(s.NoShrink(true)).
-				Label(observableText(l, ObsActionSavePointTable))
-			save.OnClick(func() {
-				if len(rows) > 0 {
-					a.savePointTable(rows)
-				}
-			})
-			exp := btn(i18n.T(l, i18n.ActionExport)).Style(s.NoShrink(true))
-			exp.OnClick(func() { a.exportCSV() })
-		})
-		// The board prints what the two buttons need to know before they are
-		// pressed: an empty table cannot be saved, and the CSV's shape is fixed.
-		u.Row().Style(s.Height(18), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Padding(0, 14)).Children(func() {
-			u.Text(i18n.T(l, i18n.PointsExportHint)).Style(
-				s.FontSize(typeHint), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
+			searchIn := u.TextInput(a.textCell(&a.objSearch, "obj.search"))
+			searchIn.Label("objSearch")
+			searchIn.Placeholder(i18n.T(l, i18n.ObjectsSearch))
+			searchIn.Style(s.Width(140), s.Height(26))
 		})
 		// What the last export did: the lines it wrote, or why it could not.
 		// It is the observable S30.3/S30.4 watch, so the widget carries the id
@@ -641,19 +612,21 @@ func (a *App) objectsTable(p palette) {
 			})
 		}
 
+		cols := a.pointsColumns()
 		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
 			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).
 			Children(func() {
 				// The order lives in pointsColumnKeys so the test can pin it
-				// without a language; the widths stay here, beside the cells.
-				keys := pointsColumnKeys()
-				widths := []float32{colPointName, colIOA, colType, 120, 64, 80, 180, colCause}
-				for i, k := range keys[:len(widths)] {
-					a.cell(p, i18n.T(l, k), widths[i], true)
+				// without a language; widths come from type.go's single set.
+				for _, c := range cols {
+					if c.key == i18n.ColUpdates {
+						u.Text(i18n.T(l, c.key)).Style(
+							s.FontSize(typeLabel), s.FontWeight(s.Bold),
+							s.TextColor(p.TextMuted), s.Grow(1))
+						continue
+					}
+					a.cell(p, i18n.T(l, c.key), c.width, true)
 				}
-				u.Text(i18n.T(l, keys[len(widths)])).Style(
-					s.FontSize(typeLabel), s.FontWeight(s.Bold),
-					s.TextColor(p.TextMuted), s.Grow(1))
 			})
 
 		if len(rows) == 0 {
@@ -675,12 +648,32 @@ func (a *App) objectsTable(p palette) {
 		names := a.pointNames()
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 			s.Width(s.Percent(100))).Children(func() {
-			u.Column().Style(s.Width(s.Percent(100))).Children(func() {
+			// Inner width is the card's width: percent, never a hardcoded
+			// 820 that forced a sideways scroll inside the card (B-3).
+			u.Column().Style(s.Width(s.Percent(100)), s.MinWidth(0)).Children(func() {
 				for _, block := range blocks {
 					a.blockHeader(p, l, block, unknown)
 					for _, o := range block.Points {
-						a.objectRow(p, l, sess, names, o)
+						a.objectRow(p, l, sess, names, o, cols)
+						// Inline expansion for <1440: the pane body remakes on the
+						// frame counter, so a plain read of pointSel here is live
+						// (a Show keyed on it alone would never re-run).
+						a.objectInspectorInlineIf(p, l, o.IOA)
 					}
+				}
+				// F5.5 tail: addresses the station answers that the table does
+				// not describe are counted here, never silently dropped.
+				if unknown > 0 {
+					u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100)),
+						s.Background(p.WarnBG), s.Padding(9, 12), s.Gap(8),
+						s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
+						u.Text(i18n.Tf(l, i18n.PointsUnknownGroup, unknown)).Style(
+							s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.WarnInk),
+							s.NoShrink(true))
+						u.Text(i18n.T(l, i18n.PointsUnknownHint)).Style(
+							s.FontSize(typeHint), s.TextColor(p.TextMuted),
+							s.SingleLine(true), s.Ellipsis("…"))
+					})
 				}
 			})
 		})
@@ -706,28 +699,52 @@ func catOf(t iec.TypeID) int {
 	return 0
 }
 
-// categoryList is the board's AI/DI/AO/DO list with a count each. A row is a
-// button that filters the table to its bucket; the active one is marked, and a
-// second press clears it, because a filter you cannot turn off is a trap.
-func (a *App) categoryList(p palette, l i18n.Lang) {
+// categoryBlocksText is the pthead's block pill text: one range per type block.
+func (a *App) categoryBlocksText(l i18n.Lang, rows []objects.Entry) string {
+	blocks, _ := groupByBlock(rows, a.knownPoints())
+	parts := make([]string, 0, len(blocks))
+	for _, b := range blocks {
+		if b.Unknown {
+			continue
+		}
+		parts = append(parts, rangeText(b.From, b.To))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return i18n.Tf(l, i18n.ObjectsBlocks, strings.Join(parts, " / "))
+}
+
+// categoryTree is Objects-A's left rail: the four categories as tree rows with
+// counts. A press filters the table; a second press clears, as before.
+func (a *App) categoryTree(p palette, l i18n.Lang) {
 	rows := a.pointRows(a.link())
 	counts := [5]int{}
 	for _, o := range rows {
 		counts[catOf(o.Type)]++
 	}
+	// One label per row carrying the count once (AI模拟量输入 6, the board's
+	// exact string): the old row repeated the count — full label with
+	// count, then the count again at the right edge (designer item). The
+	// short code is dropped with it: code + descriptor + count in one text.
 	labels := [5]i18n.Key{0: i18n.CatAll, 1: i18n.CatAI, 2: i18n.CatDI, 3: i18n.CatAO, 4: i18n.CatDO}
-	u.Row().Style(s.Height(filterHeight), s.NoShrink(true),
-		s.Width(s.Percent(100)), s.Padding(0, 8), s.Gap(4), s.Align(s.Center),
-		s.Background(p.Sunken),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
+	u.Column().Style(s.Width(200), s.NoShrink(true), s.Height(s.Percent(100)),
+		s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
+		s.BorderWidth(1), s.BorderColor(p.Hairline),
+		s.Padding(10, 8), s.Gap(2)).Children(func() {
+		u.Text(i18n.T(l, i18n.FilterCategory)).Style(
+			s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.TextMuted),
+			s.Padding(2, 6))
 		for i := 1; i <= 4; i++ {
 			cat := i
-			label := i18n.Tf(l, labels[i], counts[i])
-			btn := btn(label).Style(s.NoShrink(true))
-			if a.objCat == cat {
-				btn.Style(s.Background(p.Accent))
+			chosen := a.objCat == cat
+			b := u.ButtonBase().Label(i18n.Tf(l, labels[i], counts[i])).Style(
+				s.Width(s.Percent(100)), s.Height(36), s.NoShrink(true),
+				s.Radius(fieldRadius), s.Padding(0, 8), s.Gap(8), s.Align(s.Center))
+			if chosen {
+				b = b.Style(s.Background(p.Selection))
 			}
-			btn.OnClick(func() {
+			b.OnClick(func() {
 				if a.objCat == cat {
 					a.objCat = 0
 				} else {
@@ -735,18 +752,170 @@ func (a *App) categoryList(p palette, l i18n.Lang) {
 				}
 				a.redraw()
 			})
+			b.Children(func() {
+				ink := p.TextMuted
+				if chosen {
+					ink = p.Accent
+				}
+				// Single text: the board's 类别行 is one string (code +
+				// descriptor + count). Splitting it into three texts made
+				// field parity see none of the board's row and visually
+				// repeated the count the old right-edge number carried.
+				u.Text(i18n.Tf(l, labels[i], counts[i])).Style(
+					s.FontSize(typeHint), s.TextColor(ink),
+					s.SingleLine(true), s.Ellipsis("…"), s.Grow(1))
+			})
 		}
 	})
+}
+
+// categoryWord is the pthead's category name for the current filter.
+func (a *App) categoryWord(l i18n.Lang) string {
+	switch a.objCat {
+	case 1:
+		return "AI"
+	case 2:
+		return "DI"
+	case 3:
+		return "AO"
+	case 4:
+		return "DO"
+	}
+	// Unfiltered: the next category that has rows, else the pane title.
+	for cat := 1; cat <= 4; cat++ {
+		a.objCat = cat
+		word := a.categoryWord(l)
+		a.objCat = 0
+		for _, o := range a.pointRows(a.link()) {
+			if catOf(o.Type) == cat {
+				return word
+			}
+		}
+	}
+	return i18n.T(l, i18n.ObjectsTitle)
+}
+
+// categoryRange is the IOA span pill the pthead draws for the shown rows.
+func (a *App) categoryRange(rows []objects.Entry) string {
+	if len(rows) == 0 {
+		return ""
+	}
+	lo, hi := rows[0].IOA, rows[0].IOA
+	for _, o := range rows {
+		if o.IOA < lo {
+			lo = o.IOA
+		}
+		if o.IOA > hi {
+			hi = o.IOA
+		}
+	}
+	return rangeText(lo, hi)
+}
+
+// pointCol is one visible points column: its header key and fixed width
+// (the 更新 column grows, so its width is a floor).
+type pointCol struct {
+	key   i18n.Key
+	width float32
+	hide  bool // folded away by the narrow rule; header and cells both skip it
+}
+
+// pointsColumns is the visible column set for the current window width.
+// Wide (>=1280): all nine columns. Narrow (<1280, incl. the 1080 minimum):
+// the 时标 column folds away — the skeleton's narrow precedent (hide a
+// column, never squeeze the 值 column into an ellipsis) — and its value
+// stays readable in the inline inspector under the selected row. The
+// decision is a plain read here because the pane body remakes on the frame
+// counter; a Show keyed on it would subscribe the body to the size signal.
+func (a *App) pointsColumns() []pointCol {
+	cols := []pointCol{
+		{i18n.ColPointName, colPointName, false},
+		{i18n.ColIOA, colPointIOA, false},
+		{i18n.ColType, colPointType, false},
+		{i18n.ColValue, colPointValue, false},
+		{i18n.ColSource, colPointSource, false},
+		{i18n.ColQuality, colPointQuality, false},
+		{i18n.ColStamp, colPointStamp, false},
+		{i18n.ColCause, colPointCause, false},
+		{i18n.ColUpdates, colPointUpdates, false},
+	}
+	// Peek: this runs inside the pane body, which must not subscribe to size.
+	// Current() panics outside a window (a headless struct read), so the
+	// width probe recovers to the wide default: no window, no folding.
+	if windowNarrow1280() {
+		for i := range cols {
+			if cols[i].key == i18n.ColStamp {
+				cols[i].hide = true
+			}
+		}
+	}
+	out := cols[:0]
+	for _, c := range cols {
+		if !c.hide {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// sizeBucketObjects is 1 below the objects inspector breakpoint (1440), 0
+// at/above. Read with Get inside a DynamicOn key it subscribes the memo to
+// window size, so a resize across 1440 remakes the pane once (at the
+// crossing) instead of per-pixel. Outside a window it recovers to the wide
+// bucket. The 1440 line is arithmetic, not taste (B-3 方案A): with the 388
+// inspector resident the card inner is ~W−894, so nine fixed columns (540)
+// overflow for every W in [1280,1440); at 1440 the inner fits exactly.
+func sizeBucketObjects() int {
+	defer func() { _ = recover() }()
+	if u.Current().Size().Get().Width < 1440 {
+		return 1
+	}
+	return 0
+}
+
+// sizeBucket1280 is kept for the view-level pane remake key (view.go): the
+// commands resident rail still folds at 1280, so crossing 1280 must remake
+// the pane body once or the wide build strands at the narrow width. It is
+// no longer the objects inspector's bucket — that one is 1440 above.
+func sizeBucket1280() int {
+	defer func() { _ = recover() }()
+	if u.Current().Size().Get().Width < 1280 {
+		return 1
+	}
+	return 0
+}
+
+// windowNarrow1280 reports whether the current window is below the objects
+// breakpoint. Outside a window there is no size signal to read — Current
+// panics — so this recovers to false (wide) rather than folding columns in
+// a headless read. Inside a pane body it Peeks: subscribing the body to the
+// size signal would remake the pane on every resize pixel.
+func windowNarrow1280() (narrow bool) {
+	defer func() {
+		if recover() != nil {
+			narrow = false
+		}
+	}()
+	return u.Current().Size().Peek().Width < 1280
+}
+
+func (a *App) pointColVisible(cols []pointCol, key i18n.Key) bool {
+	for _, c := range cols {
+		if c.key == key {
+			return true
+		}
+	}
+	return false
 }
 
 // objectRow is one point: its name, address, type, value and provenance, and the
 // hit area that opens the drawer on it (S3.2).
 func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
-	names map[[2]uint32]string, o objects.Entry,
+	names map[[2]uint32]string, o objects.Entry, cols []pointCol,
 ) {
 	stamp := "—"
 	if !o.Time.IsZero() {
-		stamp = o.Time.UTC().Format("2006-01-02 15:04:05.000")
+		stamp = o.Time.UTC().Format("15:04:05.000")
 	}
 	quality := o.QualityString()
 	qInk := p.TextMuted
@@ -760,74 +929,94 @@ func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 		src = a.sourceLabel(l, sess.Source(o.IOA))
 	}
 
-	rowBtn := u.ButtonBase().Style(
+	rowStyle := []s.Attr{
 		s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Padding(0, 8),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).
-		Label(i18n.Tf(l, i18n.PointsRowLabel, o.IOA)).
-		// The row is the widget S30.2 watches; the count it carries is one of
-		// its cells, drawn below.
-		Description(ObsPointsRowChangeCount)
-	rowBtn.OnClick(func() {
-		// The inspector reads the same press: one row is both the drawer's
-		// subject and the selected point, and two selections would disagree.
-		a.pointSel = o.IOA
-		a.openDrawer(pointRow{IOA: o.IOA, Type: o.Type, Value: o.Value})
-	})
-	rowBtn.Children(func() {
-		// 名称列 (F5.1): the point table's label for this address. An address
-		// the table does not describe has none, and the cell says so with an em
-		// dash rather than shifting the columns after it.
-		name := names[[2]uint32{uint32(o.Type), o.IOA}]
-		if name == "" {
-			name = "—"
-		}
-		a.dataCell(p, name, colPointName)
-		a.dataCell(p, fmt.Sprint(o.IOA), colIOA)
-		a.dataCell(p, o.Type.String(), colType)
-		if a.cmd.open && a.cmd.ioa == fmt.Sprint(o.IOA) {
-			u.Text(o.Value).Style(
-				s.Width(120), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
-				s.FontSize(typeData), s.TextColor(p.Text)).
-				Label(observableText(l, ObsPointsDOValue))
-		} else {
-			a.cell(p, o.Value, 120, false)
-		}
-		// The source cell carries its provenance id (Points.Source.*): the
-		// words are the catalogue's, the id is how a step finds this cell
-		// rather than any cell saying the same word.
-		u.Text(src).Description(a.pointsSourceID(l, a.openID.Peek(), o.IOA, sess)).Style(s.Width(64), s.NoShrink(true),
-			s.FontSize(typeData), s.TextColor(p.TextMuted))
-		u.Text(quality).Style(
-			s.Width(80), s.NoShrink(true), s.Font("monospace"),
-			s.FontSize(typeData), s.TextColor(qInk))
-		a.dataCell(p, stamp, 180)
-		a.dataCell(p, o.COT.String(), colCause)
-		// The updates count takes the slack, so the fixed columns before it keep
-		// their widths. It is the observable S30.2 watches, and it takes the
-		// accent when the newest observation changed the value: an identical
-		// repeat moves the number and not the colour.
-		updInk := p.TextMuted
-		if o.Changed {
-			updInk = p.Accent
-		}
-		u.Text(fmt.Sprint(o.Updates)).Style(
-			s.Font("monospace"), s.FontSize(typeData),
-			s.TextColor(updInk), s.Grow(1))
-	})
-	// A station's rows carry the force switch (F5.4, S11). It is outside the
-	// row's button so pressing it does not also open the command drawer.
-	if a.isStation(a.openID.Peek()) {
-		a.forceCell(p, l, o)
+		s.Align(s.Center),
 	}
+	if a.pointSel == o.IOA {
+		rowStyle = append(rowStyle, s.Background(p.Selection))
+	}
+	u.Row().Style(rowStyle...).Children(func() {
+		rowBtn := u.ButtonBase().Style(
+			s.Height(rowHeight), s.NoShrink(true), s.Grow(1), s.Basis(0), s.MinWidth(0),
+			s.Padding(0, 8),
+			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).
+			Label(i18n.Tf(l, i18n.PointsRowLabel, o.IOA)).
+			// The row is the widget S30.2 watches; the count it carries is one of
+			// its cells, drawn below.
+			Description(ObsPointsRowChangeCount)
+		rowBtn.OnClick(func() {
+			// The inspector reads the same press: one row is both the drawer's
+			// subject and the selected point, and two selections would disagree.
+			// bump remakes the pane now, so the wide column (and the narrow
+			// inline expansion) follows the press on the next frame.
+			a.pointSel = o.IOA
+			a.bump()
+			a.openDrawer(pointRow{IOA: o.IOA, Type: o.Type, Value: o.Value})
+		})
+		rowBtn.Children(func() {
+			// 名称列 (F5.1): the point table's label for this address. An address
+			// the table does not describe has none, and the cell says so with an em
+			// dash rather than shifting the columns after it.
+			name := names[[2]uint32{uint32(o.Type), o.IOA}]
+			if name == "" {
+				name = "—"
+			}
+			a.dataCell(p, name, colPointName)
+			a.dataCell(p, fmt.Sprint(o.IOA), colPointIOA)
+			a.dataCell(p, o.Type.String(), colPointType)
+			if a.cmd.open && a.cmd.ioa == fmt.Sprint(o.IOA) {
+				u.Text(o.Value).Style(
+					s.Width(colPointValue), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+					s.FontSize(typeData), s.TextColor(p.Text)).
+					Label(observableText(l, ObsPointsDOValue))
+			} else {
+				a.cell(p, o.Value, colPointValue, false)
+			}
+			// The source cell carries its provenance id (Points.Source.*): the
+			// words are the catalogue's, the id is how a step finds this cell
+			// rather than any cell saying the same word.
+			u.Text(src).Description(a.pointsSourceID(l, a.openID.Peek(), o.IOA, sess)).Style(s.Width(colPointSource), s.NoShrink(true),
+				s.FontSize(typeData), s.TextColor(p.TextMuted))
+			u.Text(quality).Style(
+				s.Width(colPointQuality), s.NoShrink(true), s.Font("monospace"),
+				s.FontSize(typeData), s.TextColor(qInk))
+			if a.pointColVisible(cols, i18n.ColStamp) {
+				// Two-line stamp (B-3 glyph): "HH:MM:SS.mmm" (12 glyphs) does
+				// not fit the 88px column at typeData — it ellipsised to
+				// "HH:MM:SS.m…" — so the fraction drops to a second line.
+				// Split on the dot; "—" has no dot and stays one line.
+				main, frac, _ := strings.Cut(stamp, ".")
+				if frac != "" {
+					u.Column().Style(s.Width(colPointStamp), s.NoShrink(true), s.Gap(0)).Children(func() {
+						u.Text(main).Style(s.Width(colPointStamp), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+							s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
+						u.Text("."+frac).Style(s.Width(colPointStamp), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+							s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted))
+					})
+				} else {
+					a.dataCell(p, stamp, colPointStamp)
+				}
+			}
+			a.dataCell(p, o.COT.String(), colPointCause)
+			// The updates count takes the slack, so the fixed columns before it keep
+			// their widths. It is the observable S30.2 watches, and it takes the
+			// accent when the newest observation changed the value: an identical
+			// repeat moves the number and not the colour.
+			updInk := p.TextMuted
+			if o.Changed {
+				updInk = p.Accent
+			}
+			u.Text(fmt.Sprint(o.Updates)).Style(
+				s.Font("monospace"), s.FontSize(typeData),
+				s.TextColor(updInk), s.Grow(1))
+		})
+	})
 }
 
-// objectInspector is the column beside the points table for the selected row:
-// what it is, and the force pair the board draws on a station's page.
-//
-// 强制… pins the value the row already shows (forceValue), 取消强制 hands the
-// point back to its rule. Both are disabled when there is nothing to change:
-// a master's session has no station to force through.
+// objectInspector is Objects-A's right column: the selected point's kv, the
+// force pair, this category's blocks, and the export pair. Forcing goes only
+// through these buttons (N1=B) — there is no per-row force box.
 func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 	sess := a.link()
 	rows := a.pointRows(sess)
@@ -840,66 +1029,211 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 		}
 	}
 	if !found {
+		// No row pressed yet: the column still carries the export pair, so the
+		// board's right rail is never a dead strip.
+		u.Column().Style(
+			s.Width(inspectorWide), s.NoShrink(true),
+			s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
+			s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Padding(12, 14), s.Gap(8),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.InspectorExport)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			save := btn(i18n.T(l, i18n.ActionSavePointTable)).Style(s.Width(s.Percent(100))).
+				Label(observableText(l, ObsActionSavePointTable))
+			save.OnClick(func() {
+				if rows := a.filteredRows(); len(rows) > 0 {
+					a.savePointTable(rows)
+				}
+			})
+			exp := btn(i18n.T(l, i18n.ActionExport)).Style(s.Width(s.Percent(100)))
+			exp.OnClick(func() { a.exportCSV() })
+			u.Text(i18n.T(l, i18n.PointsExportHint)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		})
 		return
 	}
 	src := a.writeLabel(l, a.openID.Peek(), sel.IOA)
 	if src == "" {
 		src = a.sourceLabel(l, sess.Source(sel.IOA))
 	}
-	// An unknown source draws the table's em dash rather than the word 未知来源:
-	// it is a value the board leaves blank, not a field name.
 	if src == i18n.T(l, i18n.SourceUnknown) {
 		src = "—"
 	}
 	station := a.isStation(a.openID.Peek())
+	shown := a.filteredRows()
 
 	u.Column().Style(
-		s.Width(inspectorWide), s.NoShrink(true), s.Height(s.Percent(100)),
-		s.Background(p.Panel),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
-		s.Padding(12, 14), s.Gap(8),
+		s.Width(inspectorWide), s.NoShrink(true),
+		s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
+		s.BorderWidth(1), s.BorderColor(p.Hairline),
+		s.Overflow(s.Scroll),
 	).Children(func() {
-		u.Text(i18n.Tf(l, i18n.InspectorSelectedPoint, sel.IOA, sel.Value)).Style(
-			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		inspectorReadout(p, l, i18n.ColType, sel.Type.String(), typeData, true)
-		inspectorReadout(p, l, i18n.ColValue, sel.Value, typeData, true)
-		inspectorReadout(p, l, i18n.ColSource, src, typeData, false)
-		inspectorReadout(p, l, i18n.ColCause, sel.COT.String(), typeData, true)
-		// The board's inspector reads the whole row, not just its identity:
-		// quality, how often it changed, and when it last did.
-		inspectorReadout(p, l, i18n.ColQuality, sel.QualityString(), typeData, true)
-		inspectorReadout(p, l, i18n.ColUpdates, fmt.Sprint(sel.Updates), typeData, true)
-		stamp := "—"
-		if !sel.Time.IsZero() {
-			stamp = sel.Time.UTC().Format("2006-01-02 15:04:05.000")
-		}
-		inspectorReadout(p, l, i18n.ColStamp, stamp, typeData, true)
-
-		if !station {
-			return
-		}
-		u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
-			forced := a.instances.Forced(a.openID.Peek(), sel.IOA)
-			force := btn(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
-			force.Disabled(func() bool { return forced })
-			force.OnClick(func() { a.setForce(sel, true) })
-			release := btn(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
-			release.Disabled(func() bool { return !forced })
-			release.OnClick(func() { a.setForce(sel, false) })
+		u.Column().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
+			u.Text(i18n.Tf(l, i18n.InspectorSelectedPoint, sel.IOA, sel.Value)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			inspectorReadout(p, l, i18n.ColValue, sel.Value, typeData, true)
+			inspectorReadout(p, l, i18n.ColSource, src, typeData, false)
+			inspectorReadout(p, l, i18n.ColQuality, sel.QualityString(), typeData, true)
+			inspectorReadout(p, l, i18n.ColCause, sel.COT.String(), typeData, true)
+			upd := "—"
+			if sel.Updates > 0 {
+				upd = i18n.Tf(l, i18n.InspectorUpdatesCount, sel.Updates)
+			}
+			inspectorReadout(p, l, i18n.ColUpdates, upd, typeData, true)
+			stamp := "—"
+			if !sel.Time.IsZero() {
+				stamp = sel.Time.UTC().Format("15:04:05.000") + " UTC"
+			}
+			inspectorReadout(p, l, i18n.ColStamp, stamp, typeData, true)
+			if station {
+				u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
+					forced := a.instances.Forced(a.openID.Peek(), sel.IOA)
+					force := btn(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
+					force.Disabled(func() bool { return forced })
+					force.OnClick(func() { a.setForce(sel, true) })
+					release := btn(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
+					release.Disabled(func() bool { return !forced })
+					release.OnClick(func() { a.setForce(sel, false) })
+				})
+				u.Text(i18n.T(l, i18n.ForceHint)).Style(
+					s.FontSize(typeHint), s.TextColor(p.TextMuted))
+			}
 		})
-		u.Text(i18n.T(l, i18n.ForceHint)).Style(
-			s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		u.Column().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
+			u.Text(i18n.T(l, i18n.InspectorCatBlocks)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold),
+				s.TextColor(p.TextMuted))
+			a.categoryBlocks(p, l, shown)
+		})
+		u.Column().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8)).Children(func() {
+			u.Text(i18n.T(l, i18n.InspectorExport)).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			save := btn(i18n.T(l, i18n.ActionSavePointTable)).Style(s.Width(s.Percent(100))).
+				Label(observableText(l, ObsActionSavePointTable))
+			save.OnClick(func() {
+				if len(shown) > 0 {
+					a.savePointTable(shown)
+				}
+			})
+			exp := btn(i18n.T(l, i18n.ActionExport)).Style(s.Width(s.Percent(100)))
+			exp.OnClick(func() { a.exportCSV() })
+			u.Text(i18n.T(l, i18n.PointsExportHint)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		})
 	})
 }
 
-// pointsColumnKeys is the header order, as catalogue keys. It exists so a test
-// can pin the order without a language: inserting a column in the wrong place
-// reads as a different table to anyone who learned the first one.
-func pointsColumnKeys() []i18n.Key {
-	return []i18n.Key{
-		i18n.ColPointName, i18n.ColIOA, i18n.ColType, i18n.ColValue,
-		i18n.ColSource, i18n.ColQuality, i18n.ColStamp, i18n.ColCause,
-		i18n.ColUpdates,
+// objectInspectorInlineIf draws the inline expansion only when this row is
+// selected and the window is narrow.
+func (a *App) objectInspectorInlineIf(p palette, l i18n.Lang, ioa uint32) {
+	if a.pointSel != ioa {
+		return
+	}
+	// Peek: the pane body remakes on the frame counter, so the width is read
+	// once per remake on purpose (a Get here would subscribe the body).
+	if u.Current().Size().Peek().Width >= 1440 {
+		return
+	}
+	a.objectInspectorInline(p, l, ioa)
+}
+
+// objectInspectorInline is the <1440 form: the same inspector content expanded
+// under its row instead of the 388 column (骨架 §4).
+func (a *App) objectInspectorInline(p palette, l i18n.Lang, ioa uint32) {
+	sess := a.link()
+	var sel objects.Entry
+	found := false
+	for _, o := range a.pointRows(sess) {
+		if o.IOA == ioa {
+			sel, found = o, true
+			break
+		}
+	}
+	if !found {
+		return
+	}
+	src := a.writeLabel(l, a.openID.Peek(), sel.IOA)
+	if src == "" {
+		src = a.sourceLabel(l, sess.Source(sel.IOA))
+	}
+	if src == i18n.T(l, i18n.SourceUnknown) {
+		src = "—"
+	}
+	u.Column().Style(s.Width(s.Percent(100)), s.NoShrink(true),
+		s.Background(p.Sunken), s.Padding(10, 14), s.Gap(4),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
+		u.Text(i18n.Tf(l, i18n.InspectorSelectedPoint, sel.IOA, sel.Value)).Style(
+			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		stamp := "—"
+		if !sel.Time.IsZero() {
+			stamp = sel.Time.UTC().Format("15:04:05.000") + " UTC"
+		}
+		inspectorReadout(p, l, i18n.ColValue, sel.Value, typeData, true)
+		inspectorReadout(p, l, i18n.ColSource, src, typeData, false)
+		inspectorReadout(p, l, i18n.ColQuality, sel.QualityString(), typeData, true)
+		inspectorReadout(p, l, i18n.ColCause, sel.COT.String(), typeData, true)
+		upd := "—"
+		if sel.Updates > 0 {
+			upd = i18n.Tf(l, i18n.InspectorUpdatesCount, sel.Updates)
+		}
+		inspectorReadout(p, l, i18n.ColUpdates, upd, typeData, true)
+		inspectorReadout(p, l, i18n.ColStamp, stamp, typeData, true)
+		if a.isStation(a.openID.Peek()) {
+			u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
+				forced := a.instances.Forced(a.openID.Peek(), sel.IOA)
+				force := btn(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
+				force.Disabled(func() bool { return forced })
+				force.OnClick(func() { a.setForce(sel, true) })
+				release := btn(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
+				release.Disabled(func() bool { return !forced })
+				release.OnClick(func() { a.setForce(sel, false) })
+			})
+			u.Text(i18n.T(l, i18n.ForceHint)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		}
+	})
+}
+
+// filteredRows is pointRows under the pane's category and IOA filter: the one
+// row set the table, the inspector blocks and the export all read.
+func (a *App) filteredRows() []objects.Entry {
+	rows := a.pointRows(a.link())
+	if a.objCat != 0 {
+		kept := rows[:0]
+		for _, o := range rows {
+			if catOf(o.Type) == a.objCat {
+				kept = append(kept, o)
+			}
+		}
+		rows = kept
+	}
+	if q := strings.TrimSpace(a.objSearch); q != "" {
+		kept := rows[:0]
+		for _, o := range rows {
+			if strings.Contains(fmt.Sprint(o.IOA), q) {
+				kept = append(kept, o)
+			}
+		}
+		rows = kept
+	}
+	return rows
+}
+
+// categoryBlocks lists the shown rows' type blocks as range · type · count.
+func (a *App) categoryBlocks(p palette, l i18n.Lang, rows []objects.Entry) {
+	blocks, _ := groupByBlock(rows, a.knownPoints())
+	for _, b := range blocks {
+		if b.Unknown {
+			continue
+		}
+		u.Row().Style(s.Width(s.Percent(100)), s.Gap(8)).Children(func() {
+			u.Text(rangeText(b.From, b.To)).Style(s.Font("monospace"),
+				s.FontSize(typeHint), s.TextColor(p.TextMuted), s.Width(110), s.NoShrink(true))
+			u.Text(i18n.Tf(l, i18n.InspectorBlockPoints, b.Type.String(), len(b.Points))).Style(
+				s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.Text))
+		})
 	}
 }
 

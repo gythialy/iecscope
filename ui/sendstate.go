@@ -58,6 +58,10 @@ func (a *App) sendButton(p palette, l i18n.Lang) {
 		danger = true
 	}
 
+	// commandNotReady (below, beside sendButton's own gate) is the one
+	// readiness predicate every command control shares; the ribbon above
+	// keeps its own label switch and does not re-decide readiness inline.
+
 	// The id rides the tooltip: Label replaces what a leaf draws, so naming the
 	// button by its observable would take its words off the button.
 	// NoShrink and an explicit minimum: inside a row the cross axis stretches and
@@ -69,11 +73,7 @@ func (a *App) sendButton(p palette, l i18n.Lang) {
 	// A replay is nobody talking: the frames come from a file, so a command
 	// pressed over them would be answered by a station that is not there
 	// (S18.3). The controls come back when the replay ends.
-	b.Disabled(func() bool {
-		_ = a.tick.Get()
-		st, _ := a.link().State()
-		return a.replayRunning() || st != session.Ready
-	})
+	b.Disabled(func() bool { return a.commandNotReady() })
 	if danger {
 		b = b.Style(s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
 	}
@@ -86,4 +86,14 @@ func (a *App) sendButton(p palette, l i18n.Lang) {
 		a.cmd.sendAt = time.Now()
 		go a.send()
 	})
+}
+
+// commandNotReady is the one readiness gate every command control shares
+// (F4.5/S3.3): not Ready, busy, or replaying means dead. It subscribes to the
+// frame counter first — a session's state is not a signal, and a binding
+// that never re-runs would keep the first frame's answer forever.
+func (a *App) commandNotReady() bool {
+	_ = a.tick.Get()
+	st, _ := a.link().State()
+	return st != session.Ready || a.busyNow() || a.replayRunning()
 }

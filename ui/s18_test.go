@@ -87,6 +87,8 @@ func TestRecordingWritesCapture(t *testing.T) {
 	mgr := instance.NewManager(t.TempDir(), instance.DefaultCeiling)
 	t.Cleanup(func() { _ = mgr.Close() })
 	a := New(ledger.New(256), session.New(ledger.New(256)), nil, mgr)
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
 	// The toggle reads the open link's parameters for the file header, and a
 	// window with no instance has none: open a master the way the list does.
@@ -198,6 +200,8 @@ func TestReplayFrameCountMatches(t *testing.T) {
 	// the session another, and the replay taps into the session's.
 	rows := ledger.New(256)
 	a := New(rows, session.New(rows), nil, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
 	p := paletteFor(false)
 	path := s18Record(t, t.TempDir(), 5)

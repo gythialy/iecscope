@@ -9,7 +9,6 @@ package ui
 import (
 	"context"
 	"log/slog"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -70,25 +69,13 @@ func dialS4(t *testing.T, addr string) *sdk.Master {
 	return m
 }
 
-// mastersCell is the row's master count as the frame draws it. It is found by
-// its wording rather than by a label: the cell's text is the count, and a label
-// would replace it.
-func mastersCell(tt *u.Tester) (string, bool) {
-	// Both wordings end in 主站 (with or without 已连接 before it), and no other
-	// cell on the screen does.
-	for _, text := range tt.Texts() {
-		if strings.Contains(text, "个主站") {
-			return text, true
-		}
-	}
-	return "", false
-}
-
 // TestOutstationTracksMasterCount is S4.1: two masters dial in, and the row says
 // two are connected.
 func TestOutstationTracksMasterCount(t *testing.T) {
 	m, _, addr := s4App(t)
 	app := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenInstances)
 	tt := u.NewTester(app.View, 1440, 900)
 	tt.Frame()
@@ -106,15 +93,8 @@ func TestOutstationTracksMasterCount(t *testing.T) {
 
 	// The wording the step asserts: while masters are on the link the cell says
 	// they are connected, not just that they number two.
-	text, ok := mastersCell(tt)
-	if !ok {
-		t.Fatalf("the master count cell carries no value")
-	}
-	if !strings.Contains(text, "已连接") {
-		t.Fatalf("the cell reads %q, want the connected wording", text)
-	}
-	if !strings.HasPrefix(text, "2") {
-		t.Fatalf("the cell reads %q, want it to start with 2", text)
+	if want := i18n.Tf(i18n.Default, i18n.InstancesMastersLive, 2); !tt.HasExactText(want) {
+		t.Fatalf("the master count cell does not read %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 	}
 }
 
@@ -123,6 +103,8 @@ func TestOutstationTracksMasterCount(t *testing.T) {
 func TestMasterDisconnectKeepsOthers(t *testing.T) {
 	m, _, addr := s4App(t)
 	app := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenInstances)
 	tt := u.NewTester(app.View, 1440, 900)
 	tt.Frame()
@@ -151,10 +133,10 @@ func TestMasterDisconnectKeepsOthers(t *testing.T) {
 func waitMastersCell(t *testing.T, app *App, tt *u.Tester, want int) bool {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
+	wantText := i18n.Tf(i18n.Default, i18n.InstancesMastersLive, want)
 	for {
 		tt.Frame()
-		text, ok := mastersCell(tt)
-		if ok && strings.HasPrefix(text, strconv.Itoa(want)) {
+		if tt.HasExactText(wantText) {
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -180,6 +162,8 @@ func s4SlaveApp(t *testing.T) (*App, *u.Tester, string) {
 		t.Fatalf("create: %v", err)
 	}
 	app := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	tt := u.NewTester(app.View, 1440, 900)
 	tt.Frame()
 

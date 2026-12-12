@@ -52,6 +52,8 @@ func s7App(t *testing.T) (*App, *instance.Manager, *u.Tester, *instance.Instance
 		t.Fatalf("open the profile store: %v", err)
 	}
 	app := New(ledger.New(64), session.New(ledger.New(64)), sets, m)
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	// The profile is saved through the store, which is what the settings sheet's
 	// own save does.
 	live, err := m.Get(first.ID)

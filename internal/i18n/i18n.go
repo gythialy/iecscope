@@ -369,6 +369,10 @@ const (
 	// The ledger's right-hand inspector and the status bar.
 	InspectorSelected      Key = "inspector.selected"
 	InspectorSelectedPoint Key = "inspector.selectedPoint"
+	InspectorExport        Key = "inspector.export"
+	InspectorCatBlocks     Key = "inspector.catBlocks"
+	InspectorUpdatesCount  Key = "inspector.updatesCount"
+	InspectorBlockPoints   Key = "inspector.blockPoints"
 	InspectorResults       Key = "inspector.results"
 	InspectorSession       Key = "inspector.session"
 	InspectorActions       Key = "inspector.actions"
@@ -544,17 +548,19 @@ const (
 	// The overview's twelve rows. Each is a label the operator reads to know what
 	// this instance is right now; they are here rather than in the overview file
 	// because the same words label the wizard's summary.
-	FieldRunState    Key = "field.runState"
-	FieldPointTable  Key = "field.pointTable"
-	FieldDataDir     Key = "field.dataDir"
-	FieldStartedAt   Key = "field.startedAt"
-	FieldRecordState Key = "field.recordState"
-	FieldTraffic     Key = "field.traffic"
-	FieldErrTimeout  Key = "field.errTimeout"
-	FieldLedgerRows  Key = "field.ledgerRows"
-	FieldLinksOnline Key = "field.linksOnline"
-	FieldListenPort  Key = "field.listenPort"
-	FieldParams      Key = "field.params"
+	FieldRunState      Key = "field.runState"
+	FieldPointTable    Key = "field.pointTable"
+	FieldDataDir       Key = "field.dataDir"
+	FieldStartedAt     Key = "field.startedAt"
+	FieldRecordState   Key = "field.recordState"
+	FieldTraffic       Key = "field.traffic"
+	FieldTrafficWindow Key = "field.trafficWindow"
+	FieldErrTimeout    Key = "field.errTimeout"
+	FieldLedgerRows    Key = "field.ledgerRows"
+	FieldLinksOnline   Key = "field.linksOnline"
+	FieldRole          Key = "field.role"
+	FieldListenPort    Key = "field.listenPort"
+	FieldParams        Key = "field.params"
 	// The overview's own sentences: a value that is a phrase, not a word.
 	OverviewLinks        Key = "overview.links"
 	OverviewNoLinks      Key = "overview.noLinks"
@@ -635,14 +641,16 @@ const (
 	ErrUploadPath    Key = "err.uploadPath"
 
 	// The information-object pane.
-	CatAll       Key = "cat.all"
-	CatAI        Key = "cat.ai"
-	CatDI        Key = "cat.di"
-	CatAO        Key = "cat.ao"
-	CatDO        Key = "cat.do"
-	ObjectsTitle Key = "objects.title"
-	ObjectsCount Key = "objects.count"
-	NoticeExport Key = "notice.exported"
+	CatAll        Key = "cat.all"
+	CatAI         Key = "cat.ai"
+	CatDI         Key = "cat.di"
+	CatAO         Key = "cat.ao"
+	CatDO         Key = "cat.do"
+	ObjectsTitle  Key = "objects.title"
+	ObjectsCount  Key = "objects.count"
+	ObjectsSearch Key = "objects.search"
+	ObjectsBlocks Key = "objects.blocks"
+	NoticeExport  Key = "notice.exported"
 
 	// The command pane.
 	CommandsTitle Key = "commands.title"
@@ -874,26 +882,20 @@ const (
 	ColArgs        Key = "col.args"
 
 	// The instance list (F12.1): the window's home screen.
-	PaneInstances   Key = "pane.instances"
-	PaneWorkspace   Key = "pane.workspace"
-	InstancesTitle  Key = "instances.title"
-	InstancesFooter Key = "instances.footer"
+	PaneInstances      Key = "pane.instances"
+	PaneWorkspace      Key = "pane.workspace"
+	InstancesTitle     Key = "instances.title"
+	InstancesSelected  Key = "instances.selected"
+	InstancesNoMasters Key = "instances.noMasters"
+	InstancesFooter    Key = "instances.footer"
 	// InstancesTreeDetail is the line under an instance in the sidebar tree:
 	// its common address, its role and where it listens.
 	InstancesTreeDetail Key = "instances.treeDetail"
 	InstancesRoot       Key = "instances.root"
 	InstancesEmpty      Key = "instances.empty"
 
-	// The first-launch screen: what the window is, and the two ways to start.
+	// No first-launch screen: cold start lands on the instance list (N2=C).
 	PaneGroup               Key = "pane.group"
-	BootstrapTitle          Key = "bootstrap.title"
-	BootstrapHint           Key = "bootstrap.hint"
-	BootstrapStation        Key = "bootstrap.station"
-	BootstrapStationHint    Key = "bootstrap.stationHint"
-	BootstrapMaster         Key = "bootstrap.master"
-	BootstrapMasterHint     Key = "bootstrap.masterHint"
-	BootstrapRecent         Key = "bootstrap.recent"
-	BootstrapRecentLabel    Key = "bootstrap.recentLabel"
 	InstancesEmptyHint      Key = "instances.emptyHint"
 	InstancesCount          Key = "instances.count"
 	InstancesColName        Key = "instances.colName"
@@ -920,10 +922,12 @@ const (
 	OutstationAnswered   Key = "outstation.answered"
 	SourceMasterWrite    Key = "source.masterWrite"
 	SourceRule           Key = "source.rule"
+	SourceRulePeriodic   Key = "source.rulePeriodic"
 	SourceForced         Key = "source.forced"
 	PointsForceLabel     Key = "points.forceLabel"
 	ErrForceValue        Key = "err.forceValue"
 	InstanceRulesRunning Key = "instanceRules.running"
+	InstanceRulesLabel   Key = "instanceRules.label"
 	InstanceRulesNone    Key = "instanceRules.none"
 
 	// The dataset editor and the library (F13.1–F13.3, S6).
@@ -973,7 +977,6 @@ const (
 	DatasetFrom                 Key = "dataset.from"
 	DatasetTo                   Key = "dataset.to"
 
-	ActionBack          Key = "action.back"
 	ActionAddBlock      Key = "action.addBlock"
 	ActionEditRange     Key = "action.editRange"
 	DatasetInitialValue Key = "dataset.initialValue"
@@ -1044,6 +1047,7 @@ const (
 	ErrInstanceDup        Key = "err.instanceDuplicate"
 	ErrPortTaken          Key = "err.portTaken"
 	ErrDeviceTaken        Key = "err.deviceTaken"
+	ErrFileNoMaster       Key = "err.fileNoMaster"
 	ErrPortRange          Key = "err.portRange"
 	ErrOARange            Key = "err.oaRange"
 	ErrBaud               Key = "err.baud"
@@ -1153,7 +1157,7 @@ var catalog = map[Key]map[Lang]string{
 	SourceSent:         {ZH: "下发值", EN: "Sent"},
 	SourceUnknown:      {ZH: "未知来源", EN: "Unknown"},
 
-	CommandDrawerTitle:  {ZH: "下发命令", EN: "Send a command"},
+	CommandDrawerTitle:  {ZH: "下发命令 %s", EN: "Send a command %s"},
 	CommandSelect:       {ZH: "选择", EN: "Select"},
 	CommandExecute:      {ZH: "执行", EN: "Execute"},
 	CommandSelected:     {ZH: "已选择 · 等待确认", EN: "Selected · waiting for the station"},
@@ -1371,6 +1375,10 @@ var catalog = map[Key]map[Lang]string{
 	// frame's fields, which the board captions again as 字段解析.
 	InspectorSelected:      {ZH: "帧内容", EN: "Frame content"},
 	InspectorSelectedPoint: {ZH: "选中 %d · %s", EN: "Selected %d · %s"},
+	InspectorExport:        {ZH: "导出", EN: "Export"},
+	InspectorCatBlocks:     {ZH: "本类别块", EN: "Blocks in this category"},
+	InspectorUpdatesCount:  {ZH: "%d 次", EN: "%d times"},
+	InspectorBlockPoints:   {ZH: "%s · %d 点", EN: "%s · %d points"},
 	InspectorResults:       {ZH: "命令结果", EN: "Command results"},
 	InspectorSession:       {ZH: "本会话", EN: "This session"},
 	InspectorActions:       {ZH: "针对选中对象", EN: "For the selected object"},
@@ -1485,56 +1493,61 @@ var catalog = map[Key]map[Lang]string{
 	RecordDone:       {ZH: "已录制 %d 帧 · %s", EN: "Recorded %d frames · %s"},
 	RecordLosses:     {ZH: "（丢弃 %d，写失败 %d）", EN: " (%d dropped, %d write failures)"},
 
-	FieldHost:            {ZH: "主机", EN: "Host"},
-	FieldPort:            {ZH: "端口", EN: "Port"},
-	FieldCA:              {ZH: "公共地址 CA", EN: "Common address CA"},
-	FieldOA:              {ZH: "源地址 OA", EN: "Originator OA"},
-	FieldK:               {ZH: "K 发送窗口", EN: "K send window"},
-	FieldCOTLen:          {ZH: "COT 长度", EN: "COT length"},
-	FieldW:               {ZH: "W 接收窗口", EN: "W receive window"},
-	FieldT0:              {ZH: "T0 建链 (s)", EN: "T0 connect (s)"},
-	FieldT1:              {ZH: "T1 应答 (s)", EN: "T1 reply (s)"},
-	FieldT2:              {ZH: "T2 确认 (s)", EN: "T2 ack (s)"},
-	FieldT3:              {ZH: "T3 空闲 (s)", EN: "T3 idle (s)"},
-	FieldProtocol:        {ZH: "协议", EN: "Protocol"},
-	FieldCarrier:         {ZH: "载体", EN: "Carrier"},
-	CarrierSerial:        {ZH: "串口", EN: "Serial"},
-	FieldTLSName:         {ZH: "服务器名", EN: "Server name"},
-	FieldTLSCA:           {ZH: "CA 文件", EN: "CA file"},
-	FieldTLSCert:         {ZH: "客户端证书", EN: "Client certificate"},
-	FieldTLSKey:          {ZH: "客户端私钥", EN: "Client key"},
-	FieldVerify:          {ZH: "证书校验", EN: "Certificate check"},
-	VerifyStrict:         {ZH: "严格", EN: "Strict"},
-	VerifySkip:           {ZH: "跳过", EN: "Skip"},
-	FieldBaud:            {ZH: "波特率", EN: "Baud"},
-	FieldDataBits:        {ZH: "数据位", EN: "Data bits"},
-	FieldParity:          {ZH: "校验位", EN: "Parity"},
-	ParityNone:           {ZH: "无", EN: "None"},
-	ParityEven:           {ZH: "偶", EN: "Even"},
-	ParityOdd:            {ZH: "奇", EN: "Odd"},
-	FieldStopBits:        {ZH: "停止位", EN: "Stop bits"},
-	FieldLinkAddr:        {ZH: "链路地址", EN: "Link address"},
-	FieldMode:            {ZH: "链路模式", EN: "Link mode"},
-	ModeUnbalanced:       {ZH: "非平衡", EN: "Unbalanced"},
-	ModeBalanced:         {ZH: "平衡", EN: "Balanced"},
-	FieldOwnAddr:         {ZH: "本端地址", EN: "Local address"},
-	FieldAddrLen:         {ZH: "地址长度", EN: "Address length"},
-	FieldRetries:         {ZH: "重试次数", EN: "Retries"},
-	FieldDevice:          {ZH: "串口设备", EN: "Serial device"},
-	FieldGroup:           {ZH: "组", EN: "Group"},
-	FieldDirectory:       {ZH: "目录", EN: "Directory"},
-	FieldFile:            {ZH: "文件", EN: "File"},
-	FieldListen:          {ZH: "监听", EN: "Listen"},
-	FieldListenAddr:      {ZH: "监听地址", EN: "Listen address"},
-	FieldRunState:        {ZH: "运行状态", EN: "State"},
-	FieldPointTable:      {ZH: "点表", EN: "Point table"},
-	FieldDataDir:         {ZH: "数据目录", EN: "Data directory"},
-	FieldStartedAt:       {ZH: "启动时间", EN: "Started"},
-	FieldRecordState:     {ZH: "录制", EN: "Recording"},
-	FieldTraffic:         {ZH: "收发", EN: "Traffic"},
+	FieldHost:        {ZH: "主机", EN: "Host"},
+	FieldPort:        {ZH: "端口", EN: "Port"},
+	FieldCA:          {ZH: "公共地址 CA", EN: "Common address CA"},
+	FieldOA:          {ZH: "源地址 OA", EN: "Originator OA"},
+	FieldK:           {ZH: "K 发送窗口", EN: "K send window"},
+	FieldCOTLen:      {ZH: "COT 长度", EN: "COT length"},
+	FieldW:           {ZH: "W 接收窗口", EN: "W receive window"},
+	FieldT0:          {ZH: "T0 建链 (s)", EN: "T0 connect (s)"},
+	FieldT1:          {ZH: "T1 应答 (s)", EN: "T1 reply (s)"},
+	FieldT2:          {ZH: "T2 确认 (s)", EN: "T2 ack (s)"},
+	FieldT3:          {ZH: "T3 空闲 (s)", EN: "T3 idle (s)"},
+	FieldProtocol:    {ZH: "协议", EN: "Protocol"},
+	FieldCarrier:     {ZH: "载体", EN: "Carrier"},
+	CarrierSerial:    {ZH: "串口", EN: "Serial"},
+	FieldTLSName:     {ZH: "服务器名", EN: "Server name"},
+	FieldTLSCA:       {ZH: "CA 文件", EN: "CA file"},
+	FieldTLSCert:     {ZH: "客户端证书", EN: "Client certificate"},
+	FieldTLSKey:      {ZH: "客户端私钥", EN: "Client key"},
+	FieldVerify:      {ZH: "证书校验", EN: "Certificate check"},
+	VerifyStrict:     {ZH: "严格", EN: "Strict"},
+	VerifySkip:       {ZH: "跳过", EN: "Skip"},
+	FieldBaud:        {ZH: "波特率", EN: "Baud"},
+	FieldDataBits:    {ZH: "数据位", EN: "Data bits"},
+	FieldParity:      {ZH: "校验位", EN: "Parity"},
+	ParityNone:       {ZH: "无", EN: "None"},
+	ParityEven:       {ZH: "偶", EN: "Even"},
+	ParityOdd:        {ZH: "奇", EN: "Odd"},
+	FieldStopBits:    {ZH: "停止位", EN: "Stop bits"},
+	FieldLinkAddr:    {ZH: "链路地址", EN: "Link address"},
+	FieldMode:        {ZH: "链路模式", EN: "Link mode"},
+	ModeUnbalanced:   {ZH: "非平衡", EN: "Unbalanced"},
+	ModeBalanced:     {ZH: "平衡", EN: "Balanced"},
+	FieldOwnAddr:     {ZH: "本端地址", EN: "Local address"},
+	FieldAddrLen:     {ZH: "地址长度", EN: "Address length"},
+	FieldRetries:     {ZH: "重试次数", EN: "Retries"},
+	FieldDevice:      {ZH: "串口设备", EN: "Serial device"},
+	FieldGroup:       {ZH: "组", EN: "Group"},
+	FieldDirectory:   {ZH: "目录", EN: "Directory"},
+	FieldFile:        {ZH: "文件", EN: "File"},
+	FieldListen:      {ZH: "监听", EN: "Listen"},
+	FieldListenAddr:  {ZH: "监听地址", EN: "Listen address"},
+	FieldRunState:    {ZH: "运行状态", EN: "State"},
+	FieldPointTable:  {ZH: "点表", EN: "Point table"},
+	FieldDataDir:     {ZH: "数据目录", EN: "Data directory"},
+	FieldStartedAt:   {ZH: "启动时间", EN: "Started"},
+	FieldRecordState: {ZH: "录制", EN: "Recording"},
+	FieldTraffic:     {ZH: "收发", EN: "Traffic"},
+	// Window-total traffic: Row.Path names a redundant plane (A/B),
+	// never an instance id, so per-instance Tx/Rx cannot be filtered
+	// from the shared ledger. Overview/instance cards say 窗口总量.
+	FieldTrafficWindow:   {ZH: "收发（窗口总量）", EN: "Traffic (window total)"},
 	FieldErrTimeout:      {ZH: "错误 / 超时", EN: "Errors / timeouts"},
 	FieldLedgerRows:      {ZH: "账本", EN: "Ledger"},
 	FieldLinksOnline:     {ZH: "连接", EN: "Links"},
+	FieldRole:            {ZH: "角色", EN: "Role"},
 	FieldListenPort:      {ZH: "监听端口", EN: "Port"},
 	FieldParams:          {ZH: "参数", EN: "Parameters"},
 	OverviewLinks:        {ZH: "%d 个主站在线", EN: "%d master(s) online"},
@@ -1616,13 +1629,16 @@ var catalog = map[Key]map[Lang]string{
 
 	CatAll: {ZH: "全部 %d", EN: "All %d"},
 	// No space after the two-letter code: the board writes AI模拟量输入.
-	CatAI:        {ZH: "AI模拟量输入 %d", EN: "AI analog input %d"},
-	CatDI:        {ZH: "DI数字量输入 %d", EN: "DI digital input %d"},
-	CatAO:        {ZH: "AO模拟量输出 %d", EN: "AO analog output %d"},
-	CatDO:        {ZH: "DO数字量输出 %d", EN: "DO digital output %d"},
-	ObjectsTitle: {ZH: "信息对象", EN: "Information objects"},
-	ObjectsCount: {ZH: "%d 个", EN: "%d objects"},
-	NoticeExport: {ZH: "已导出 %s", EN: "Exported %s"},
+	CatAI: {ZH: "AI模拟量输入 %d", EN: "AI analog input %d"},
+	CatDI: {ZH: "DI数字量输入 %d", EN: "DI digital input %d"},
+	CatAO: {ZH: "AO模拟量输出 %d", EN: "AO analog output %d"},
+	CatDO: {ZH: "DO数字量输出 %d", EN: "DO digital output %d"},
+	// text + one count at the right edge (no count inside the label).
+	ObjectsTitle:  {ZH: "信息对象", EN: "Information objects"},
+	ObjectsCount:  {ZH: "%d 个", EN: "%d objects"},
+	ObjectsSearch: {ZH: "搜 IOA", EN: "Search IOA"},
+	ObjectsBlocks: {ZH: "块 %s", EN: "Blocks %s"},
+	NoticeExport:  {ZH: "已导出 %s", EN: "Exported %s"},
 
 	CommandsTitle:     {ZH: "过程命令", EN: "Process commands"},
 	CommandsHint:      {ZH: "先选中再执行", EN: "Pick the object first, then run it"},
@@ -1845,20 +1861,14 @@ var catalog = map[Key]map[Lang]string{
 	PaneInstances:       {ZH: "实例", EN: "Instances"},
 	PaneWorkspace:       {ZH: "工作区", EN: "Workspace"},
 	InstancesTitle:      {ZH: "实例", EN: "Instances"},
+	InstancesSelected:   {ZH: "选中 %s", EN: "Selected %s"},
+	InstancesNoMasters:  {ZH: "无主站", EN: "No masters"},
 	InstancesFooter:     {ZH: "%d 个实例 · 上限 %d", EN: "%d instances · ceiling %d"},
 	InstancesTreeDetail: {ZH: "%s %s · %s", EN: "%s %s · %s"},
 	InstancesRoot:       {ZH: "数据根目录 %s", EN: "Data root %s"},
 	InstancesEmpty:      {ZH: "还没有实例", EN: "No instances yet"},
 
 	PaneGroup:            {ZH: "面板", EN: "Panes"},
-	BootstrapTitle:       {ZH: "IEC 60870-5-101 / -104", EN: "IEC 60870-5-101 / -104"},
-	BootstrapHint:        {ZH: "协议测试与调试：起一个端点，接上对端，看每一帧。", EN: "Protocol testing and debugging: start an endpoint, face a peer, watch every frame."},
-	BootstrapStation:     {ZH: "新建从站", EN: "New station"},
-	BootstrapStationHint: {ZH: "被动等主站接入", EN: "Waits for a master"},
-	BootstrapMaster:      {ZH: "新建主站", EN: "New master"},
-	BootstrapMasterHint:  {ZH: "主动连被测站", EN: "Dials the station under test"},
-	BootstrapRecent:      {ZH: "回到 %s", EN: "Back to %s"},
-	BootstrapRecentLabel: {ZH: "最近：", EN: "Recent:"},
 	InstancesEmptyHint:   {ZH: "点「新建实例」建第一个；一个实例就是一条协议端点。", EN: "New instance creates the first one; an instance is one protocol endpoint."},
 	InstancesCount:       {ZH: "%d 个实例", EN: "%d instances"},
 	InstancesColName:     {ZH: "名称", EN: "Name"},
@@ -1914,7 +1924,6 @@ var catalog = map[Key]map[Lang]string{
 	DatasetFrom:                 {ZH: "起始 IOA", EN: "First IOA"},
 	DatasetTo:                   {ZH: "结束 IOA", EN: "Last IOA"},
 
-	ActionBack:          {ZH: "返回", EN: "Back"},
 	ActionAddBlock:      {ZH: "加块", EN: "Add block"},
 	ActionEditRange:     {ZH: "改块", EN: "Range"},
 	DatasetInitialValue: {ZH: "初值", EN: "Initial"},
@@ -1937,6 +1946,7 @@ var catalog = map[Key]map[Lang]string{
 	InstanceSettingsDataset:  {ZH: "数据集", EN: "Dataset"},
 	InstanceSettingsSnapshot: {ZH: "快照 · 不跟随库", EN: "Snapshot · does not follow the library"},
 	InstanceRulesRunning:     {ZH: "运行中 %d 条", EN: "%d running"},
+	InstanceRulesLabel:       {ZH: "规则", EN: "Rules"},
 	InstanceRulesNone:        {ZH: "无规则", EN: "No rules"},
 	InstancesRoleMaster:      {ZH: "主站", EN: "Master"},
 	InstancesRoleSlave:       {ZH: "从站", EN: "Slave"},
@@ -1952,6 +1962,7 @@ var catalog = map[Key]map[Lang]string{
 	OutstationAnswered:  {ZH: "已应答总召 · %2$d 点（主站 %1$s）", EN: "Interrogated · %2$d points (master %1$s)"},
 	SourceMasterWrite:   {ZH: "主站 %s 写入", EN: "Written by master %s"},
 	SourceRule:          {ZH: "规则", EN: "Rule"},
+	SourceRulePeriodic:  {ZH: "规则·周期", EN: "Rule · periodic"},
 	SourceForced:        {ZH: "强制", EN: "Forced"},
 	PointsForceLabel:    {ZH: "强制 IOA %d", EN: "Force IOA %d"},
 	ErrForceValue:       {ZH: "这个值放不进该点的类型", EN: "This value does not fit the point's type"},
@@ -2003,6 +2014,7 @@ var catalog = map[Key]map[Lang]string{
 	ErrInstanceDup:        {ZH: "已有同名实例「%s」", EN: "An instance is already named \"%s\""},
 	ErrPortTaken:          {ZH: "端口 %s 已被 %s 占用", EN: "Port %s is held by %s"},
 	ErrDeviceTaken:        {ZH: "串口 %s 已被 %s 占用", EN: "Device %s is held by %s"},
+	ErrFileNoMaster:       {ZH: "没有已连接的主站，请先连接", EN: "No connected master; connect first"},
 	ErrPortRange:          {ZH: "端口需要 1–65535", EN: "A port is 1–65535"},
 	ErrOARange:            {ZH: "源地址需要 0–255", EN: "An originator is 0–255"},
 	ErrBaud:               {ZH: "波特率需要 1–115200", EN: "A baud rate is 1–115200"},

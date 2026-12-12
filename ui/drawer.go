@@ -30,6 +30,11 @@ func (a *App) openDrawer(entry pointRow) {
 		return
 	}
 	a.cmd.kind = kindForType(entry.Type)
+	a.cmd.kindSeg = kindSegIndex(a.cmd.kind)
+	// The kind segment's cell follows in this handler (never in a body).
+	if c, ok := a.segCells["cmd.kind"]; ok {
+		c.Set(a.cmd.kindSeg)
+	}
 	a.cmd.ioa = fmt.Sprint(entry.IOA)
 	a.cmd.value = entry.Value
 	a.cmd.sbe = true
@@ -105,7 +110,7 @@ func (a *App) commandBar(p palette, l i18n.Lang) {
 		// pressed, so the frame that draws a dead button is also the frame that
 		// refuses the press.
 		selectBtn := btn(i18n.T(l, i18n.CommandSelect)).Style(s.NoShrink(true))
-		selectBtn.Disabled(func() bool { return !a.cmd.sbe || a.busyNow() || a.replayRunning() })
+		selectBtn.Disabled(func() bool { return !a.cmd.sbe || a.commandNotReady() })
 		selectBtn.OnClick(func() {
 			if a.busyNow() {
 				return
@@ -115,7 +120,7 @@ func (a *App) commandBar(p palette, l i18n.Lang) {
 		})
 
 		execBtn := btn(i18n.T(l, i18n.CommandExecute)).Style(s.NoShrink(true))
-		execBtn.Disabled(func() bool { return !a.commandChosen() || a.busyNow() || a.replayRunning() })
+		execBtn.Disabled(func() bool { return !a.commandChosen() || a.commandNotReady() })
 		execBtn.OnClick(func() {
 			if a.busyNow() {
 				return

@@ -77,6 +77,22 @@ func (a *App) stationAnswerLine(l i18n.Lang, id string) string {
 	return i18n.Tf(l, i18n.OutstationAnswered, st.master, st.answered)
 }
 
+// ruleSourceLabel is the inspector's detailed source for a rule-driven
+// point: 规则·周期, the board's 来源 cell for a rule (Objects-A inspector:
+// 规则 · 周期). It falls back to the plain 规则 word when the instance's
+// spec carries no rule for this address.
+func (a *App) ruleSourceLabel(l i18n.Lang, id string, ioa uint32) string {
+	inst, err := a.instances.Get(id)
+	if err == nil {
+		for _, r := range inst.Spec.Rules {
+			if r.IOA == ioa {
+				return i18n.T(l, i18n.SourceRulePeriodic)
+			}
+		}
+	}
+	return i18n.T(l, i18n.SourceRule)
+}
+
 // writeLabel names the master a point's value came from, for the points table's
 // source column (S4.3). Empty when the station has not been written to.
 func (a *App) writeLabel(l i18n.Lang, id string, ioa uint32) string {
@@ -90,7 +106,7 @@ func (a *App) writeLabel(l i18n.Lang, id string, ioa uint32) string {
 	// A rule outranks a master's write on the same point: the newer of the two
 	// is what the value is now, and a rule fires on every period.
 	if st.ruleIOA[ioa] {
-		return i18n.T(l, i18n.SourceRule)
+		return a.ruleSourceLabel(l, id, ioa)
 	}
 	if st.write == 0 || st.write != ioa {
 		return ""
@@ -175,115 +191,7 @@ func (a *App) stationLine(p palette, l i18n.Lang, id string, isStation bool) {
 	})
 }
 
-// forceCell is one row's force switch (F5.4, S11): a checkbox that pins the point
-// when checked and lets its rule run again when cleared.
-//
-// A checkbox rather than two buttons: the state is the claim, and an operator
-// reading a column of them sees which addresses are pinned without pressing
-// anything. S11.2 watches exactly this checked state.
-func (a *App) forceCell(p palette, l i18n.Lang, o objects.Entry) {
-	// The pointer is the frame's storage for the box, so it has to outlive the
-	// pass: a fresh local every frame loses the press before its notice, and a
-	// checkbox that springs back is worse than no checkbox. It is keyed by
-	// address and dropped with the instance, which is what keeps two rows from
-	// sharing one value.
-	// Key first, through the context: v0.11 refuses a Key chained after the
-	// element's state has been read, and a Checkbox reads its own on build.
-	// The box's accessible label is the reason S11.2 can find it at all:
-	// Points.ForceLabel names "the force box of this row". The DI point's checked
-	// state is separately watched by Points.DI1.Forced, which is the same box on
-	// IOA 1 — the id goes on that one and only that one, because a per-row id
-	// that every row shared would match five boxes at once.
-	label := i18n.Tf(l, i18n.PointsForceLabel, o.IOA)
-	cell := a.forceFlag(o.IOA)
-	box := u.CheckboxBase(cell).Style(s.NoShrink(true)).
-		Tooltip(observableText(l, ObsPointsForceLabel))
-	box.Label(label)
-	// S11.2 watches the DI point's checked state by name, not by position: the
-	// id goes on the single-category point at IOA 1 so the step has one subject.
-	if o.IOA == 1 && o.Type.Category() == iec.CatMonitor {
-		box.Label(observableText(l, ObsPointsDI1Forced))
-	}
-	// The press reaches the station immediately, not through a queue: forceFlag
-	// refreshes the box from the station every frame, so a deferred write would
-	// run after that refresh and see nothing to do. The watch is made with the
-	// cell, once, so it is not added again on every rebuild.
-	a.forceWatch(cell, o)
-}
-
-// forceFlag is the persistent bool one point's checkbox is bound to. It is read
-// from the station each frame so the box shows the station's answer, not a copy
-// that drifts when a master or a rule changes the force.
-//
-// No lock: this runs inside a frame, and the frame already holds it (see the
-// package comment in panels.go). Taking it again deadlocks the frame against
-// itself.
-// forceFix is one force box waiting to be brought in line with the station.
-type forceFix struct {
-	cell *u.Signal[bool]
-	want bool
-}
-
-// stationSync writes the force boxes the station moved: called from the frame
-// loop, where a signal may be written.
-func (a *App) stationSync() {
-	if len(a.forcePending) == 0 {
-		return
-	}
-	fixes := a.forcePending
-	a.forcePending = nil
-	for _, f := range fixes {
-		if f.cell.Peek() != f.want {
-			f.cell.Set(f.want)
-		}
-	}
-}
-
-// forceWatch carries a force box's press to the station, once per box.
-func (a *App) forceWatch(cell *u.Signal[bool], o objects.Entry) {
-	if a.forceWatchd == nil {
-		a.forceWatchd = map[uint32]bool{}
-	}
-	if a.forceWatchd[o.IOA] {
-		return
-	}
-	a.forceWatchd[o.IOA] = true
-	u.Watch(func() bool { return cell.Get() }, func(v, prev bool) {
-		if v != prev {
-			a.setForce(o, v)
-		}
-	})
-}
-
-func (a *App) forceFlag(ioa uint32) *u.Signal[bool] {
-	if a.forceBoxes == nil || a.forceBoxes.instance != a.openID.Peek() {
-		a.forceBoxes = &forceBoxSet{instance: a.openID.Peek(), flags: map[uint32]*u.Signal[bool]{}}
-	}
-	forced := a.instances.Forced(a.openID.Peek(), ioa)
-	if cell, ok := a.forceBoxes.flags[ioa]; ok {
-		// The station is the truth, not the box: a master or a rule can move a
-		// force between frames, and a copy that drifted would show the wrong
-		// claim. The cell is brought in line by stationSync, on the frame, because
-		// a write here would be a write in a view's body.
-		if cell.Peek() != forced {
-			a.forcePending = append(a.forcePending, forceFix{cell: cell, want: forced})
-		}
-		return cell
-	}
-	cell := u.NewSignal(forced)
-	a.forceBoxes.flags[ioa] = cell
-	return cell
-}
-
-// forceBoxSet is the per-instance storage for the force checkboxes. A value
-// belongs to one address on one instance; the set is replaced when the window
-// opens another instance, so nothing carries across.
-type forceBoxSet struct {
-	instance string
-	flags    map[uint32]*u.Signal[bool]
-}
-
-// setForce applies one checkbox press.
+// setForce applies an inspector-button press (强制… / 取消强制).
 func (a *App) setForce(o objects.Entry, on bool) {
 	if on {
 		if err := a.forceValue(o); err != nil {

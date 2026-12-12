@@ -16,7 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -51,6 +50,18 @@ const visibleRows = 400
 // drew the button. mu is the one lock between them: a frame holds it for its whole
 // pass, an operation holds it around the fields it reads or writes, and neither
 // holds it across a call that waits.
+// phaseState is one interrogation snapshot: which milestone the answer
+// reached, how many objects it brought, and whether it ever ran.
+type phaseState struct {
+	phase session.Phase
+	count int
+	seen  bool
+	// gen is the interrogation run that produced this snapshot. Zero is a
+	// hand-set test snapshot, which the guard lets through only when no run
+	// has minted a generation yet.
+	gen uint64
+}
+
 type App struct {
 	mu sync.Mutex
 
@@ -95,19 +106,8 @@ type App struct {
 	// selSig is the frame chosen in the ledger: the table writes it.
 	selSig *u.Signal[uint64]
 
-	// forceBoxes is the persistent storage the points pane's force checkboxes are
-	// bound to (S11). One map per open instance: a value belongs to an address on
-	// one instance, and opening another starts empty.
-	forceBoxes *forceBoxSet
-	// forcePending are the force boxes the station moved, brought in line on the
-	// next frame: a signal may not be written from a view's body.
-	forcePending []forceFix
-
 	// agentDialogSig is the agent gate's dialog state, made once.
 	agentDialogSig *u.Signal[bool]
-	// forceWatchd is which points already have a force watch: one per box, made
-	// with the cell, never added again on a rebuild.
-	forceWatchd map[uint32]bool
 
 	// station is what the last station event said, per instance (S4). The
 	// workspace draws the newest answer and the points table names the master
@@ -125,20 +125,25 @@ type App struct {
 	openID *u.Signal[string]
 	lives  map[string]*session.Session
 
-	// phase and objects are the interrogation's progress: which milestone the
-	// answer reached, and how many objects it has brought so far. phaseSeen
-	// separates "never ran" from "ran and finished", so the strip stops saying
-	// "waiting" once the answer is over.
+	// phaseSeq is the interrogation's progress as one signal: the phase, the
+	// object count, whether it ever ran, and the generation that produced it.
+	// Show conditions and pane keys subscribe with Get(); Peek is reserved for
+	// one-shot handler reads (phaseSnapshot) that must not subscribe. Reading it
+	// with Peek inside a Show froze the strip on its first evaluation, which is
+	// why a fast loopback answer hid the pending line entirely (M1).
 	//
 	// reached is every milestone this answer passed through. The confirmed phase
 	// lasts as long as the station needs to send its data — on loopback that is
 	// microseconds — so a frame drawn afterwards cannot catch it. A view that
 	// had the phase on screen once is what S2.4 asserts, and this is the record
 	// of that.
-	phase     session.Phase
-	objects   int
-	phaseSeen bool
+	phaseSeq  *u.Signal[phaseState]
 	reached   map[session.Phase]bool
+	reachedMu sync.Mutex
+	// phaseGen mints one generation per interrogation click. A stale Post from
+	// an older run must never overwrite a newer run's state.
+	phaseGenMu sync.Mutex
+	phaseGen   uint64
 
 	// lang is the language the window is drawn in: a signal, because every label
 	// is made in it and a change remakes the tree.
@@ -152,6 +157,9 @@ type App struct {
 	ledgerScroll *u.ScrollState
 	// inspectorOpen is the narrow ledger's bottom strip expansion (S18/S19).
 	inspectorOpen *u.Signal[bool]
+	// residentOpen expands the commands view's resident telegrams below
+	// 1280, where the 388 column would squeeze the form out of the window.
+	residentOpen *u.Signal[bool]
 	// pointSel is the points row the inspector reads: the last row pressed.
 	// Zero means none, which is what an empty table shows.
 	pointSel uint32
@@ -183,6 +191,9 @@ type App struct {
 
 	// segCells are the segmented controls' choices, one cell per control.
 	segCells map[string]*u.Signal[int]
+	// segHooks fire when a segmented choice changes (settings appearance
+	// previews ride these, since the deferred copy only runs on rebuild).
+	segHooks map[string]func(int)
 
 	// bumpQueued keeps one remake per frame however many setters ran.
 	// textFields, boolFields, intFields and segFields are what each cell stands
@@ -361,11 +372,6 @@ type App struct {
 	// deleting it while connected can be refused.
 	connectedWith string
 
-	// update is the way back to the UI thread, stored atomically because asking
-	// for a frame must not take mu: an operation that just wrote a field while
-	// holding it would otherwise recurse into the lock the frame is waiting for.
-	update atomic.Pointer[func(func())]
-
 	busy   bool
 	notice string
 
@@ -434,9 +440,6 @@ type App struct {
 	layoutRoot    string
 	layoutWatched bool
 	layoutCancel  func()
-	// themeSynced keeps the system-dark mirror single, like layoutWatched:
-	// workspace() runs per frame, and a watcher made per frame would stack.
-	themeSynced bool
 }
 
 // New returns the window state. It opens on the instance list (F12.1): the
@@ -453,14 +456,14 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 	datasets := dataset.NewLibrary(instances.Root())
 	a := &App{
 		Rows: rows, Sess: s, Sets: sets, instances: instances,
-		datasets: datasets, lang: u.NewSignal(i18n.Default),
+		datasets: datasets, lang: u.NewSignal(i18n.System),
 		Dark: u.NewSignal(false),
 		// The window opens where the operator left it. An empty list — or an
 		// instance deleted since — opens on the first-launch screen rather than on
 		// a table with no rows.
 		// The canvas makes 命令 the view an instance opens on (viewNotes'
 		// default), and telegrams its resident half.
-		screen: u.NewSignal(screenBootstrap), panel: u.NewSignal(panelCommands),
+		screen: u.NewSignal(screenInstances), panel: u.NewSignal(panelCommands),
 		openID:        u.NewSignal(""),
 		lives:         make(map[string]*session.Session),
 		ledgerScroll:  u.NewScrollState(),
@@ -472,6 +475,7 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		// The cells the frame follows, made with the window: a signal may not be
 		// made in a painter, and the first frame reads them.
 		rev: u.NewSignal(0), redMsg: u.NewSignal(""), tick: u.NewSignal(0),
+		phaseSeq:  u.NewSignal(phaseState{}),
 		pausedSig: u.NewSignal(false), ds: newEditorForm(),
 		// Every field's refusal, made up front: the inputs beside them follow
 		// these cells, and a binding must find one, not make one.
@@ -489,17 +493,25 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 	// root it writes to, the default master ceiling, the catalogue's language.
 	a.global = defaultGlobalSettings(instances.Root())
 	// Appearance persists across launches (Q2): a saved language/theme wins
-	// over the system-follow default.
+	// over the system-follow default. An explicit saved language also seeds
+	// the cell with its concrete value; System leaves the cell on System so
+	// language() resolves it live against the framework locale.
 	if saved, err := config.LoadSettings(instances.Root()); err == nil {
 		if saved.Language == string(i18n.EN) {
 			a.global.Language = i18n.EN
+			a.lang.Set(i18n.EN)
 		} else if saved.Language == string(i18n.ZH) {
 			a.global.Language = i18n.ZH
+			a.lang.Set(i18n.ZH)
 		}
 		if saved.Theme == "light" || saved.Theme == "dark" {
 			a.global.Theme = saved.Theme
 		}
 	}
+	// The Dark signal starts false whatever the saved choice says: without
+	// applying it here, an explicit light choice at launch reads as the
+	// framework's system appearance (dark on a dark-mode host).
+	a.applyThemeMode()
 	a.log = applog.Open(applog.Options{Dir: appLogDir(instances.Root())})
 	if s != nil {
 		s.SetReconnect(a.global.Reconnect, a.global.Backoff, a.global.ReplayInit)
@@ -523,27 +535,9 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 	// The watcher itself waits for the first frame: a Watch is an effect,
 	// and registering one outside a window panics.
 	a.loadLayout()
-	// Resume: an instance the last run left open reopens in its workspace. This
-	// is why the same list can present as either screen — the difference is
-	// whether there is somewhere to go back to.
-	if last, ok := a.lastInstance(); ok {
-		a.openID.Set(last.ID)
-		a.bump()
-		a.sessionFor(last)
-		a.screen.Set(screenWorkspace)
-	}
+	// Cold start never auto-enters a workspace (N2=C): LastOpen is remembered
+	// for the list's recent row but the window always opens on the list.
 	return a
-}
-
-// lastInstance is the instance this window should reopen on start: the one it
-// was showing when it closed. It is the list's first entry — the manager keeps
-// the order — and false when the list is empty.
-func (a *App) lastInstance() (*instance.Instance, bool) {
-	list := a.instances.List()
-	if len(list) == 0 {
-		return nil, false
-	}
-	return list[0], true
 }
 
 // language is the language the window draws in. The zero App — a TestMain that
@@ -557,9 +551,6 @@ func (a *App) themeMode() string {
 	return a.global.Theme
 }
 
-// applyThemeMode makes the Dark signal match the committed theme choice.
-// System currently mirrors the OS appearance reported by the framework
-// (Dark=false fallback) — kept as the single resolution point.
 func (a *App) applyThemeMode() {
 	if a.Dark == nil {
 		return
@@ -599,13 +590,15 @@ func (a *App) language() i18n.Lang {
 // catalogue, and the pane that has already been drawn keeps the language it was
 // drawn in until then.
 // SeedSystemLanguage resolves the System choice once at startup (production
-// entry only): an en-prefixed framework locale opens in English, anything
-// else in the default. Tests never call it, so their windows stay in the
-// default language regardless of host.
+// entry only): seed the concrete resolved language into the cell — en-prefixed
+// framework locale opens in English, anything else in the default. Persisted
+// explicit choices were already applied by New, and System is the only value
+// that may be resolved here.
 func (a *App) SeedSystemLanguage() {
-	if strings.HasPrefix(mygoi18n.Locale(), "en") {
-		a.setLanguage(i18n.EN)
+	if a.global.Language != i18n.System {
+		return
 	}
+	a.setLanguage(a.language())
 }
 
 func (a *App) setLanguage(l i18n.Lang) {
@@ -618,10 +611,6 @@ func (a *App) setLanguage(l i18n.Lang) {
 	// making the switch depend on which one the window has.
 	a.redraw()
 }
-
-// SetUpdater is kept for the window that has not been ported to Post. It is
-// called by nothing the app does now: redraw goes through the framework's queue.
-func (a *App) SetUpdater(fn func(func())) { a.update.Store(&fn) }
 
 // redraw asks for a frame from any goroutine.
 //
@@ -682,13 +671,9 @@ func (a *App) drawFrame(draw func()) {
 type screen uint8
 
 const (
-	// screenBootstrap is the first launch: no instance to open, so the window
-	// says what it is and offers the two ways to start. A list with no rows is
-	// a table of nothing; this is the screen that fills the window instead.
-	screenBootstrap screen = iota
 	// screenInstances is the list of endpoints (F12.1), the management screen:
-	// rows, their state, and the actions on each.
-	screenInstances
+	// rows, their state, and the actions on each. Cold start always lands here.
+	screenInstances screen = iota
 	// screenWorkspace is one instance's workspace: the rail, the ledger, the
 	// panes the rest of this package draws.
 	screenWorkspace
@@ -735,7 +720,7 @@ func (a *App) SelectSettingsTab(index int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if index >= 0 && index < len(settingsPages) {
-		a.settings.page = settingsPages[index].page
+		a.setSettingsPage(settingsPages[index].page)
 		a.bump()
 	}
 }
@@ -748,7 +733,6 @@ func (a *App) SelectSettingsTab(index int) {
 type Surface string
 
 const (
-	SurfaceBootstrap Surface = "bootstrap"
 	SurfaceInstances Surface = "instances"
 	SurfaceWorkspace Surface = "workspace"
 	SurfaceDataset   Surface = "dataset"
@@ -784,8 +768,6 @@ func (a *App) Show(surface string, pane string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch Surface(surface) {
-	case SurfaceBootstrap:
-		a.screen.Set(screenBootstrap)
 	case SurfaceInstances:
 		a.screen.Set(screenInstances)
 	case SurfaceWorkspace:
@@ -897,20 +879,78 @@ func (a *App) stationOpen() bool {
 	return err == nil && inst.Spec.Role == instance.Slave
 }
 
-// progress is what the strip says about the running interrogation: whether one
-// is in flight, and where it got to. A finished answer reports result=true with
-// the object count; a running one reports phase=true from the click on — the
-// wait starts when the request does, not when the first frame answers.
-//
-// Called with mu held.
-func (a *App) progress() (interrogating bool, result bool) {
-	if !a.phaseSeen {
-		return false, false
+// phaseState subscribes the caller to the interrogation snapshot: a Show
+// condition, a pane key or a text binding that reads it re-runs when the
+// phase moves, which is what makes the pending line appear on the frame
+// after the click. Handlers that must not subscribe (a wait condition)
+// Peek the signal directly; there is no non-subscribing production reader.
+func (a *App) phaseState() phaseState {
+	if a.phaseSeq == nil {
+		return phaseState{}
 	}
-	if a.phase == session.PhaseDone {
-		return false, true
+	return a.phaseSeq.Get()
+}
+
+// nextPhaseGen mints the generation for one interrogation run.
+func (a *App) nextPhaseGen() uint64 {
+	a.phaseGenMu.Lock()
+	defer a.phaseGenMu.Unlock()
+	a.phaseGen++
+	return a.phaseGen
+}
+
+// currentPhaseGen is the newest minted generation, read under its lock.
+func (a *App) currentPhaseGen() uint64 {
+	a.phaseGenMu.Lock()
+	defer a.phaseGenMu.Unlock()
+	return a.phaseGen
+}
+
+// setPhaseOn publishes one interrogation snapshot on the captured window's
+// queue: the recorder goroutine writes reached under its own lock, the signal
+// follows on the frame's thread, so no reader ever races a write. With no
+// window there is no queue: the snapshot is dropped rather than written
+// off-thread, because the first frame has nothing to show for an answer
+// nobody asked on screen yet.
+func (a *App) setPhaseOn(ctx *u.Context, gen uint64, phase session.Phase, count int) {
+	a.reachedMu.Lock()
+	if a.reached == nil {
+		a.reached = make(map[session.Phase]bool)
 	}
-	return true, false
+	a.reached[phase] = true
+	a.reachedMu.Unlock()
+	if ctx == nil {
+		return
+	}
+	ctx.Post(func() {
+		// Generation guard: a late Post from an older run must not overwrite
+		// a newer run's snapshot — including a hand-set snapshot a test
+		// planted for the current run (gen 0 while a run is minted): queued
+		// real Posts must not clobber it before the frame that asserts it.
+		// A planted snapshot is identified by gen==0 sitting over a minted
+		// generation; a real Post of the minted run then yields to it.
+		if a.phaseSeq == nil {
+			return
+		}
+		cur := a.phaseSeq.Peek()
+		if cur.gen == 0 && cur.seen && a.currentPhaseGen() != 0 {
+			return
+		}
+		if gen != 0 && gen < a.currentPhaseGen() {
+			return
+		}
+		if cur.gen != 0 && gen < cur.gen {
+			return
+		}
+		a.phaseSeq.Set(phaseState{phase: phase, count: count, seen: true, gen: gen})
+	})
+}
+
+// reachedPhase reports whether the answer passed through a milestone.
+func (a *App) reachedPhase(phase session.Phase) bool {
+	a.reachedMu.Lock()
+	defer a.reachedMu.Unlock()
+	return a.reached[phase]
 }
 
 func (a *App) closeSession(id string) {
@@ -1008,7 +1048,6 @@ func (a *App) view() {
 		// this window's counter from the next one's frames.
 		loop := u.OnFrame(func(u.Frame) bool {
 			a.flushCells()
-			a.stationSync()
 			// The table's choice is a signal the frame writes; the field the rest
 			// of the window reads follows it here, on a frame, because the table
 			// is not rebuilt when the choice moves — a table rebuilt per frame
@@ -1035,11 +1074,25 @@ func (a *App) view() {
 		// by the frame loop and by the screen setter, never read. The index is the
 		// screen — the enum's order is TabPanels' order — and a pane or a frame
 		// changes the value in place so the same screen is redrawn.
-		a.screenIndex = u.NewSignal(int(screenBootstrap))
+		a.screenIndex = u.NewSignal(int(screenInstances))
 		// The index is the screen, and it is kept in step with the field.
 		u.Watch(func() screen { return a.screen.Get() }, func(v, prev screen) {
 			if v != prev {
 				a.screenIndex.Set(int(v))
+			}
+		})
+		// The window-lifetime watches live here, made once with the screen
+		// mirror: the system-dark mirror and the settings-dismiss cancel must
+		// not be (re)made inside a per-frame branch that may never re-run.
+		u.Watch(func() bool { return u.Current().Theme().Dark }, func(v, _ bool) {
+			if a.Dark != nil && a.themeMode() == "system" {
+				a.Dark.Set(v)
+			}
+		})
+		settingsCell := a.settingsOpenCell()
+		u.Watch(func() bool { return settingsCell.Get() }, func(open, _ bool) {
+			if !open {
+				a.cancelSettingsWindow()
 			}
 		})
 	}
@@ -1052,7 +1105,14 @@ func (a *App) view() {
 		if a.Dark != nil {
 			dark = a.Dark.Get()
 		}
-		return string(a.lang.Get()) + "/" + fmt.Sprint(dark)
+		// rev is read so a handler's bump remakes the body: panes keyed only on
+		// the frame counter remake at most every other frame, which is too
+		// late for a press that must show its consequence immediately.
+		rev := 0
+		if a.rev != nil {
+			rev = a.rev.Get()
+		}
+		return string(a.lang.Get()) + "/" + fmt.Sprint(dark) + "/" + fmt.Sprint(rev) + "/" + fmt.Sprint(a.panel.Get())
 	}, func(string) {
 		a.viewBody()
 	})
@@ -1084,6 +1144,19 @@ func (a *App) viewBody() {
 }
 
 // viewScreens draws the screen the window is on.
+// applyWindowTheme is the one place the framework theme is chosen, called
+// from viewScreens before any screen draws: an explicit choice is a single
+// SetTheme, System registers both and mirrors the OS into Dark.
+func (a *App) applyWindowTheme() {
+	// The committed mode is the only truth: the settings draft never previews,
+	// so there is no open-window case to special-case here.
+	if a.themeMode() == "system" {
+		u.Current().SetThemes(theme(false), theme(true))
+	} else {
+		u.Current().SetTheme(theme(a.Dark.Peek()))
+	}
+}
+
 func (a *App) viewScreens() {
 	// TabPanels, the framework's own "structure that follows a signal": it
 	// remakes a branch with the body untracked, so a pane's own reads cannot make
@@ -1091,9 +1164,7 @@ func (a *App) viewScreens() {
 	// it also reads the pane and the counter, so a pane whose data is not a
 	// signal is redrawn when the counter moves.
 	p := paletteFor(a.Dark.Peek())
-	u.Show(func() bool { return a.screen.Get() == screenBootstrap }, func() {
-		a.bootstrapView(p)
-	})
+	a.applyWindowTheme()
 	u.Show(func() bool { return a.screen.Get() == screenInstances }, func() {
 		a.instancesView()
 	})
@@ -1114,6 +1185,9 @@ func (a *App) viewScreens() {
 	// body reads the cell that asks for it, and reading it is what subscribes.
 	u.Dynamic(func() { a.deleteDialog(p) })
 	u.Dynamic(func() { a.clearDialog(p) })
+	// The settings window likewise: global, so the gear in any screen's
+	// topbar reaches it (instancesView draws its own gear too).
+	u.Dynamic(func() { a.settingsWindow(p) })
 	// The wizard is opened from the sidebar's plus on every workspace screen,
 	// so it is mounted globally for the same reason the delete confirmation is:
 	// a dialog that only exists on one screen is a dialog that cannot be used
@@ -1125,21 +1199,6 @@ func (a *App) viewScreens() {
 // rail, the frame list with its inspector, and the status bar.
 func (a *App) workspace() {
 	p := paletteFor(a.Dark.Peek())
-	if a.themeMode() == "system" {
-		u.Current().SetThemes(theme(false), theme(true))
-		// The Dark mirror follows the OS appearance through a Watch, made
-		// once: a write in the view body is what mygo vet reports, and a
-		// mirror made per frame would stack one watcher per frame.
-		if a.Dark != nil && !a.themeSynced {
-			a.themeSynced = true
-			dark := a.Dark
-			u.Watch(func() bool { return u.Current().Theme().Dark }, func(v, _ bool) {
-				dark.Set(v)
-			})
-		}
-	} else {
-		u.Current().SetTheme(theme(a.Dark.Peek()))
-	}
 	// Alma's shape: one sidebar down the whole left edge, holding the lights, the
 	// instances and the panes; the topbar then starts where it ends instead of
 	// running under it. A sidebar that stopped below a full-width topbar left the
@@ -1180,7 +1239,13 @@ func (a *App) workspace() {
 						if a.panel.Get() == panelLedger {
 							return fmt.Sprint(int(panelLedger), "/", a.paneKey())
 						}
-						return fmt.Sprint(int(a.panel.Get()), "/", a.tick.Get())
+						// The width bucket is part of the key: panes that fold
+						// columns/rails at 1280 (objects, commands resident)
+						// must remake when the window crosses the breakpoint,
+						// not only when the frame counter moves. Get subscribes
+						// the memo to size; the bucket keeps remakes at the
+						// crossing instead of per-pixel.
+						return fmt.Sprint(int(a.panel.Get()), "/", a.tick.Get(), "/", sizeBucket1280())
 					}, func(key string) {
 						switch a.panel.Peek() {
 						case panelConnect:
@@ -1219,10 +1284,30 @@ func (a *App) workspace() {
 		a.status(p)
 		a.advancedFilterDialog(p, a.language())
 		// 设置是独立窗口（骨架 §1）：画在整帧之上，盖住主框架。
-		a.settingsWindow(p)
 		// The clock drawer is a sheet on the same layer: the toolbar opens it,
 		// and it holds the C_CS_NA_1 write and read of the open link (S20).
 		a.clockDrawer(p)
+	})
+}
+
+// narrowInspectorCards is the narrow strip's vertical card column: frame
+// content, field parse, command results and selected-object actions in order.
+func (a *App) narrowInspectorCards(p palette, rows []ledger.Row) {
+	row, _, ok := a.pickRow(rows)
+	u.Column().Style(s.Width(s.Percent(100)), s.Background(p.Panel)).Children(func() {
+		if !ok {
+			u.Column().Style(s.Padding(14, 14), s.Gap(4)).Children(func() {
+				u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(
+					s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+				u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			})
+			return
+		}
+		a.inspectorFrame(p, row)
+		a.inspectorResults(p)
+		a.inspectorSession(p, rows)
+		a.inspectorActions(p, row)
 	})
 }
 
@@ -1258,14 +1343,13 @@ func (a *App) narrowInspectorStrip(p palette, rows []ledger.Row) {
 			})
 		})
 		u.Show(func() bool { return a.inspectorOpen.Get() }, func() {
-			// The expanded strip is sized by the window at draw time; the
-			// Show above already re-runs on resize, so a one-shot size read
-			// here is the size of this very frame.
+			// N4=A: expanded is one vertical card column capped at 40% of the
+			// window height with vertical scroll only — never a sideways box.
+			// The Show already re-runs on resize, so this size is this frame's.
 			size := u.Untrack(func() u.Size { return u.Current().Size().Get() })
 			h := size.Height * 0.4
-			w := size.Width
-			u.Box().Style(s.Width(s.Percent(100)), s.Height(h), s.Overflow(s.ScrollBoth)).Children(func() {
-				a.inspectorSized(p, rows, w)
+			u.Box().Style(s.Width(s.Percent(100)), s.Height(h), s.Overflow(s.Scroll)).Children(func() {
+				a.narrowInspectorCards(p, rows)
 			})
 		})
 	})
@@ -1290,7 +1374,7 @@ func (a *App) ledgerPanel(p palette) {
 					a.filterbar(p)
 				})
 				u.Box().TrackScroll(a.ledgerScroll).Style(
-					s.Grow(1), s.Basis(0), s.MinHeight(0), s.Overflow(s.ScrollX),
+					s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)), s.Overflow(s.ScrollX),
 				).Children(func() {
 					a.telegrams(p, rows)
 				})
@@ -1320,22 +1404,23 @@ func (a *App) topbar(p palette) {
 		// the right. Nothing else — the connection's state and its own actions
 		// live in the toolbar below, which is what B owns.
 		a.breadcrumb(p, l)
-		u.Row().Style(s.Grow(1), s.Basis(0))
+		// The spacer gives up its room first (MinWidth 0): at the 1080 minimum
+		// the breadcrumb + three buttons still fit because the gap collapses
+		// before any button does. Help must never silently disappear (B-5);
+		// there is no width at which this row hides it — all three buttons
+		// are NoShrink and the spacer is the only flexing element.
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() {
-			a.Dark.Set(!a.Dark.Peek())
-			a.global.Theme = map[bool]string{true: "dark", false: "light"}[a.Dark.Peek()]
+			a.toggleTheme()
 		})
 		// 骨架 §2: A topbar owns app.help. It says the manual is not
 		// written yet rather than opening nothing: a button that does
 		// nothing is worse than one that says so.
 		//
-		// It appears from helpAt up: at the 1080 minimum the topbar already
-		// carries the breadcrumb and three buttons, and a fourth pushed the row
-		// into scrolling (the shell test found it at 1100 wide).
-		u.Show(func() bool { return u.Current().Size().Get().Width >= helpAt }, func() {
-			a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), func() {
-				a.notice = i18n.T(a.language(), i18n.HelpPending)
-			})
+		// 骨架 §2: help is visible at every width; the topbar row flexes the
+		// breadcrumb spacer before it ever crowds the four icon buttons out.
+		a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), func() {
+			a.notice = i18n.T(a.language(), i18n.HelpPending)
 		})
 		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
 			a.openSettingsWindow()
@@ -1377,17 +1462,20 @@ func (a *App) breadcrumb(p palette, l i18n.Lang) {
 }
 
 // instanceSummary is the status bar's reading of the open instance: the name, the
-// protocol and the port, as the canvas draws it ("RTU-2 · 104 从站 · 2404").
+// protocol and the endpoint, as the canvas draws it ("RTU-2 · 104 从站 · 2404").
+// A 101 row has no port: its endpoint is the device node.
 func instanceSummary(l i18n.Lang, inst *instance.Instance) string {
 	proto := "104"
+	where := fmt.Sprint(inst.Spec.Port)
 	if inst.Spec.Proto == instance.Proto101 {
 		proto = "101"
+		where = inst.Spec.Device
 	}
 	role := i18n.T(l, i18n.InstancesRoleMaster)
 	if inst.Spec.Role == instance.Slave {
 		role = i18n.T(l, i18n.InstancesRoleSlave)
 	}
-	return fmt.Sprintf("%s · %s %s · %d", inst.Spec.Name, proto, role, inst.Spec.Port)
+	return fmt.Sprintf("%s · %s %s · %s", inst.Spec.Name, proto, role, where)
 }
 
 // breadcrumbTail is what the breadcrumb says after the instance: the connection
@@ -1536,15 +1624,22 @@ func (a *App) viewSwitch(p palette, l i18n.Lang) {
 func (a *App) viewChoice() *u.Signal[int] {
 	if a.viewSwitchCell == nil {
 		a.viewSwitchCell = u.NewSignal(a.viewIndex())
-		u.Watch(func() int { return a.viewSwitchCell.Get() }, func(v, prev int) {
-			if v == prev || v < 0 || v >= len(viewTabs) {
-				return
-			}
-			a.panelMovedBy = viewPaneSwitch
-			a.panel.Set(viewTabs[v].id)
-		})
+		// Watch-less by design (see segCell): a watch made here belongs to the
+		// builder effect and may never fire for a press the remake already
+		// consumed. The segmented control's OnChange (parts.go) calls
+		// applyViewChoice directly on the press instead.
 	}
 	return a.viewSwitchCell
+}
+
+// applyViewChoice is the segment press: switch cell -> pane, in the handler.
+func (a *App) applyViewChoice(v int) {
+	if v < 0 || v >= len(viewTabs) {
+		return
+	}
+	a.panelMovedBy = viewPaneSwitch
+	a.panel.Set(viewTabs[v].id)
+	a.bump()
 }
 
 // viewCellSync brings the switch's cell in line with the pane when something
@@ -1600,13 +1695,19 @@ func (a *App) strip(p palette) {
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 		// ActionInterrogate.Hint (S2.3): the wait is stated where the button
 		// that caused it is, so the operator sees the request went out.
-		u.Show(func() bool {
-			waiting, _ := a.progress()
-			return waiting
-		}, func() {
-			u.Text(observableText(l, ObsActionInterrogateHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
-		})
+		// A text binding over the subscribed snapshot, not a Show branch:
+		// Show only rebuilds when its bool flips, and waiting=true survives
+		// the Sent→Confirmed→Done walk, so the hint would freeze on whichever
+		// phase built the branch first. The binding re-reads on every phase
+		// write; an unseen or finished answer draws no text.
+		u.Text(func() string {
+			st := a.phaseState()
+			if !st.seen || st.phase == session.PhaseDone {
+				return ""
+			}
+			return observableText(l, ObsActionInterrogateHint)
+		}).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
 		// The spacer gives up its room first: it is the only element in the bar
 		// with nothing to show, and without a floor of its own the row squeezed
 		// the buttons at the end instead of the gap before them.
@@ -1735,7 +1836,11 @@ func (a *App) interrogateAction(p palette, l i18n.Lang, state session.State) {
 			return
 		}
 		a.setBusy(true)
-		go a.interrogate()
+		// Capture the window context on the frame thread, before the goroutine
+		// exists — the startInstance pattern (instances.go). The run posts to
+		// this window even if a.ctx is later replaced.
+		win := u.Current()
+		go a.interrogateOn(win)
 	})
 }
 
@@ -1887,7 +1992,7 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 	// The fixed columns have a floor: below it the table scrolls sideways
 	// instead of squeezing a column into an ellipsis.
 	const ledgerMinW = colSeq + colTime + colDir + colType + colCause + colCA + colIOA + colLen + 80
-	tbl.Style(s.Grow(1), s.Basis(0), s.MinWidth(ledgerMinW))
+	tbl.Style(s.Width(ledgerMinW), s.MinWidth(ledgerMinW))
 	// The table's choice is the window's: bound to one signal, the row a press
 	// chooses is the row the inspector, the detail page and the firmware view
 	// read, and the table draws the selection from the same value.
@@ -1969,8 +2074,6 @@ func (a *App) ledgerCell(p palette, r ledger.Row, col, place int, last bool) {
 	}
 	switch col {
 	case 0:
-		a.dataCell(p, fmt.Sprint(r.Seq), colSeq)
-	case 1:
 		t := u.Text(r.At.Format("15:04:05.000")).Style(
 			s.Width(colTime), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
@@ -1981,6 +2084,8 @@ func (a *App) ledgerCell(p palette, r ledger.Row, col, place int, last bool) {
 			t.Description(ledgerRowTruncatedID)
 		}
 	case 2:
+		a.dataCell(p, fmt.Sprint(r.Seq), colSeq)
+	case 1:
 		u.Text(r.Dir.String()).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold),
 			s.TextColor(ink), s.SingleLine(true))
@@ -2024,9 +2129,20 @@ func (a *App) typeBadge(p palette, name string) {
 	})
 }
 
+// statusReadout is the shared status-bar readout sentence: window Tx/Rx,
+// errors, ledger occupancy. The workspace status bar and the instances
+// screen footer both draw it, so the two surfaces cannot disagree
+// (designer non-blocking item: instances status regresses to shared口径).
+func (a *App) statusReadout(l i18n.Lang) string {
+	errors, _ := a.resultCounts()
+	return fmt.Sprintf("%s %d / %d · %s %d · %s",
+		i18n.T(l, i18n.StatusTxRx), a.Rows.Tx(), a.Rows.Rx(),
+		i18n.T(l, i18n.StatusErrors), errors,
+		i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity))
+}
+
 func (a *App) status(p palette) {
 	l := a.language()
-	errors, _ := a.resultCounts()
 
 	// The canvas's footer.status: state chip, who this is, the links, the
 	// parameters, then the readouts on the right. Ten sections was a bar that
@@ -2104,10 +2220,7 @@ func (a *App) status(p palette) {
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 		u.Text(func() string {
 			_ = a.tick.Get()
-			return fmt.Sprintf("%s %d / %d · %s %d · %s",
-				i18n.T(l, i18n.StatusTxRx), a.Rows.Tx(), a.Rows.Rx(),
-				i18n.T(l, i18n.StatusErrors), errors,
-				i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity))
+			return a.statusReadout(l)
 		}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 			s.SingleLine(true))
 		// The ceiling's drops (S19.5): only when there are some, because a
@@ -2146,10 +2259,12 @@ func (a *App) statusChip(p palette, ink, bg s.Color, label string) {
 	})
 }
 
-// resultCounts reads the session's lifetime counters. The history is bounded;
-// the status bar must not fall back to zero when it rolls.
+// resultCounts reads the open link's lifetime counters. The history is
+// bounded; the status bar must not fall back to zero when it rolls. It reads
+// link(), not the window's fallback session: with an instance open the two
+// differ, and the fallback's zero read as this instance's clean bill.
 func (a *App) resultCounts() (errors, timeouts uint64) {
-	return a.Sess.ResultCounts()
+	return a.link().ResultCounts()
 }
 
 // stateLabel names a connection state in the window's language. session.State
@@ -2248,7 +2363,9 @@ func (a *App) disconnect() {
 // so the strip can say "waiting for ACT_CON" (S2.3), then "confirmed · receiving"
 // (S2.4), then the object count (S2.5) — the three things that tell an operator
 // the request went out, was taken, and finished.
-func (a *App) interrogate() {
+// interrogateOn runs one interrogation posting to the window captured before
+// the goroutine started, so a window swap mid-answer cannot redirect writes.
+func (a *App) interrogateOn(winCtx *u.Context) {
 	// The flag is the window's, not the request's: whatever way this returns —
 	// an answer, a refusal, a panic in a frame request — the buttons have to
 	// come back.
@@ -2261,32 +2378,35 @@ func (a *App) interrogate() {
 
 	a.mu.Lock()
 	sess := a.link()
+	a.mu.Unlock()
+	// The window context was captured by the launch site before this
+	// goroutine started (see interrogateAction/startInterrogate): every Post
+	// below lands on that window, never on whatever a.ctx later becomes.
+	// One generation per click, minted before the first publish: a late Post
+	// from a previous answer is stale the moment this run exists.
+	gen := a.nextPhaseGen()
 	// The wait starts before the request does: S2.3's line means "the request
 	// went out and nothing has come back", which is true from the click, not
-	// from the first answer frame.
-	a.phase, a.objects, a.phaseSeen = session.PhaseSent, 0, true
+	// from the first answer frame. Published through Post like every other
+	// phase write: this goroutine is not the frame's.
+	a.reachedMu.Lock()
 	a.reached = map[session.Phase]bool{session.PhaseSent: true}
-	a.mu.Unlock()
+	a.reachedMu.Unlock()
+	a.setPhaseOn(winCtx, gen, session.PhaseSent, 0)
 	a.redraw()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	runCtx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 
 	// onPhase runs on the recorder goroutine, not this one. It parks the phase
 	// and asks for a frame; drawing here would read the window from a goroutine
 	// that does not own it.
 	onPhase := func(phase session.Phase, objects int) {
-		a.mu.Lock()
-		a.phase, a.objects = phase, objects
-		if a.reached == nil {
-			a.reached = make(map[session.Phase]bool)
-		}
-		a.reached[phase] = true
-		a.mu.Unlock()
+		a.setPhaseOn(winCtx, gen, phase, objects)
 		a.redraw()
 	}
 
-	took, objects, err := sess.InterrogatePhases(ctx, onPhase)
+	took, objects, err := sess.InterrogatePhases(runCtx, onPhase)
 
 	a.mu.Lock()
 	if err != nil {
@@ -2301,11 +2421,9 @@ func (a *App) interrogate() {
 	// the phase was already hidden before any frame drew it, and the operator
 	// never saw that the interrogation finished. What ends the line is the next
 	// click, not this goroutine finishing.
-	a.phase = session.PhaseDone
-	a.objects = objects
-	a.phaseSeen = true
 	a.setBusy(false)
 	a.mu.Unlock()
+	a.setPhaseOn(winCtx, gen, session.PhaseDone, objects)
 	a.redraw()
 }
 
@@ -2324,7 +2442,8 @@ func (a *App) selCell() *u.Signal[uint64] {
 // frame counter: a table rebuilt every frame loses the focus its keys need, and
 // this key moves only when something the pane draws has actually changed.
 func (a *App) paneKey() string {
-	phase, objects := a.phase, a.objects
+	st := a.phaseState()
+	phase, objects := st.phase, st.count
 	// The counter is read so this runs again: every value below is a plain field,
 	// and a key that reads no signal is a key that never changes. The counter is
 	// divided so the table is remade about once every twenty frames rather than
@@ -2374,20 +2493,23 @@ func (a *App) setChosen(v bool) {
 	a.cmdMu.Unlock()
 }
 
-// stationState reads one instance's station state under stationMu.
+// stationState reads one instance's station state under stationMu. The
+// ruleIOA set is cloned: the returned struct shares the map with the live
+// station, whose goroutine keeps writing it — a caller ranging the set
+// after Unlock races that write (detected under -race). Copy-on-read keeps
+// every reader on a snapshot.
 func (a *App) stationState(id string) stationState {
 	a.stationMu.Lock()
 	defer a.stationMu.Unlock()
-	return a.station[id]
-}
-
-// phaseNow reads the interrogation's phase under the window's lock: a binding
-// runs outside the painter's lock, and the phase is written from the recorder's
-// goroutine.
-func (a *App) phaseNow() (session.Phase, int) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.phase, a.objects
+	st := a.station[id]
+	if st.ruleIOA != nil {
+		cp := make(map[uint32]bool, len(st.ruleIOA))
+		for k, v := range st.ruleIOA {
+			cp[k] = v
+		}
+		st.ruleIOA = cp
+	}
+	return st
 }
 
 // cmdErrNow reads the drawer's refusal under its own lock.

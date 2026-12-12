@@ -99,12 +99,15 @@ func (a *App) loadAgent() {
 	}
 }
 
-// agentRoot is the directory settings and the token live in.
+// agentRoot is the directory settings and the token live in: the same
+// settingsRoot every other writer uses (M2), so the token, settings.json
+// and appearance can never split across two trees.
 func (a *App) agentRoot() (string, bool) {
-	if a.Sets == nil {
+	root := a.settingsRoot()
+	if root == "" {
 		return "", false
 	}
-	return a.Sets.Root(), true
+	return root, true
 }
 
 // startAgent brings the endpoint up. The switch is only left on when it worked:
@@ -218,19 +221,22 @@ func (a *App) regenerateToken() {
 	}
 }
 
-// saveAgent stores the switches. A save that fails is reported in the group: the
-// endpoint may still be running, but the next launch would not know.
+// saveAgent stores the switches through the single locked entry (M2): Load,
+// change only the three MCP fields, Save — so Language/Theme on disk are
+// preserved instead of being reset to zero by a whole-file rewrite. A save
+// that fails is reported in the group: the endpoint may still be running,
+// but the next launch would not know.
 func (a *App) saveAgent() {
 	root, ok := a.agentRoot()
 	if !ok {
 		return
 	}
-	err := config.SaveSettings(root, config.Settings{
-		MCPEnabled: a.agent.on.Get(),
-		MCPAddr:    a.agent.addr.Get(),
-		MCPControl: a.agent.control.Get(),
-	})
-	if err != nil {
+	enabled, addr, control := a.agent.on.Get(), a.agent.addr.Get(), a.agent.control.Get()
+	if _, err := config.UpdateSettings(root, func(s *config.Settings) {
+		s.MCPEnabled = enabled
+		s.MCPAddr = addr
+		s.MCPControl = control
+	}); err != nil {
 		a.agent.fail, a.agent.err = agentTokenFailed, err.Error()
 	}
 }
@@ -442,7 +448,7 @@ func (a *App) agentDialog(p palette, l i18n.Lang) {
 	open := a.agentDialogCell()
 	u.DialogBase(open, func(backdrop, panel u.Element) {
 		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
-		panel.Style(s.Width(520), s.Padding(18, 20), s.Radius(14),
+		panel.Style(s.Width(520), s.Padding(18, 20), s.Radius(cardRadius),
 			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
 			s.Gap(10)).Children(func() {
 			u.Text(i18n.T(l, i18n.MCPConfirm)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))

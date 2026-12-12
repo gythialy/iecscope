@@ -7,6 +7,7 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/session"
@@ -30,9 +31,14 @@ func s14App(t *testing.T) (*App, string) {
 		t.Fatalf("start: %v", err)
 	}
 	a := New(ledger.New(256), session.New(ledger.New(256)), nil, m)
+	// Seed is System now; pin the concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	a.mu.Lock()
 	a.openID.Set(inst.ID)
 	a.sessionFor(inst)
+	// The fixture is a window already inside this station's workspace:
+	// New's resume now opens only a remembered instance, so say it here.
+	a.screen.Set(screenWorkspace)
 	a.mu.Unlock()
 	return a, inst.ID
 }

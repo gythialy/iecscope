@@ -73,6 +73,24 @@ func (k commandKind) typeOf() iec.TypeID {
 	return iec.CICNA1
 }
 
+// kindSegIndex is the segment index for a kind, clamped to the list.
+func kindSegIndex(k commandKind) int {
+	for i, c := range commandKinds {
+		if c.id == k {
+			return i
+		}
+	}
+	return 0
+}
+
+// kindAtSeg is the kind at a segment index, clamped to the default family.
+func kindAtSeg(i int) commandKind {
+	if i < 0 || i >= len(commandKinds) {
+		return defaultCommandKind()
+	}
+	return commandKinds[i].id
+}
+
 // label names the command in the window's language. The name is what the result
 // list reports back, so it is drawn as text rather than kept as a key.
 func (k commandKind) label(l i18n.Lang) string {
@@ -108,12 +126,16 @@ func (k commandKind) allowSBE() bool {
 // but not the wire: the process commands above, the counter interrogation of F4.7
 // and the parameter operations of F4.8.
 type commandForm struct {
-	kind  commandKind
-	ioa   string
-	value string
-	sbe   bool
-	on    bool
-	err   string
+	kind commandKind
+	// kindSeg is the kind picker's segment index into commandKinds. The
+	// picker is a segmented control (Workspace-A revised board): kind is
+	// derived from it, and the drawer's kindForType writes both.
+	kindSeg int
+	ioa     string
+	value   string
+	sbe     bool
+	on      bool
+	err     string
 
 	// The drawer (S3.2–S3.5) is the one-command overlay a point row opens. open
 	// says it is on screen; selected is the SBE gate — the station confirmed the
@@ -212,21 +234,22 @@ func (a *App) counterSection(p palette) {
 		})
 		u.Row().Style(s.Height(fieldHeight), s.NoShrink(true), s.Width(s.Percent(100)),
 			s.Gap(8), s.Align(s.Center)).Children(func() {
-			// Toggle, not ToggleBase: the base is a bare box with no content of its
-			// own, so a label set on it names a control with nothing to press.
-			u.Toggle(a.boolCell(&a.cmd.counterFreeze, "counter.freeze"),
-				i18n.T(l, i18n.CounterFreeze)).Style(s.NoShrink(true))
+			// Switches, not Toggles: a Toggle stretches to its row's width
+			// and reads as a long bar; a Switch is the compact on/off the
+			// agent section already uses, with its word beside it.
+			freezeCell := a.boolCell(&a.cmd.counterFreeze, "counter.freeze")
+			resetCell := a.boolCell(&a.cmd.counterReset, "counter.reset")
+			u.Switch(freezeCell, i18n.T(l, i18n.CounterFreeze)).Style(s.NoShrink(true))
+			u.Text(i18n.T(l, i18n.CounterFreeze)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Width(10), s.NoShrink(true))
-			u.Toggle(a.boolCell(&a.cmd.counterReset, "counter.reset"),
-				i18n.T(l, i18n.CounterReset)).Style(s.NoShrink(true))
+			u.Switch(resetCell, i18n.T(l, i18n.CounterReset)).Style(s.NoShrink(true))
+			u.Text(i18n.T(l, i18n.CounterReset)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			// Dynamic: the qualifier is computed from the form's fields, and v1 does
 			// not re-run the pane's body when one of them changes, so the text is
 			// the thing that has to be remade.
 			// The qualifier follows the three switches beside it, so the text is a
 			// binding over their cells: a text built here would be frozen at what
 			// the form held when the pane was first made.
-			freezeCell := a.boolCell(&a.cmd.counterFreeze, "counter.freeze")
-			resetCell := a.boolCell(&a.cmd.counterReset, "counter.reset")
 			u.Text(func() string {
 				q, err := session.NewCounterQCC(a.cmd.counterGroup, freezeCell.Get(), resetCell.Get())
 				if err != nil {
@@ -237,6 +260,7 @@ func (a *App) counterSection(p palette) {
 		})
 		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 			send := btn(i18n.T(l, i18n.ActionSendCounter)).Style(s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Sunken))
+			send.Disabled(func() bool { return a.commandNotReady() })
 			send.OnClick(func() {
 				if a.busy {
 					return
@@ -244,9 +268,9 @@ func (a *App) counterSection(p palette) {
 				a.setBusy(true)
 				go a.sendCounter()
 			})
-			u.Text(i18n.T(l, i18n.CounterFreezeNote)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		})
+		u.Text(i18n.T(l, i18n.CounterFreezeNote)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 		// The fold, newest value per address: the result list holds the line of each
 		// answer, this holds what the session knows now.
@@ -366,10 +390,11 @@ func (a *App) parameterSection(p palette) {
 				session.ParameterRead, session.ParameterSet, session.ParameterActivate,
 			} {
 				b := btn(func() string {
+					label := resultKind(l, op.String())
 					if session.ParameterOp(a.cmd.paramOpCell.Get()) == op {
-						return "· " + op.String()
+						return "· " + label
 					}
-					return op.String()
+					return label
 				}).Style(s.NoShrink(true))
 				b.OnClick(func() {
 					a.cmd.paramOpCell.Set(int(op))
@@ -429,6 +454,7 @@ func (a *App) parameterSection(p palette) {
 
 		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 			send := btn(i18n.T(l, i18n.ActionSendParam)).Style(s.NoShrink(true), s.TextColor(p.Text), s.Background(p.Sunken))
+			send.Disabled(func() bool { return a.commandNotReady() })
 			send.OnClick(func() {
 				if a.busy {
 					return
@@ -532,10 +558,16 @@ func sbeLabel(l i18n.Lang, sbe bool) string {
 // the notice in the status bar. A press with no answer is visible where it
 // happened rather than one pane over.
 func (a *App) resultsTable(p palette) {
+	a.resultsTableSized(p, residentWide)
+}
+
+// resultsTableSized is resultsTable at a caller-chosen width: the narrow
+// commands strip reuses the same table full-width below the form.
+func (a *App) resultsTableSized(p palette, width float32) {
 	l := a.language()
 	rows := a.Rows.Snapshot()
 	u.Column().Style(
-		s.Width(residentWide), s.NoShrink(true), s.Height(s.Percent(100)),
+		s.Width(width), s.NoShrink(true), s.Height(s.Percent(100)),
 		s.MinHeight(0),
 		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
 	).Children(func() {

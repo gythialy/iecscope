@@ -30,6 +30,8 @@ func agentApp(t *testing.T) *App {
 		t.Fatalf("config: %v", err)
 	}
 	app := New(ledger.New(64), session.New(ledger.New(64)), sets, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	t.Cleanup(func() {
 		app.mu.Lock()
 		defer app.mu.Unlock()

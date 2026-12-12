@@ -39,6 +39,8 @@ func s22SettingsApp(t *testing.T) (*App, *config.Store) {
 	rows := ledger.New(256)
 	sess := session.New(rows)
 	app := New(rows, sess, sets, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.screen.Set(screenWorkspace)
 	app.refreshSets()
 	t.Cleanup(func() { _ = sess.Disconnect(context.WithoutCancel(t.Context())) })
@@ -245,6 +247,8 @@ func TestProfileSetSurvivesRestart(t *testing.T) {
 	rows := ledger.New(256)
 	sess := session.New(rows)
 	a := New(rows, sess, sets, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
 	a.refreshSets()
 	t.Cleanup(func() { _ = sess.Disconnect(context.WithoutCancel(t.Context())) })

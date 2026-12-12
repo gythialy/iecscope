@@ -310,7 +310,7 @@ func TestInterrogateShowsPending(t *testing.T) {
 	// The click set the sent milestone before the request went out; a station
 	// answering in microseconds must not be able to hide it.
 	app.mu.Lock()
-	sent := app.reached[session.PhaseSent]
+	sent := app.reachedPhase(session.PhaseSent)
 	app.mu.Unlock()
 	if !sent {
 		t.Fatalf("the window never recorded the sent milestone (contract step S2.3):\n%s", strings.Join(tt.Texts(), "\n"))
@@ -320,9 +320,7 @@ func TestInterrogateShowsPending(t *testing.T) {
 	// ledger is the view this assertion is about — the window opens on 命令.
 	// Set outside the lock: a signal's Set runs what reads it.
 	app.panel.Set(panelLedger)
-	app.mu.Lock()
-	app.phase, app.phaseSeen = session.PhaseSent, true
-	app.mu.Unlock()
+	app.phaseSeq.Set(phaseState{phase: session.PhaseSent, seen: true})
 	want := observableText(i18n.Default, ObsActionInterrogateHint)
 	tt.Frame()
 	if !tt.HasText(want) {
@@ -373,14 +371,11 @@ func TestInterrogateAckThenObjects(t *testing.T) {
 	// is the step's subject — a station that answered was confirmed — and the
 	// second proves the line exists rather than only the flag.
 	waitFrame(t, tt, "the answer to finish", func() bool {
-		app.mu.Lock()
-		defer app.mu.Unlock()
-		return app.phaseSeen && app.phase == session.PhaseDone
+		st := app.phaseState()
+		return st.seen && st.phase == session.PhaseDone
 	})
 
-	app.mu.Lock()
-	confirmed := app.reached[session.PhaseConfirmed]
-	app.mu.Unlock()
+	confirmed := app.reachedPhase(session.PhaseConfirmed)
 	if !confirmed {
 		t.Fatalf("the window never reached ACT_CON (contract step S2.4):\n%s", strings.Join(tt.Texts(), "\n"))
 	}
@@ -388,9 +383,7 @@ func TestInterrogateAckThenObjects(t *testing.T) {
 	// The line itself: drawn by the points pane, from the same catalogue key the
 	// confirmed phase uses. Asserting it here is what keeps the flag from being
 	// the only proof.
-	app.mu.Lock()
-	app.phase = session.PhaseConfirmed
-	app.mu.Unlock()
+	app.phaseSeq.Set(phaseState{phase: session.PhaseConfirmed, seen: true})
 	want := observableText(i18n.Default, ObsInterrogateState)
 	if !tt.HasText(want) {
 		tt.Frame()

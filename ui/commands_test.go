@@ -64,3 +64,23 @@ func TestCommandsPaneCountersAndParameters(t *testing.T) {
 		}
 	}
 }
+
+// TestCounterAndParameterSendDisabledUntilReady is F4.7/F4.8: both send
+// buttons share commandNotReady with the main send button — dead until the
+// link is Ready, alive after.
+func TestCounterAndParameterSendDisabledUntilReady(t *testing.T) {
+	a := builderApp()
+	p := paletteFor(false)
+	tt := u.NewTester(paneFrame(a, func() { a.commandsPanel(p) }), 1440, 900)
+	tt.Frame()
+
+	for _, label := range []string{"发计数器", "发参数"} {
+		info, ok := access(t, tt, label)
+		if !ok {
+			t.Fatalf("%q is not drawn:\n%s", label, strings.Join(tt.Texts(), "\n"))
+		}
+		if !info.Disabled {
+			t.Fatalf("%q is pressable while the link is not Ready", label)
+		}
+	}
+}

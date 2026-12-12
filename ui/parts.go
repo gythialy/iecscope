@@ -84,10 +84,6 @@ func (a *App) segmentedKey(p palette, selected *int, key, label string, labels .
 	return a.segmentedImpl(p, selected, key, label, labels...)
 }
 
-func (a *App) segmented(p palette, selected *int, label string, labels ...string) u.Element {
-	return a.segmentedImpl(p, selected, label, label, labels...)
-}
-
 func (a *App) segmentedImpl(p palette, selected *int, key, label string, labels ...string) u.Element {
 	// v1's segmented control takes a signal, not a pointer: the bridge keeps the
 	// caller's *int as the truth and copies the choice back on every change.
@@ -95,7 +91,7 @@ func (a *App) segmentedImpl(p palette, selected *int, key, label string, labels 
 	// happens on the next read, not through a watch — a watch registered here
 	// would be registered again every time the body runs.
 	cell := a.segCell(selected, key)
-	return a.segmentedOnCell(p, cell, *selected, label, labels...)
+	return a.segmentedOnCellKey(p, cell, *selected, label, key, labels...)
 }
 
 // segmentedSignal is segmented over a cell the caller made and keeps.
@@ -104,6 +100,10 @@ func (a *App) segmentedSignal(p palette, cell *u.Signal[int], label string, labe
 }
 
 func (a *App) segmentedOnCell(p palette, cell *u.Signal[int], chosenIndex int, label string, labels ...string) u.Element {
+	return a.segmentedOnCellKey(p, cell, chosenIndex, label, "", labels...)
+}
+
+func (a *App) segmentedOnCellKey(p palette, cell *u.Signal[int], chosenIndex int, label, key string, labels ...string) u.Element {
 	seg := u.SegmentedBase(cell)
 	// The group carries the control's name; each segment carries its own word as
 	// its accessible name, which is what makes a step able to find one.
@@ -137,6 +137,18 @@ func (a *App) segmentedOnCell(p palette, cell *u.Signal[int], chosenIndex int, l
 					t.Style(s.TextColor(p.TextMuted))
 				}
 			})
+		}
+	})
+	// The press itself, not an effect: OnChange runs as the widget sets the
+	// cell from the user's input, so hooks (and the view switch) fire on the
+	// press even when an effect would be gated or already torn down.
+	seg.Group.OnChange(func() {
+		v := cell.Peek()
+		if h := a.segHooks[key]; h != nil {
+			h(v)
+		}
+		if key == "" {
+			a.applyViewChoice(v)
 		}
 	})
 	return seg.Group

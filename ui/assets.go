@@ -15,7 +15,6 @@ import (
 // assetsScreen is the library.
 func (a *App) assetsScreen() {
 	p := paletteFor(a.Dark.Peek())
-	u.Current().SetTheme(theme(a.Dark.Peek()))
 	u.Column().Style(s.Height(s.Percent(100)), s.Width(s.Percent(100)),
 		s.Background(p.Surface), s.Gap(0)).Children(func() {
 		entries := a.datasets.Entries()
@@ -33,11 +32,6 @@ func (a *App) assetsTopbar(p palette, l i18n.Lang, count int) {
 		s.Background(p.Panel),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(14), s.Align(s.Center)).Children(func() {
-		back := btn(i18n.T(l, i18n.ActionBack)).Style(s.NoShrink(true))
-		back.OnClick(func() {
-			a.screen.Set(screenInstances)
-		})
-
 		u.Text(i18n.T(l, i18n.PageAssets)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Text(i18n.Tf(l, i18n.AssetsCount, count)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		u.Row().Style(s.Grow(1), s.Basis(0))

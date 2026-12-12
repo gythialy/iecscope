@@ -14,11 +14,6 @@
   .pthead{display:flex;align-items:center;gap:8px;height:36px;flex:0 0 auto;white-space:nowrap;
           padding:0 12px;border-bottom:1px solid var(--line);background:var(--surface);}
   .pthead b{font-size:var(--fs-sm);font-weight:700;}
-  .pthead + .bulkbar{display:flex;align-items:center;gap:8px;height:38px;flex:0 0 auto;
-           padding:0 12px;background:var(--accent-bg);border-bottom:1px solid var(--line);}
-  .bulkbar .bk{font-size:11px;color:var(--accent-text);}
-  .bulkbar .bk b{font-weight:700;}
-  .bulkbar .sp{flex:1 1 auto;}
   .pts{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;}
   .pts table{flex:0 0 auto;}
   /* 「未在点表中」分组：规格 F5.5 要求站上多出的 IOA 必须归组计数，不能静默丢弃 */
@@ -165,85 +160,68 @@
             <span style="flex:1 1 auto"></span><span class="field" style="width:140px;height:26px"><span class="v mono">搜 IOA</span></span>
             <span class="n mono">14 行</span>
           </div>
-          <div class="bulkbar"><span class="bk"><b>2</b> 已选</span><span style="flex:1 1 auto"></span>
-            <span class="pill">强制</span><span class="pill">下发</span><span class="pill">清除</span></div>
-          <div class="pts">
+                    <div class="pts">
             <table>
               <thead><tr>
-                <th class="nw" style="width:28px"></th>
                 <th>名称</th><th class="nw">IOA</th><th class="nw">类型</th>
                 <th class="nw num">值</th><th class="nw">来源</th>
                 <th class="nw">品质</th><th class="nw">时标</th>
                 <th class="nw">COT</th><th class="nw num">更新</th>
               </tr></thead>
               <tbody>
-                <tr><td class="nw"><span class="cb on"></span></td>
-                  <td>母线电压</td><td class="mono nw">2001</td><td class="mono nw">NA_1</td>
+                <tr><td>母线电压</td><td class="mono nw">2001</td><td class="mono nw">NA_1</td>
                   <td class="mono nw num">12.48</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:24:31.512</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">3</td></tr>
-                <tr><td class="nw"><span class="cb on"></span></td>
-                  <td>母线电压 B</td><td class="mono nw">2002</td><td class="mono nw">NA_1</td>
+                <tr><td>母线电压 B</td><td class="mono nw">2002</td><td class="mono nw">NA_1</td>
                   <td class="mono nw num">12.51</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:24:31.512</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">3</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>有功功率</td><td class="mono nw">2003</td><td class="mono nw">NC_1</td>
+                <tr><td>有功功率</td><td class="mono nw">2003</td><td class="mono nw">NC_1</td>
                   <td class="mono nw num">-1204</td><td>总召</td>
                   <td class="mono nw">NT</td><td class="mono nw">10:25:12.004</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">2</td></tr>
-                <tr class="sel"><td class="nw"><span class="cb"></span></td>
-                  <td>无功功率</td><td class="mono nw">2004</td><td class="mono nw">NC_1</td>
+                <tr class="sel"><td>无功功率</td><td class="mono nw">2004</td><td class="mono nw">NC_1</td>
                   <td class="mono nw num">0.00</td><td>规则</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.006</td>
                   <td class="mono nw">周期 1</td><td class="mono nw num">48</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>油温</td><td class="mono nw">2005</td><td class="mono nw">NB_1</td>
+                <tr><td>油温</td><td class="mono nw">2005</td><td class="mono nw">NB_1</td>
                   <td class="mono nw num">12.48</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.010</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">2</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>绕组温度</td><td class="mono nw">2006</td><td class="mono nw">NB_1</td>
+                <tr><td>绕组温度</td><td class="mono nw">2006</td><td class="mono nw">NB_1</td>
                   <td class="mono nw num" style="color:var(--text-2)">—</td><td style="color:var(--text-2)">—</td>
                   <td class="mono nw">—</td><td class="mono nw">—</td>
                   <td class="mono nw">—</td><td class="mono nw num">0</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>频率</td><td class="mono nw">2007</td><td class="mono nw">NB_1</td>
+                <tr><td>频率</td><td class="mono nw">2007</td><td class="mono nw">NB_1</td>
                   <td class="mono nw num">51.20</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.010</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">1</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>功率因数</td><td class="mono nw">2008</td><td class="mono nw">NB_1</td>
+                <tr><td>功率因数</td><td class="mono nw">2008</td><td class="mono nw">NB_1</td>
                   <td class="mono nw num">0.98</td><td>规则</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.012</td>
                   <td class="mono nw">周期 3</td><td class="mono nw num">36</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>档位</td><td class="mono nw">2009</td><td class="mono nw">NC_1</td>
+                <tr><td>档位</td><td class="mono nw">2009</td><td class="mono nw">NC_1</td>
                   <td class="mono nw num">3</td><td>强制</td>
                   <td class="mono nw">SB</td><td class="mono nw">10:25:12.014</td>
                   <td class="mono nw">强制 6</td><td class="mono nw num">1</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>无功设定</td><td class="mono nw">2010</td><td class="mono nw">NC_1</td>
+                <tr><td>无功设定</td><td class="mono nw">2010</td><td class="mono nw">NC_1</td>
                   <td class="mono nw num">0.00</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.016</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">1</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>母联电压</td><td class="mono nw">2011</td><td class="mono nw">NA_1</td>
+                <tr><td>母联电压</td><td class="mono nw">2011</td><td class="mono nw">NA_1</td>
                   <td class="mono nw num">12.50</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.018</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">1</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>备用进线</td><td class="mono nw">2012</td><td class="mono nw">NA_1</td>
+                <tr><td>备用进线</td><td class="mono nw">2012</td><td class="mono nw">NA_1</td>
                   <td class="mono nw num">12.49</td><td>总召</td>
                   <td class="mono nw">—</td><td class="mono nw">10:25:12.020</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">1</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>相角</td><td class="mono nw">2013</td><td class="mono nw">NC_1</td>
+                <tr><td>相角</td><td class="mono nw">2013</td><td class="mono nw">NC_1</td>
                   <td class="mono nw num">-87</td><td>总召</td>
                   <td class="mono nw">NT|IV</td><td class="mono nw">10:25:12.022</td>
                   <td class="mono nw">周期 20</td><td class="mono nw num">1</td></tr>
-                <tr><td class="nw"><span class="cb"></span></td>
-                  <td>谐波 THD</td><td class="mono nw">2014</td><td class="mono nw">NB_1</td>
+                <tr><td>谐波 THD</td><td class="mono nw">2014</td><td class="mono nw">NB_1</td>
                   <td class="mono nw num" style="color:var(--text-2)">—</td><td style="color:var(--text-2)">—</td>
                   <td class="mono nw">—</td><td class="mono nw">—</td>
                   <td class="mono nw">—</td><td class="mono nw num">0</td></tr>

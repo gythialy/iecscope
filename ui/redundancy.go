@@ -75,7 +75,7 @@ func (a *App) redundancyPanel(p palette) {
 			redField(p, i18n.T(l, i18n.FieldSecondary), a.textCell(&a.red.secondary, "red.secondary"))
 			redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.red.ca, "red.ca"))
 
-			segmentedIndex(a, p, i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
+			segmentedIndex(a, p, "red.mode", i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
 				[]string{i18n.T(l, i18n.StandbyCold), i18n.T(l, i18n.StandbyWarm)})
 			redField(p, i18n.T(l, i18n.FieldWindow), a.textCell(&a.red.window, "red.window"))
 			redField(p, i18n.T(l, i18n.FieldAntiFlap), a.textCell(&a.red.antiFlap, "red.antiFlap"))
@@ -116,7 +116,10 @@ func (a *App) redundancyPanel(p palette) {
 						return
 					}
 					a.setBusy(true)
-					go a.interrogate()
+					// Captured on the frame thread before the goroutine
+					// exists, as in interrogateAction.
+					win := u.Current()
+					go a.interrogateOn(win)
 				})
 				closeDual := btn(i18n.T(l, i18n.ActionDisconnect)).Style(s.NoShrink(true))
 				closeDual.OnClick(func() {
@@ -479,10 +482,10 @@ func redField(p palette, label string, value *u.Signal[string]) {
 // segmentedIndex is a labelled segmented control whose value is its index, in
 // the 30px rows this pane uses. The settings sheet has its own row shape; this
 // one stays with the pane that still draws a flat form.
-func segmentedIndex(a *App, p palette, label string, value *int, labels []string) {
+func segmentedIndex(a *App, p palette, key, label string, value *int, labels []string) {
 	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		u.Text(label).Style(s.Width(120), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		a.segmented(p, value, label, labels...)
+		a.segmentedKey(p, value, key, label, labels...)
 	})
 }
