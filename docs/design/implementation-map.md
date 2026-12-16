@@ -28,9 +28,9 @@ status: mapped
 | pane.body | `ui/comp_surface.go#paneBody` | widget | default | TestContractGeometry, TestComponentBoundary |
 | band.filter | `ui/comp_surface.go#filterBand` | widget | default | TestContractGeometry, TestComponentBoundary |
 | band.head | `ui/comp_surface.go#headBand` | widget | default | TestContractGeometry, TestComponentBoundary |
-| field.input | `ui/comp_surface.go#fieldInput` | widget | default, focused, error | TestContractGeometry, TestComponentBoundary |
-| row.form | `ui/comp_surface.go#formRow` | widget | default | TestContractGeometry, TestComponentBoundary |
-| row.side | `ui/comp_surface.go#sideRow` | widget | default, hover, selected | TestContractGeometry, TestComponentBoundary |
+| field.input | `ui/comp_row.go#fieldInput` | widget | default, focused, error | TestContractGeometry, TestComponentBoundary |
+| row.form | `ui/comp_row.go#formRow` | widget | default | TestContractGeometry, TestComponentBoundary |
+| row.side | `ui/comp_row.go#sideRow` | widget | default, hover, selected | TestContractGeometry, TestComponentBoundary |
 | menu.panel | `ui/comp_menu.go#menuPanelStyle` | widget | default | TestContractGeometry, TestComponentBoundary |
 | menu.item | `ui/comp_menu.go#menuItemOf` | widget | default, hover, focus | TestContractGeometry, TestComponentBoundary |
 
