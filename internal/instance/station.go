@@ -110,7 +110,8 @@ func openStation(ctx context.Context, spec Spec, observe func() func(OutstationE
 
 // defaultPoints is what a slave answers with before the operator has a table of
 // their own: three single points, one per interrogation group, so a master that
-// asks for something gets something.
+// asks for something gets something. Overview's “3 点” counts this configured
+// table; the objects page counts observed rows instead, so both numbers stand.
 func defaultPoints() []sim.Point {
 	return []sim.Point{
 		{IOA: 1001, Kind: gstation.KindSingle, Value: &iec.SinglePoint{IOA: 1001, Val: true}, Group: 1},

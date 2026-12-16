@@ -29,9 +29,7 @@ const (
 	sidebarWidth        = 240 // 画布的默认宽度（骨架 §2）
 	sidebarMin          = 200 // 再窄实例名 + 端点会折行
 	sidebarMax          = 400 // 再宽工作区压不出一列点表
-	sidebarGroupHeight  = 28
 	sidebarLightsHeight = 38
-	sidebarActionSize   = 22
 )
 
 // sidebarState is what the list reads once per rebuild: which instance is open,
@@ -44,12 +42,10 @@ type sidebarState struct {
 
 func (a *App) sidebar(p palette) {
 	l := a.language()
-	u.Column().Style(
-		s.Height(s.Percent(100)), s.MinHeight(0), s.MinWidth(0),
+	sunkenPane(p, s.MinHeight(0), s.MinWidth(0),
 		// The canvas's --sidebar-bg: --surface-2, one step below the page. The
 		// three grounds are 侧栏 < 内容 < 卡片, and a sidebar painted with the
 		// card's own white loses the first of them.
-		s.Background(p.Sunken),
 		s.Padding(0, 8, 8, 0),
 	).Children(func() {
 		a.sidebarTop(p)
@@ -73,14 +69,11 @@ func (a *App) sidebarAssets(p palette, l i18n.Lang) {
 	label := i18n.T(l, i18n.PageAssets)
 	// The accessible name is the observable's text, so the id a step watches
 	// stays on the control that draws it after the move out of the topbar.
-	row := u.ButtonBase().Label(observableText(l, ObsActionAssets)).Tooltip(label).Style(
-		s.Height(rowHeight), s.Width(s.Percent(100)), s.NoShrink(true),
-		s.Radius(fieldRadius), s.Padding(0, 8), s.Gap(6), s.Align(s.Center),
-		s.Hover(s.Background(p.Pressed)))
+	row := sideEntry(p, observableText(l, ObsActionAssets),
+		s.Width(s.Percent(100)), s.NoShrink(true)).Tooltip(label)
 	row.OnClick(func() { a.screen.Set(screenAssets) })
 	row.Children(func() {
-		u.Icon(iconFolder).Style(
-			s.Width(15), s.Height(15), s.NoShrink(true), s.TextColor(p.TextMuted))
+		navIcon(iconFolder, p.TextMuted, s.NoShrink(true))
 		u.Text(label).Style(
 			s.FontSize(typeData), s.SingleLine(true), s.TextColor(p.TextMuted))
 	})
@@ -91,7 +84,7 @@ func (a *App) sidebarAssets(p palette, l i18n.Lang) {
 // them (Workspace-A: .side-top > .lights + .brand).
 func (a *App) sidebarTop(p palette) {
 	bar := u.Current().TitleBar().Peek()
-	u.Row().Style(s.Height(max(sidebarLightsHeight, bar.Height)),
+	lightsRow(bar.Height,
 		s.Width(s.Percent(100)), s.NoShrink(true),
 		// Padding(top, right, bottom, left): the lights' room is the LEFT inset.
 		s.Padding(0, 12, 0, titleBarLeft(bar)),
@@ -105,8 +98,7 @@ func (a *App) sidebarTop(p palette) {
 // instead of opening a wizard whose save would be refused (F12.3, S14).
 func (a *App) sidebarHead(p palette, l i18n.Lang) {
 	list := a.instanceListCell()
-	u.Row().Style(s.Height(sidebarGroupHeight), s.Width(s.Percent(100)),
-		s.NoShrink(true), s.Padding(0, 6), s.Gap(6), s.Align(s.Center)).Children(func() {
+	navGroupRow(s.NoShrink(true), s.Padding(0, 6), s.Gap(6), s.Align(s.Center)).Children(func() {
 		u.Text(i18n.T(l, i18n.InstancesTitle)).Style(
 			s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.TextMuted),
 			s.NoShrink(true))
@@ -125,9 +117,8 @@ func (a *App) sidebarHead(p palette, l i18n.Lang) {
 // sidebarNewButton is the plus. Bindings, not an if: the view runs once, so a
 // plain check would decide the ceiling at the count the window opened with.
 func (a *App) sidebarNewButton(p palette, l i18n.Lang, list *u.Signal[[]*instance.Instance]) {
-	b := u.ButtonBase().Label(i18n.T(l, i18n.ActionCreate)).
-		Style(s.Width(20), s.Height(20), s.NoShrink(true), s.Radius(4),
-			s.Justify(s.Center), s.Align(s.Center)).
+	b := squareButton(20).
+		Label(i18n.T(l, i18n.ActionCreate)).
 		Disabled(func() bool { return len(list.Get()) >= a.instances.Ceiling() }).
 		Tooltip(func() string {
 			if len(list.Get()) >= a.instances.Ceiling() {
@@ -167,19 +158,11 @@ func (a *App) sidebarList(p palette, l i18n.Lang) {
 func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sidebarState) {
 	chosen := st.open == inst.ID
 
-	row := u.ButtonBase().Label(inst.Spec.Name).Tooltip(a.treeDetail(l, inst)).
-		Style(s.Height(rowHeight), s.Width(s.Percent(100)), s.Radius(fieldRadius),
-			s.Padding(0, 8), s.Gap(6), s.Align(s.Center),
-			// The actions are laid over the row's end, as the board's
-			// absolutely placed .row-act is.
-			s.Position(s.Relative),
-			s.Dynamic(func() s.Attr {
-				if chosen {
-					return s.Background(p.Selection)
-				}
-				return s.Background(s.Transparent)
-			}),
-			s.Hover(s.Background(p.Pressed)))
+	row := sideRow(p, inst.Spec.Name, chosen,
+		s.Width(s.Percent(100)),
+		// The actions are laid over the row's end, as the board's
+		// absolutely placed .row-act is.
+		s.Position(s.Relative)).Tooltip(a.treeDetail(l, inst))
 	// A group, not a tab: a tab exposes its label as its whole readable
 	// content, so the row's own action buttons never reached the access tree.
 	// The selected state is a binding, not an if: the row is made once per
@@ -212,8 +195,8 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 	}
 
 	row.Children(func() {
-		// The canvas's tree row: a twist, the folder (or two-card) glyph, the
-		// state dot, then the name with the meta line at the other end
+		// The canvas's tree row: a twist, the folder (or two-card) glyph, then
+		// the name with the meta line at the other end
 		// (Workspace-A: .side-item > .twist + .fold-ico + .lines).
 		twistStyle := []s.Attr{
 			s.Width(10), s.NoShrink(true), s.FontSize(9),
@@ -225,35 +208,33 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 			twistStyle = append(twistStyle, s.Opacity(0))
 		}
 		u.Text("▾").Style(twistStyle...)
-		u.Row().Style(s.Width(15), s.Height(15), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			icon := iconFolder
-			if inst.Spec.Role != instance.Slave {
-				icon = iconClient
-			}
-			u.Icon(icon).Style(s.Width(15), s.Height(15), s.TextColor(p.TextMuted))
-		})
-		u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(3),
-			s.Background(instanceInk(inst, p)))
-		u.Text(inst.Spec.Name).Style(s.Grow(1), s.Basis(0), s.MinWidth(0),
-			s.FontSize(typeData), s.FontWeight(s.Bold),
-			s.SingleLine(true), s.Ellipsis("…"),
-			s.Dynamic(func() s.Attr {
-				if chosen {
-					return s.TextColor(p.Accent)
-				}
-				return s.TextColor(p.Text)
-			}))
-		// SidebarRow.Meta (S14.4) is this line: it yields to the actions,
-		// which cannot both fit in a 30px row. The id goes on a wrapper, not
-		// on the Text: a Label replaces what a leaf draws, and on a Text that
-		// is the line itself.
-		meta := u.Row().Style(s.NoShrink(true), s.MaxWidth(s.Percent(55)),
-			s.GroupHover(s.Invisible(true)), s.GroupFocusWithin(s.Invisible(true)))
-		meta.Tooltip(ObsSidebarRowMeta)
-		meta.Children(func() {
-			u.Text(a.treeDetail(l, inst)).Style(s.FontSize(typeHint),
-				s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
+		icon := iconFolder
+		if inst.Spec.Role != instance.Slave {
+			icon = iconClient
+		}
+		iconBox(icon, p.TextMuted)
+		u.Row().Style(s.Align(s.Baseline), s.Gap(8), s.MinWidth(0),
+			s.MarginLeft(s.AutoMargin), s.Grow(1), s.Basis(0)).Children(func() {
+			u.Text(inst.Spec.Name).Style(s.NoShrink(true),
+				s.FontSize(typeName), s.FontWeight(s.Semibold),
+				s.SingleLine(true), s.Ellipsis("…"),
+				s.Dynamic(func() s.Attr {
+					if chosen {
+						return s.TextColor(p.Accent)
+					}
+					return s.TextColor(p.Text)
+				}))
+			// SidebarRow.Meta (S14.4) is this line: it yields to the actions,
+			// which cannot both fit in a 30px row. The id goes on a wrapper, not
+			// on the Text: a Label replaces what a leaf draws, and on a Text that
+			// is the line itself.
+			meta := u.Row().Style(s.NoShrink(true), s.MarginLeft(s.AutoMargin),
+				s.GroupHover(s.Invisible(true)), s.GroupFocusWithin(s.Invisible(true)))
+			meta.Tooltip(ObsSidebarRowMeta)
+			meta.Children(func() {
+				u.Text(a.treeDetail(l, inst)).Style(s.FontSize(typeHint),
+					s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
+			})
 		})
 		a.sidebarInstanceActions(p, l, inst)
 	})
@@ -263,8 +244,7 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 		// SidebarRow.ContextMenu (S14.5) is this popup: the step asks whether
 		// the menu is open, and the popup exists only while it is.
 		panel.Label(ObsSidebarRowContextMenu)
-		panel.Style(s.Padding(4), s.Radius(8), s.Background(p.Panel),
-			s.BorderWidth(1), s.BorderColor(p.Hairline))
+		panel.Style(menuPanelStyle(p)...)
 		a.instanceMenuItems(p, l, parts, inst)
 	})
 
@@ -286,67 +266,48 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 // keyboard is in it (S14.1–3): start or stop, and delete. Icon buttons with a
 // tooltip, because a 30px row fits two 22px squares and not two words.
 func (a *App) sidebarInstanceActions(p palette, l i18n.Lang, inst *instance.Instance) {
-	u.Row().Style(
+	hoverActionsRail(
 		s.Position(s.Absolute), s.Right(4), s.Top(0), s.Bottom(0),
-		s.Width(46), s.NoShrink(true), s.Gap(1), s.Align(s.Center),
-		s.Invisible(true),
-		s.GroupHover(s.Invisible(false)), s.GroupFocusWithin(s.Invisible(false)),
 	).Tooltip(ObsSidebarRowHoverActions).Children(func() {
 		label := instanceActionLabel(l, inst)
-		play := iconPlay
-		if inst.State.Running() {
-			play = iconStop
-		}
-		run := u.ButtonBase().Label(label).Tooltip(label).Style(
-			s.Width(sidebarActionSize), s.Height(sidebarActionSize), s.NoShrink(true),
-			s.Radius(4), s.Justify(s.Center), s.Align(s.Center),
-			s.Hover(s.Background(p.Pressed)))
+		run := sideAction(p).Label(label).Tooltip(label)
 		run.Children(func() {
-			u.Icon(play).Style(s.FontSize(13), s.TextColor(p.TextMuted))
+			u.Icon(iconPower).Style(s.FontSize(13), s.TextColor(p.TextMuted))
 		})
 		run.OnClick(func() { a.toggleInstanceRun(inst.ID) })
 
 		del := i18n.T(l, i18n.ActionDelete)
-		delBtn := u.ButtonBase().Label(del).Tooltip(del).Style(
-			s.Width(sidebarActionSize), s.Height(sidebarActionSize), s.NoShrink(true),
-			s.Radius(4), s.Justify(s.Center), s.Align(s.Center),
-			s.Hover(s.Background(p.ErrBG)))
+		delBtn := dangerAction(p).Label(del).Tooltip(del)
 		delBtn.Children(func() {
-			u.Icon(iconTrash).Style(s.FontSize(13), s.TextColor(p.TextMuted))
+			u.Icon(iconTrash).Style(s.FontSize(13), s.TextColor(p.TextMuted),
+				s.GroupHover(s.TextColor(p.Danger)))
 		})
 		delBtn.OnClick(func() { a.askDelete(inst.ID) })
 	})
-}
-
-// menuItemStyle is one context-menu row: the board's .mi, 26 high.
-func menuItemStyle() []s.Attr {
-	return []s.Attr{s.Padding(6, 10), s.Radius(6), s.MinHeight(26)}
 }
 
 // instanceMenuItems is the instance's full action set (SidebarMenus-A: 打开,
 // 停止, 复制为新实例, 实例设置…, 在文件管理器中显示数据目录, 删除…).
 func (a *App) instanceMenuItems(p palette, l i18n.Lang, parts *u.MenuParts, inst *instance.Instance) {
 	item := func(label string, fn func()) u.Element {
-		return parts.Item().Style(menuItemStyle()...).Label(label).OnClick(fn)
+		return menuItemOf(p, parts, label, false, fn)
 	}
 	item(i18n.T(l, i18n.ActionOpenInstance), func() { a.openInstance(inst.ID) })
-	parts.Separator()
+	menuSeparator()
 	item(instanceActionLabel(l, inst), func() { a.toggleInstanceRun(inst.ID) })
 	dup := item(i18n.T(l, i18n.ActionDuplicateInst), func() { a.duplicateInstance(inst.ID) })
 	if len(a.instanceListCell().Peek()) >= a.instances.Ceiling() {
 		dup.AccessDisabled(true)
 	}
-	parts.Separator()
+	menuSeparator()
 	set := item(i18n.T(l, i18n.ActionInstanceSettings), func() { a.instanceSettings(inst.ID) })
 	if inst.State.Running() {
 		set.AccessDisabled(true)
 		set.Description(i18n.T(l, i18n.SidebarRunningLock))
 	}
 	item(i18n.T(l, i18n.ActionRevealDataDir), func() { a.revealDataDir(inst.ID) })
-	parts.Separator()
-	parts.Item().Style(append(menuItemStyle(), s.TextColor(p.Danger))...).
-		Label(i18n.T(l, i18n.ActionDelete)).
-		OnClick(func() { a.askDelete(inst.ID) })
+	menuSeparator()
+	menuItemOf(p, parts, i18n.T(l, i18n.ActionDelete), true, func() { a.askDelete(inst.ID) })
 }
 
 // instanceSettings opens the drawer, or says why it cannot while the instance
@@ -403,10 +364,7 @@ func (a *App) sidebarFold(p palette, l i18n.Lang, id string, total int, open boo
 	if open {
 		label = i18n.T(l, i18n.SidebarMasterLess)
 	}
-	b := u.ButtonBase().Label(label).Tooltip(label).Style(
-		s.Height(connRowHeight), s.Width(s.Percent(100)), s.Radius(fieldRadius),
-		s.Padding(0, 8), s.Justify(s.Start), s.Align(s.Center),
-		s.Hover(s.Background(p.Pressed)))
+	b := sideEntry(p, label, s.Width(s.Percent(100)), s.Justify(s.Start)).Tooltip(label)
 	b.Children(func() {
 		u.Text(label).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted), s.SingleLine(true))
 	})

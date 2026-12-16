@@ -37,7 +37,7 @@ const (
 
 func (a *App) settingsPane(p palette) {
 	l := a.language()
-	u.Column().Style(s.Width(s.Percent(100)), s.Height(s.Percent(100)), s.MinHeight(0),
+	paneFill(s.Width(s.Percent(100)), s.MinHeight(0),
 		s.Padding(20, 24), s.Gap(12)).Children(func() {
 		u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100)), s.Gap(10),
 			s.Align(s.Baseline)).Children(func() {
@@ -68,9 +68,8 @@ func (a *App) settingsPane(p palette) {
 // single hairline the canvas asks for, scrolling inside the card rather than
 // pushing the page.
 func (a *App) settingsCard(p palette, l i18n.Lang) {
-	u.Column().Style(s.Width(settingsCardWidth), s.NoShrink(true), s.Height(s.Percent(100)),
-		s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
-		s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
+	paneCard(p, s.Width(settingsCardWidth), s.NoShrink(true),
+		s.MinHeight(0)).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 			u.Column().Style(s.Width(s.Percent(100)), s.Gap(1)).Children(func() {
 				a.protocolRows(p, l)
@@ -127,10 +126,10 @@ func (a *App) setInput(p palette, caption, name i18n.Key, value *string, key str
 		// screen reader announces the field it belongs to.
 		label := u.Text(i18n.T(a.language(), caption)).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		_ = label
-		in := u.TextInput(cell).Style(s.Width(width), s.MinWidth(width), s.Height(28), s.NoShrink(true))
+		in := fieldInput(cell, s.Width(width), s.MinWidth(width), s.NoShrink(true))
 		in.Label(i18n.T(a.language(), caption))
 	} else {
-		in := u.TextInput(cell).Style(s.Width(width), s.MinWidth(width), s.Height(28), s.NoShrink(true))
+		in := fieldInput(cell, s.Width(width), s.MinWidth(width), s.NoShrink(true))
 		if name != "" {
 			in.Label(i18n.T(a.language(), name))
 		}
@@ -406,8 +405,8 @@ func (a *App) applyRow(p palette, l i18n.Lang) {
 // links, the gate, and where the settings live. It is dropped below
 // asideMinWidth rather than squeezed into a 64px column.
 func (a *App) settingsAside(p palette, l i18n.Lang) {
-	u.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(320),
-		s.Height(s.Percent(100)), s.MinHeight(0)).Children(func() {
+	paneFill(s.Grow(1), s.Basis(0), s.MinWidth(320),
+		s.MinHeight(0)).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 			u.Column().Style(s.Width(s.Percent(100)), s.Gap(12)).Children(func() {
 				a.asideStatuses(p, l)
@@ -421,10 +420,7 @@ func (a *App) settingsAside(p palette, l i18n.Lang) {
 
 // asideCard is one reference card: a heading over a hairline, then its body.
 func asideCard(p palette, title string, body func()) {
-	u.Column().Style(
-		s.Width(s.Percent(100)), s.Background(p.Panel), s.Radius(cardRadius),
-		s.BorderWidth(1), s.BorderColor(p.Hairline),
-	).Children(func() {
+	surfaceCard(p, s.Width(s.Percent(100))).Children(func() {
 		u.Row().Style(
 			s.Width(s.Percent(100)), s.Padding(11, 14),
 			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline),
@@ -493,11 +489,9 @@ func kvAside(p palette, key, value string) {
 
 func (a *App) asideConfig(p palette, l i18n.Lang) {
 	asideCard(p, i18n.T(l, i18n.AsideConfigTitle), func() {
-		u.Column().Style(
-			s.Width(s.Percent(100)), s.Padding(8, 9), s.Radius(btnRadius),
-			s.Background(p.Sunken),
-			s.BorderWidth(1), s.BorderColor(p.Hairline),
-		).Children(func() {
+		well(p, btnRadius, u.Column().Style(
+			s.Width(s.Percent(100)), s.Padding(8, 9),
+		)).Children(func() {
 			u.Text(a.configDir()).Style(
 				s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		})

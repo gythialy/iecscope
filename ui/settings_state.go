@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/config"
@@ -26,8 +27,11 @@ type globalSettings struct {
 	// Network (F9.6).
 	MasterCeiling int
 	Reconnect     bool
-	Backoff       time.Duration
-	ReplayInit    bool
+	// Backoff has no upper bound of its own (the floor is 1s): a saved value
+	// above the stepped control's 3600s hi is kept until the first step, which
+	// fits it down onto 3600 (D4, accepted — the fit is the visible convergence).
+	Backoff    time.Duration
+	ReplayInit bool
 
 	// Data and time tags (F10).
 	TimeZone   string
@@ -90,8 +94,11 @@ type globalDraft struct {
 	// 取消 can restore without re-reading the file.
 	draft     globalSettings
 	committed globalSettings
-	// backoffText is the backoff as typed. A duration is not an int, so it has
-	// its own cell rather than going through intCell.
+	// backoffText is the backoff in whole seconds, as text. A duration is
+	// not an int, so it has its own string rather than going through
+	// intCell; the stepped control (E2) writes it through the float
+	// bridge in cells.go, which keeps it a whole-seconds string so the
+	// save path reads a time.Duration exactly as before.
 	backoffText string
 	// err is the first refusal the form's validation reported, in the window's
 	// language.
@@ -130,12 +137,27 @@ func (a *App) setSettingsOpen(open bool) { a.settingsOpenCell().Set(open) }
 
 func (a *App) settingsOpen() bool { return a.settingsOpenCell().Peek() }
 
-// settingsPageNow is the current settings page, cell first.
+// settingsPageNow is the current settings page, always read through the
+// cell. Get, not Peek: Show conditions subscribe, so a page change re-runs
+// them; a Peek here froze the first page forever (B2's first hypothesis),
+// and a nil cell read as the plain field subscribed to nothing at all —
+// the cell was created lazily by the first setSettingsPage, AFTER the
+// first build had already read the page as a constant, so the Show
+// conditions and the body key never depended on it and the content only
+// followed a Hide→Show remount. The cell is therefore made eagerly in
+// New, before any frame can read it.
 func (a *App) settingsPageNow() settingsPage {
 	if a.settings.pageCell != nil {
-		// Get, not Peek: Show conditions subscribe, so a page change
-		// re-runs them; Peek would freeze the first page forever.
 		return a.settings.pageCell.Get()
+	}
+	return a.settings.page
+}
+
+// settingsPagePeek reads the page without subscribing: a title helper runs
+// inside handlers and must not become a dependency of whatever drew it.
+func (a *App) settingsPagePeek() settingsPage {
+	if a.settings.pageCell != nil {
+		return a.settings.pageCell.Peek()
 	}
 	return a.settings.page
 }
@@ -149,24 +171,179 @@ func (a *App) setSettingsPage(pg settingsPage) {
 	}
 }
 
-// openSettingsWindow takes a copy and shows the first page.
+// openSettingsWindow takes a copy and shows the default page. Callers that
+// land on a specific page (the screenshots tool) set it before opening, so
+// the OS title names the page this open actually lands on.
 func (a *App) openSettingsWindow() {
-	a.setSettingsOpen(true)
-	a.bump()
 	a.settings.draft = a.global
 	a.settings.backoffText = fmt.Sprint(int(a.global.Backoff.Seconds()))
 	a.settings.err = ""
 	a.syncAppearanceSegCells()
-	a.setSettingsPage(pageNetwork)
+	a.syncSettingsTextCells()
+	a.syncSettingsIntCells()
+	a.syncSettingsNumCells()
+	if a.settingsWin != nil && !a.settingsWin.IsDestroyed() {
+		a.setSettingsOpen(true)
+		a.showSettingsWin()
+		return
+	}
+	a.setSettingsOpen(true)
 	a.bump()
+}
+
+// syncSettingsTextCells writes the fresh draft's text fields into their
+// surviving cells. The cells outlive the draft (they are keyed by name on
+// the App), so a field replaced by open/cancel keeps showing the typed
+// value until the cell is resynced — the text twin of syncAppearanceSegCells.
+func (a *App) syncSettingsTextCells() {
+	a.setTextCell("set.backoff", a.settings.backoffText)
+	a.setTextCell("set.dataRoot", a.settings.draft.DataRoot)
+}
+
+// setTextCell aligns a registered text cell with a value: a direct Set fires
+// no hook and never previews or persists, so aligning is safe in handlers.
+func (a *App) setTextCell(name, v string) {
+	if c, ok := a.textCells[name]; ok {
+		c.Set(v)
+	}
+}
+
+// setIntCell aligns a registered int-as-text cell with a value.
+func (a *App) setIntCell(name string, v int) {
+	if c, ok := a.intCells[name]; ok {
+		c.Set(fmtInt(v))
+	}
+}
+
+// syncSettingsIntCells aligns the settings int fields' cells with the draft.
+func (a *App) syncSettingsIntCells() {
+	a.setIntCell("set.ceiling", a.settings.draft.MasterCeiling)
+	a.setIntCell("set.ledgerCap", a.settings.draft.LedgerCap)
+	a.setIntCell("set.fileCap", a.settings.draft.FileCap)
+}
+
+// syncSettingsNumCells aligns the stepped fields' float cells with the
+// draft (E): the ceiling from MasterCeiling, the backoff from its seconds
+// string — the same sync points as the text/int twins (open and cancel).
+// The backoff's seconds text is kept in step by flushCells from the cell,
+// so a save reads a whole-seconds string exactly as before.
+func (a *App) syncSettingsNumCells() {
+	a.setNumCell("set.ceiling", float64(a.settings.draft.MasterCeiling))
+	a.setNumCell("set.backoff", backoffSeconds(a.settings.backoffText))
+}
+
+// backoffSeconds parses the backoff's seconds string; an unparseable
+// string reads as the 1s floor so the control never shows nonsense.
+func backoffSeconds(s string) float64 {
+	if n, err := parseTrunc(s); err == nil {
+		return float64(n)
+	}
+	return 1
 }
 
 // closeSettingsWindow is 取消: drop the draft and close, through the one
 // cancel path every dismissal (button, Esc, backdrop) shares.
 func (a *App) closeSettingsWindow() {
 	a.cancelSettingsWindow()
-	a.setSettingsOpen(false)
+	a.closeSettingsWin()
 	a.bump()
+}
+
+// closeSettingsWin hides the child window; the cell already says closed.
+func (a *App) closeSettingsWin() {
+	if a.settingsWin != nil && !a.settingsWin.IsDestroyed() {
+		a.settingsWin.Hide()
+	}
+}
+
+// settingsTitle is the child window's OS title: 设置 · <page>, the board's
+// wintitle. It names the page at open; a later page switch retitles a live
+// window through syncSettingsWinTitle.
+func (a *App) settingsTitle() string {
+	l := a.language()
+	for _, e := range settingsPages {
+		if e.page == a.settingsPagePeek() {
+			return i18n.T(l, i18n.PageSettings) + " · " + i18n.T(l, e.key)
+		}
+	}
+	return i18n.T(l, i18n.PageSettings)
+}
+
+// SettingsTitle is the child window's OS title, exported for the shell.
+func (a *App) SettingsTitle() string { return a.settingsTitle() }
+
+// syncSettingsWinTitle retitles a live child window after a page switch.
+// Two writes, on purpose: the immediate one covers the visible window, and
+// the deferred one covers the case the immediate write cannot reach — a
+// sheet-era suspicion that a title set while the window is hidden (or in
+// the same pass that hides it) is dropped, leaving the first page's title
+// frozen on screen. In beta.9 SetTitle is a plain native call marshalled
+// to the main thread (w.do → applyTitle), which lands while hidden too;
+// both writes are therefore kept — immediate for the live case, deferred
+// (next frame, via OnFrame) as the belt for any platform timing quirk.
+// The deferred write re-reads the CURRENT page when it runs, so a rapid
+// network→appearance→data sequence still lands on the last page's title.
+// It runs at most once per request (loop returns false after firing).
+func (a *App) syncSettingsWinTitle() {
+	if a.settingsWin == nil || a.settingsWin.IsDestroyed() {
+		return
+	}
+	a.settingsWin.SetTitle(a.settingsTitle())
+	w := a.settingsWin
+	u.OnFrame(func(u.Frame) bool {
+		if w != nil && !w.IsDestroyed() {
+			w.SetTitle(a.settingsTitle())
+		}
+		return false
+	})
+}
+
+// AttachSettingsWindow adopts the real child window the shell opened. Its
+// system close (red button / Cmd+W) must not destroy it: beta.9 lets an
+// unprevented close reach Closed, which nils the native window, and Show
+// on a destroyed window returns without showing — so the close is
+// prevented and the window hides instead, keeping the entity reusable.
+//
+// The reuse guard is one form everywhere (default-page probe + Tester:
+// `!= nil && !IsDestroyed()`, settings_state.go ×4, settings_window.go ×1):
+// a live entity is reused as-is; a destroyed one falls through to the
+// Tester/Dialog mount, whose open path only sets the cell — a destroyed
+// window is never Shown. There is no OnClosed handler: the close is
+// always prevented here, so Closed never fires for this window in
+// practice; if the OS ends the session the window dies with the app and
+// the guard reads destroyed, which the same fallback covers.
+func (a *App) AttachSettingsWindow(w *mygo.Window) {
+	a.settingsWin = w
+	if w == nil {
+		return
+	}
+	// The child takes the main window's theme source on its first frame
+	// (SettingsView): beta.9 has no WindowOptions theme field, the view
+	// runs once NewWindow returned (window.go #1053), and Current() here
+	// would name no window at all — the shell's attach pass is not a frame.
+	// A theme commit reaches the child through its own context queue
+	// (settingsCtx.Post in applySettingsThemeOnCommit): the watch's
+	// compute subscribes to the Dark signal, so a toggle or a settings
+	// save re-derives the child's theme from the committed mode — the
+	// same source applyWindowTheme reads.
+	w.OnClose(func(e *mygo.CloseEvent) {
+		e.PreventDefault()
+		a.cancelSettingsWindow()
+		a.closeSettingsWin()
+		a.bump()
+	})
+	// Watching the cell from shell setup (outside a view) would need a
+	// window context; the gear handler shows the window instead (see
+	// openSettingsWindow's Show), and this Watch only mirrors Esc in the
+	// Tester branch, where no window exists.
+}
+
+// showSettingsWin shows the child window if the shell attached one.
+func (a *App) showSettingsWin() {
+	if a.settingsWin != nil && !a.settingsWin.IsDestroyed() {
+		a.settingsWin.SetTitle(a.settingsTitle())
+		a.settingsWin.Show()
+	}
 }
 
 // cancelSettingsWindow discards the draft without touching the drawn window:
@@ -181,6 +358,65 @@ func (a *App) cancelSettingsWindow() {
 	a.settings.backoffText = fmt.Sprint(int(a.global.Backoff.Seconds()))
 	a.settings.err = ""
 	a.syncAppearanceSegCells()
+	a.syncSettingsTextCells()
+	a.syncSettingsIntCells()
+	a.syncSettingsNumCells()
+}
+
+// applySettingsTheme states the committed theme source on the settings
+// child's own framework context — the child-window twin of applyWindowTheme:
+// an explicit choice is one SetTheme, System registers both themes so the
+// child follows the OS exactly as the main window does (F9.6, one theme
+// source). It needs the child's context current (Current() is the window
+// being drawn or handled), so callers are the child's own frame and the
+// queue applySettingsThemeOnCommit posts into — never a bare call from the
+// main window's frame, where Current() would name the main window instead.
+func (a *App) applySettingsTheme() {
+	if a.settingsWin == nil || a.Dark == nil {
+		return
+	}
+	c := u.Current()
+	if c == nil {
+		return
+	}
+	if a.themeMode() == "system" {
+		c.SetThemes(theme(false), theme(true))
+	} else {
+		c.SetTheme(theme(a.Dark.Peek()))
+	}
+}
+
+// applySettingsThemeOnCommit is the one sync both commit paths reach: a
+// topbar toggle and a settings save both land here, and the child's theme
+// is re-derived on the child's own queue, under its own context — the
+// same function SettingsView runs per frame, so the two windows can never
+// hold two different rules for what the committed mode means.
+// settingsCtx is the child's context, captured on its first frame; before
+// that the child has no frame to theme, and SettingsView states it then.
+func (a *App) applySettingsThemeOnCommit() {
+	if a.settingsCtx != nil {
+		a.settingsCtx.Post(a.applySettingsTheme)
+	}
+}
+
+// syncSettingsThemeDraft aligns an open settings draft with a theme just
+// committed elsewhere (the topbar toggle): the draft's Theme and the seg
+// cell take the committed value, so the window's own Save cannot write the
+// value it opened with back over the toggle. A closed window needs nothing
+// — open and cancel both re-copy the committed settings and resync.
+func (a *App) syncSettingsThemeDraft() {
+	if !a.settingsOpen() {
+		return
+	}
+	// The seg cell is aligned inside the deferred copy, not by a direct Set
+	// here: a toggle runs inside a main-window effect, where writing a
+	// signal the settings body reads would warn (and the child's own
+	// rebuild would lose it). The draft field moves now — it is what Save
+	// commits — and the queue carries the cell on the settings frame.
+	a.settings.draft.Theme = a.global.Theme
+	a.deferred(func() {
+		a.syncAppearanceSegCells()
+	})
 }
 
 // toggleTheme is the topbar theme button (N3): flip light/dark, commit, and
@@ -195,6 +431,11 @@ func (a *App) toggleTheme() {
 	if a.Dark != nil {
 		a.Dark.Set(next == "dark")
 	}
+	// An open settings window must not keep the theme it opened with: its
+	// Save would otherwise commit the stale draft over this toggle (D),
+	// and its framework theme follows the commit on its own queue.
+	a.syncSettingsThemeDraft()
+	a.applySettingsThemeOnCommit()
 	// Single locked write path (M2): only Theme changes; Language and the MCP
 	// group already on disk survive untouched. A failure surfaces in the
 	// status notice instead of being swallowed — the in-memory flip stands
@@ -247,6 +488,7 @@ func themeIndex(t string) int {
 func (a *App) setSegCell(name string, v int) {
 	if c, ok := a.segCells[name]; ok {
 		c.Set(v)
+		return
 	}
 }
 
@@ -258,6 +500,15 @@ func (a *App) setSegCell(name string, v int) {
 // time can still be invalid as a whole.
 func (a *App) saveSettingsWindow() {
 	d := a.settings.draft
+	// The backoff's seconds text is the field the control edits; the
+	// draft's Duration follows it here, at the one commit point, so a
+	// stepped value (E2) — or any other writer of the text — is what
+	// gets validated and committed. (Before E2 this conversion lived
+	// nowhere: the draft kept the value openSettingsWindow copied in,
+	// and saving after typing a new backoff committed the old one.)
+	if secs, err := parseTrunc(a.settings.backoffText); err == nil {
+		d.Backoff = time.Duration(secs) * time.Second
+	}
 	l := a.language()
 
 	switch {
@@ -307,6 +558,7 @@ func (a *App) saveSettingsWindow() {
 	a.settings.committed = d
 	a.settings.err = ""
 	a.setSettingsOpen(false)
+	a.closeSettingsWin()
 	a.bump()
 	// System (empty) resolves through the framework Locale at read time
 	// (language() in view.go); saving the default keeps the language already
@@ -317,6 +569,9 @@ func (a *App) saveSettingsWindow() {
 		a.setLanguage(d.Language)
 	}
 	a.applyThemeMode()
+	// The save is a theme commit too (same path as the topbar toggle):
+	// the child's framework theme re-derives from the committed mode.
+	a.applySettingsThemeOnCommit()
 }
 
 // instancesRootOf is the instance manager's root. Production: AppDir().

@@ -225,8 +225,10 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 			t.Fatalf("the file pane does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 		}
 	}
-	if !tt.HasText("还没有目录：先按 IOA 列一次。") {
-		t.Fatalf("the empty directory hint is missing:\n%s", strings.Join(tt.Texts(), "\n"))
+	// Unconnected, the empty listing names the missing connection instead of
+	// the list-first hint (item 8): guidance, never a gate on List itself.
+	if !tt.HasText("没有已连接的主站，请先连接") {
+		t.Fatalf("the no-master guidance is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 	// The pane states what the progress line can show: an upload knows its total,
 	// a download does not, because the station never announces one.

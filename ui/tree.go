@@ -16,10 +16,6 @@ import (
 // (骨架 §2: list.instance and list.connection). A master and an idle station
 // have no children, and draw none.
 
-// connRowHeight is a connection row's height; it is shorter than an instance's,
-// because its row carries a name and nothing else.
-const connRowHeight = 24
-
 // connRowsShown is how many of a station's masters get a row before the rest
 // collapse into one line (骨架 §6: four or more fold to 主站-1（+7）).
 const connRowsShown = 3

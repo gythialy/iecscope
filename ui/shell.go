@@ -27,8 +27,7 @@ func (a *App) shell(p palette, content func()) {
 	u.Split(a.sidebarWidthCell(), func() {
 		a.sidebar(p)
 	}, func() {
-		u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
-			s.MinWidth(0), s.MinHeight(0)).Children(content)
+		paneFill(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0)).Children(content)
 	}).
 		// The bounds the skeleton fixes: 200 is where a name and an endpoint
 		// stop fitting, 400 where the workspace loses its last column.

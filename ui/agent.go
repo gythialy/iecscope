@@ -276,10 +276,11 @@ func (a *App) agentSection(p palette) {
 			hint(p, i18n.T(l, i18n.MCPAddrHint))
 			return
 		}
-		// OnSubmit returns the input itself, so it is called before Style: a
-		// style returns a plain Element and the method is gone after it.
-		field := u.TextInput(a.agent.addr).OnSubmit(func() { a.saveAgent() }).
-			Style(s.Width(200), s.Height(28))
+		// OnSubmit and the field-level Esc dismissal return the input
+		// itself, so they are called before Style: a style returns a plain
+		// Element and the method is gone after it.
+		field := a.settingsFieldEsc(fieldInput(a.agent.addr).OnSubmit(func() { a.saveAgent() })).
+			Style(s.Width(200))
 		field.Label(i18n.T(l, i18n.FieldMCPAddr))
 		grow()
 	})
@@ -447,10 +448,8 @@ func (a *App) agentDialog(p palette, l i18n.Lang) {
 	// it: a write here would be a write in a body, which v1 reports.
 	open := a.agentDialogCell()
 	u.DialogBase(open, func(backdrop, panel u.Element) {
-		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
-		panel.Style(s.Width(520), s.Padding(18, 20), s.Radius(cardRadius),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-			s.Gap(10)).Children(func() {
+		scrimBackdrop(backdrop)
+		dialogPanel(p, panel, s.Width(520), s.Padding(18, 20), s.Gap(10)).Children(func() {
 			u.Text(i18n.T(l, i18n.MCPConfirm)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 			u.Text(i18n.T(l, i18n.MCPConfirmBody)).Style(s.FontSize(typeCaption), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0)).Children(func() {

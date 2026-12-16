@@ -243,9 +243,10 @@ func (a *App) clockFailed(write bool, err error) {
 	a.redraw()
 }
 
-// clockDrawer is the drawer itself: a right-edge sheet over the workspace. It
-// is drawn like the settings window, from the workspace body, so a press on the
-// toolbar can open it after the body ran.
+// clockDrawer is the drawer itself: a right-edge sheet over the workspace,
+// mounted as a DialogBase overlay (unlike the settings window, which is a
+// real child window) from the workspace body, so a press on the toolbar can
+// open it after the body ran.
 func (a *App) clockDrawer(p palette) {
 	if a.clock.openCell == nil {
 		return
@@ -255,33 +256,33 @@ func (a *App) clockDrawer(p palette) {
 		// The dialog centres its panel; a drawer sits on the right edge and
 		// runs the full height, so both are overridden here.
 		back.Style(s.Justify(s.End), s.Padding(0))
-		panel.Style(
+		drawerPanel(p, panel,
 			s.Width(clockDrawerW), s.MaxWidth(clockDrawerW),
-			s.Height(s.Percent(100)), s.Radius(0), s.Padding(16, 18), s.Gap(10),
-			s.Background(p.Panel), s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
-		)
+			s.Padding(16, 18), s.Gap(10))
 
 		u.Row().Style(s.Width(s.Percent(100)), s.NoShrink(true),
 			s.Gap(8), s.Align(s.Center)).Children(func() {
 			u.Text(i18n.T(l, i18n.ClockTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 			u.Row().Style(s.Grow(1), s.Basis(0))
-			close := btn("×").Style(s.Width(26), s.Height(26), s.NoShrink(true))
+			close := closeButton("×")
 			close.OnClick(func() { a.closeClock() })
 		})
 
 		// The station's own reading, once a read has brought one: the time it
 		// holds, which is the half of S20.2's line the answer cannot carry.
 		u.Text(func() string {
-			if a.clock.station.IsZero() {
+			a.mu.Lock()
+			st := a.clock.station
+			a.mu.Unlock()
+			if st.IsZero() {
 				return "—"
 			}
-			return clockStamp(a.clock.station)
+			return clockStamp(st)
 		}).Style(s.Font("monospace"), s.FontSize(typeData),
 			s.TextColor(p.Text), s.SingleLine(true))
 
-		u.Row().Style(s.Height(30), s.NoShrink(true),
-			s.Width(s.Percent(100)), s.Gap(8)).Children(func() {
+		formRow(s.Width(s.Percent(100)), s.Gap(8)).Children(func() {
 			write := btn(i18n.T(l, i18n.ActionClockWrite)).Style(s.NoShrink(true))
 			write.Disabled(func() bool { return a.busyNow() })
 			write.OnClick(func() {
@@ -305,19 +306,24 @@ func (a *App) clockDrawer(p palette) {
 		// The two lines the contract watches. The id rides the description:
 		// the visible words are the deviation, and a label would replace them.
 		u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+			// Snapshot under the lock: the sync/read goroutines write these
+			// fields under mu, and a bare read here races them (race gate).
+			a.mu.Lock()
+			syncLine, readLine, clockErr := a.clock.syncLine, a.clock.readLine, a.clock.err
+			a.mu.Unlock()
 			for _, line := range []struct {
 				id   string
 				text string
 			}{
-				{ObsClockSyncResult, a.clock.syncLine},
-				{ObsClockReadResult, a.clock.readLine},
+				{ObsClockSyncResult, syncLine},
+				{ObsClockReadResult, readLine},
 			} {
 				text := line.text
 				if text == "" {
 					text = "—"
 				}
 				ink := p.TextMuted
-				if a.clock.err != "" && a.clock.err == line.text {
+				if clockErr != "" && clockErr == line.text {
 					ink = p.Danger
 				}
 				u.Text(text).Style(s.Font("monospace"), s.FontSize(typeData),

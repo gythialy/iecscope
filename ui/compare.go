@@ -248,8 +248,7 @@ func (a *App) compareBody(p palette, l i18n.Lang, rows []ledger.Row,
 	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100))).Children(func() {
 		// The count line: how many frames, how many fields, how many differ.
-		u.Row().Style(s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken), s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
+		filterBand(p, s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
 			u.Text(i18n.T(l, i18n.CompareTitle)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			u.Text(compareSummary(compared, len(frames), l)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true)).
@@ -260,8 +259,7 @@ func (a *App) compareBody(p palette, l i18n.Lang, rows []ledger.Row,
 		})
 
 		// The column headers: which frame each column is.
-		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
-			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).
+		headBand(p, s.Padding(0, 8)).
 			Children(func() {
 				a.cell(p, i18n.T(l, i18n.ColElement), 150, true)
 				for _, lb := range labels {
@@ -288,8 +286,7 @@ func (a *App) compareRow(p palette, l i18n.Lang, r comparedField, n int) {
 	if r.Differ {
 		ink, nameInk, bg = p.Danger, p.Danger, p.ErrBG
 	}
-	u.Row().Style(s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(bg), s.Padding(0, 8),
+	stateRow(bg, s.Width(s.Percent(100)), s.Padding(0, 8),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
 		name := u.Text(compareRowLabel(r.Key)).Style(s.Width(150), s.NoShrink(true), s.FontSize(typeLabel),
 			s.TextColor(nameInk), s.SingleLine(true), s.Ellipsis("…"))

@@ -80,13 +80,9 @@ func (a *App) BuilderPane(p palette) {
 	l := a.language()
 	f := a.builder()
 
-	u.Column().Style(
-		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
-		s.Background(p.Surface),
-	).Children(func() {
-		u.Row().Style(
-			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Panel),
+	pagePane(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		paneFilterBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.BuilderTitle)).Style(
@@ -148,8 +144,8 @@ func (a *App) builder() *builderForm {
 // like every other label.
 func (a *App) builderHeading(p palette, title, hint i18n.Key) {
 	l := a.language()
-	u.Row().Style(s.Height(6), s.NoShrink(true))
-	u.Row().Style(s.Height(22), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	spacerRow()
+	captionLine().Children(func() {
 		u.Text(i18n.T(l, title)).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Text("  "+i18n.T(l, hint)).Style(
@@ -165,7 +161,7 @@ func (a *App) hexSection(p palette, f *builderForm) {
 	a.builderHeading(p, i18n.BuilderHex, i18n.BuilderHexHint)
 
 	u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		u.TextArea(f.hex).Style(s.Height(96), s.Width(s.Percent(100)), s.Font("monospace"))
+		codeArea(u.TextArea(f.hex), hexAreaHeight)
 	})
 
 	// The preview is computed from the text on every frame: parsing a frame is
@@ -192,7 +188,7 @@ func (a *App) hexSection(p palette, f *builderForm) {
 		}
 	}
 
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	fieldLine().Children(func() {
 		sendBytes := btn(i18n.T(l, i18n.ActionSendBytes)).Style(s.NoShrink(true))
 		sendBytes.OnClick(func() {
 			// A refusal is kept in place; nothing is sent, so the operator can
@@ -220,9 +216,9 @@ func (a *App) descriptorSection(p palette, f *builderForm) {
 	a.builderHeading(p, i18n.BuilderDescriptor, i18n.BuilderDescHint)
 
 	u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		u.TextArea(f.desc).Style(s.Height(120), s.Width(s.Percent(100)), s.Font("monospace"))
+		codeArea(u.TextArea(f.desc), descriptorAreaHeight)
 	})
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	fieldLine().Children(func() {
 		reg := btn(i18n.T(l, i18n.ActionRegisterType)).Style(s.NoShrink(true))
 		reg.OnClick(func() { a.registerDescriptor(f) })
 		fmtBtn := btn(i18n.T(l, i18n.ActionFormatJSON)).Style(s.NoShrink(true))
@@ -231,7 +227,7 @@ func (a *App) descriptorSection(p palette, f *builderForm) {
 
 	if list := session.Descriptors(); len(list) > 0 {
 		for _, d := range list {
-			u.Row().Style(s.Height(20), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			registryRow().Children(func() {
 				u.Text(i18n.Tf(l, i18n.BuilderTypeRow, uint8(d.Type))).Style(
 					s.Width(72), s.NoShrink(true), s.Font("monospace"),
 					s.FontSize(typeData), s.TextColor(p.Text))
@@ -303,16 +299,16 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 	}
 	u.Select(f.monType, options).Style(s.Width(s.Percent(100)))
 
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text("CA").Style(s.Width(28), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.monCA).Style(s.Width(64), s.Height(28))
+		fieldInput(f.monCA, s.Width(64))
 		u.Text(" IOA").Style(s.Width(38), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.monIOA).Style(s.Width(80), s.Height(28))
+		fieldInput(f.monIOA, s.Width(80))
 		u.Text(" "+i18n.T(l, i18n.ColValue)).Style(s.Width(26), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.monValue).Style(s.Grow(1), s.Basis(0), s.Height(28))
+		fieldInput(f.monValue, s.Grow(1), s.Basis(0))
 	})
 
 	spec, specErr := f.monitoringSpec(l)
@@ -332,7 +328,7 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 			s.SingleLine(true), s.Ellipsis("…"))
 	}
 
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	fieldLine().Children(func() {
 		sendMon := btn(i18n.T(l, i18n.ActionSendMonitor)).Style(s.NoShrink(true))
 		sendMon.OnClick(func() {
 			if specErr != nil {
@@ -359,12 +355,12 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 	// The listening end. It is a receiving end, not a simulation: the point table
 	// stays empty and an incoming telegram is counted and shown, not answered.
 	a.builderHeading(p, i18n.BuilderReceiver, i18n.BuilderReceiverHint)
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(i18n.T(l, i18n.FieldListen)).Style(s.Width(34), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.listenAddr).Style(s.Grow(1), s.Basis(0), s.Height(28))
+		fieldInput(f.listenAddr, s.Grow(1), s.Basis(0))
 	})
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	fieldLine().Children(func() {
 		if f.listener == nil {
 			start := btn(i18n.T(l, i18n.ActionStartListen)).Style(s.NoShrink(true))
 			start.OnClick(func() { a.startListening(f) })

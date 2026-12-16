@@ -117,19 +117,18 @@ func (a *App) fileClient() *filetransfer.Client {
 // file to move, and one result line per operation.
 func (a *App) fileSection(p palette) {
 	l := a.language()
-	u.Column().Style(
-		s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinHeight(0),
-		s.Background(p.Panel), s.Padding(12, 12), s.Gap(6),
+	paneBody(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Padding(12, 12), s.Gap(6),
 	).Children(func() {
 		u.Text(i18n.T(l, i18n.FilesTitle)).Style(
 			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Text(i18n.T(l, i18n.FilesHint)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		formRow(s.Width(s.Percent(100))).Children(func() {
 			u.Text("IOA").Style(s.Width(40), s.NoShrink(true),
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			u.TextInput(a.textCell(&a.file.ioa, "file.ioa")).Style(s.Width(110), s.Height(28))
+			fieldInput(a.textCell(&a.file.ioa, "file.ioa"), s.Width(110))
 			list := btn(i18n.T(l, i18n.ActionListDir)).Style(s.NoShrink(true))
 			list.OnClick(func() {
 				if a.fileBusyNow() {
@@ -141,19 +140,17 @@ func (a *App) fileSection(p palette) {
 		})
 		a.fileListing(p)
 
-		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		formRow(s.Width(s.Percent(100))).Children(func() {
 			u.Text(i18n.T(l, i18n.FieldDirectory)).Style(s.Width(40), s.NoShrink(true),
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			u.TextInput(a.textCell(&a.file.dir, "file.dir")).
-				Style(s.Grow(1), s.Basis(0), s.Height(28))
+			fieldInput(a.textCell(&a.file.dir, "file.dir"), s.Grow(1), s.Basis(0))
 		})
-		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		formRow(s.Width(s.Percent(100))).Children(func() {
 			u.Text(i18n.T(l, i18n.FieldFile)).Style(s.Width(40), s.NoShrink(true),
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			u.TextInput(a.textCell(&a.file.local, "file.local")).
-				Style(s.Grow(1), s.Basis(0), s.Height(28))
+			fieldInput(a.textCell(&a.file.local, "file.local"), s.Grow(1), s.Basis(0))
 		})
-		u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		formRow(s.Width(s.Percent(100))).Children(func() {
 			down := btn(i18n.T(l, i18n.ActionDownload)).Style(s.NoShrink(true))
 			down.OnClick(func() {
 				if a.fileBusyNow() {
@@ -210,7 +207,7 @@ func (a *App) fileSection(p palette) {
 		}
 
 		progress := a.files.Progress()
-		u.Row().Style(s.Height(18), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		meterLine().Children(func() {
 			u.Text(transferPhase(l, progress.Phase)).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			if progress.Total > 0 {
@@ -237,46 +234,50 @@ func (a *App) fileListing(p palette) {
 	l := a.language()
 	entries := a.fileEntriesNow()
 	if len(entries) == 0 {
-		u.Text(i18n.T(l, i18n.FilesEmptyDir)).Style(
+		// Empty guidance, not a gate: with no master the listing cannot
+		// start, so the hint names the connection; once connected it names
+		// the IOA list action. Clicking List always records a result line.
+		msg := i18n.T(l, i18n.FilesEmptyDir)
+		if a.link().Master() == nil {
+			msg = i18n.T(l, i18n.ErrFileNoMaster)
+		}
+		u.Text(msg).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
 	}
-	u.ScrollView().Style(s.Height(110), s.NoShrink(true), s.Width(s.Percent(100))).
-		Children(func() {
-			u.Column().Style(s.Width(s.Percent(100))).Children(func() {
-				for i, e := range entries {
-					entry := e
-					btn := u.ButtonBase().Style(
-						s.Height(22), s.NoShrink(true), s.Width(s.Percent(100)),
-						s.Padding(0, 4))
-					// The first entry carries Files.Entry.1; the newest
-					// carries Files.Entry.New. The ids ride the button, not
-					// the text inside it: a run inside a button is folded
-					// into the button's name and its own description is
-					// never read. Each call adds a line: on a one-entry
-					// listing both ids are read, as the contract's two
-					// steps name the same row.
-					if i == 0 {
-						btn.Description(ObsFilesEntry1)
-					}
-					if i == len(entries)-1 {
-						btn.Description(ObsFilesEntryNew)
-					}
-					btn.Children(func() {
-						// The text is the entry's name: with no Label of its
-						// own, the button reads its children's text as its
-						// name — which is what the steps ask for.
-						u.Text(fileEntry(l, entry)).Style(
-							s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),
-							s.Width(inspectorWide-24), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"))
-					})
-					btn.OnClick(func() {
-						a.file.ioa = strconv.FormatUint(uint64(entry.IOA), 10)
-						a.textCell(&a.file.ioa, "file.ioa").Set(a.file.ioa)
-					})
+	listBox().Children(func() {
+		u.Column().Style(s.Width(s.Percent(100))).Children(func() {
+			for i, e := range entries {
+				entry := e
+				btn := entryRow(s.Padding(0, 4))
+				// The first entry carries Files.Entry.1; the newest
+				// carries Files.Entry.New. The ids ride the button, not
+				// the text inside it: a run inside a button is folded
+				// into the button's name and its own description is
+				// never read. Each call adds a line: on a one-entry
+				// listing both ids are read, as the contract's two
+				// steps name the same row.
+				if i == 0 {
+					btn.Description(ObsFilesEntry1)
 				}
-			})
+				if i == len(entries)-1 {
+					btn.Description(ObsFilesEntryNew)
+				}
+				btn.Children(func() {
+					// The text is the entry's name: with no Label of its
+					// own, the button reads its children's text as its
+					// name — which is what the steps ask for.
+					u.Text(fileEntry(l, entry)).Style(
+						s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),
+						s.Width(inspectorWide-24), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"))
+				})
+				btn.OnClick(func() {
+					a.file.ioa = strconv.FormatUint(uint64(entry.IOA), 10)
+					a.textCell(&a.file.ioa, "file.ioa").Set(a.file.ioa)
+				})
+			}
 		})
+	})
 }
 
 // fileResults draws the client's result lines, newest last.
@@ -305,8 +306,7 @@ func (a *App) fileResults(p palette) {
 		// The board's seven columns. 文件 / 大小 / 向 / 状态 / 进度 / 对端 / 备注 —
 		// the four that were missing are the ones that say which transfer this was:
 		// without them the list is a log of outcomes with no subjects.
-		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
-			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).Children(func() {
+		headBand(p, s.Padding(0, 8)).Children(func() {
 			u.Text(i18n.T(l, i18n.FilesColFile)).Style(
 				s.Width(140), s.NoShrink(true), s.FontSize(typeLabel),
 				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
@@ -540,8 +540,12 @@ func (a *App) listFiles() {
 
 	a.fileMu.Lock()
 	if err != nil {
-		// A failed read leaves the listing that is on screen alone: it is still
-		// what the station answered last time.
+		// A failed read leaves the listing on screen alone, but the failure
+		// is still recorded: Directory already noted it (note/do), so the
+		// result row, failure block and CSV carry it — only the notice is
+		// set here, never a second row. (The earlier e2e claim that List
+		// "already noted" hid that the UI wrote msg only; the client did
+		// record — both halves now stand in code, not in a ledger claim.)
 		a.file.msg = a.fileErrText(err)
 	} else {
 		l := a.language()
@@ -670,9 +674,7 @@ func (a *App) filesPanel(p palette) {
 	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100))).Children(func() {
 		a.fileSection(p)
-		u.Column().Style(
-			s.Width(inspectorWide), s.NoShrink(true), s.Height(s.Percent(100)),
-			s.Background(p.Panel),
+		paneBody(p, s.Width(inspectorWide), s.NoShrink(true),
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 			s.Padding(12, 12), s.Gap(8),
 		).Children(func() {
@@ -703,8 +705,7 @@ func (a *App) fileResultRow(p palette, l i18n.Lang, r filetransfer.Result) {
 	if r.Out == filetransfer.OK {
 		progress = "100 %"
 	}
-	u.Row().Style(s.Height(rowHeight), s.NoShrink(true),
-		s.Width(s.Percent(100)), s.Padding(0, 8),
+	listRow(s.Width(s.Percent(100)), s.Padding(0, 8),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
 		u.Text(r.Target).Style(s.Width(140), s.NoShrink(true),
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),

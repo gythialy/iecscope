@@ -4,6 +4,7 @@ package ui
 // are the project's own (docs/design/contract.json), not a platform default.
 const (
 	typeTitle   = 15   // window title, panel heading
+	typeName    = 14   // sidebar instance name (--fs 600, board .side-item .name)
 	typeBody    = 13   // rows, buttons, body copy
 	typeData    = 12   // telegram cells
 	typeCaption = 12.5 // a form row's title
@@ -32,7 +33,7 @@ const (
 	overflowAt      = 1180
 	settingsPaneW   = 584 // 760 − 导航 176
 	dataRootW       = 340 // 584 − 标签 200 − 内距 32
-	winBarHeight    = 38
+	winBarHeight    = 38  // 设置窗口系统标题栏高（应用不画，§5.1）
 	settingsNavW    = 176
 	settingsNavRow  = 30
 	settingsFooterH = 52
@@ -60,6 +61,16 @@ const (
 	segGap         = 2
 	segTrackRadius = 10
 	segMinWidth    = 64
+
+	// recordDoneWidth caps the record toggle once a recording has stopped and
+	// the button carries its closing line (S18.1: a frame count and a directory
+	// — 551pt on the real machine, which pushed 断开 out of a 1440 window: its
+	// left edge at x=1586.9, unreachable by a press). Workspace-A keeps 录制 a
+	// button of the row's size with 断开 beside it, so the line is held to this
+	// width and cut with an ellipsis; the whole line stays the button's
+	// accessible name and its tooltip. 150 also leaves the row's tightest wide
+	// form — overflowAt — room for the interrogate hint beside it.
+	recordDoneWidth = 150
 )
 
 // Column widths of the telegram list, in the order they are drawn.

@@ -11,7 +11,7 @@
   "canvas": {
     "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
     "dir": "artifacts/iecscope-mvp-桌面界面/project",
-    "hash": "sha256:f297bb63313fc98e9a2a0061a321bc0afa391814413c4878c5e61a68d92866b9",
+    "hash": "sha256:2065cf111fd87ffde84cc23ce2d0ef44de78eb97dfa7ee3405d5b8e00a466ecd",
     "pages": [
       "style-a",
       "flows",
@@ -40,10 +40,12 @@
     "allow": [
       "^ui/tokens\\.go$",
       "^ui/contract_gen_test\\.go$",
-      "^ui/(agent|filterbar|sets|wizard)\\.go$"
+      "^ui/(agent|filterbar|sets|wizard)\\.go$",
+      "^ui/comp_surface\\.go$"
     ],
     "why": {
-      "ui/(agent|filterbar|sets|wizard).go": "对话框遮罩是半透明的 rgba(15,21,24,.42)：token 体系只收不透明 #rrggbb，带 alpha 的层没有对应角色。画布 board.css 的 .scrim 用的是同一个值，两者一致；遮罩不是颜色角色，是覆盖层，所以不进 tokens。"
+      "ui/(agent|filterbar|sets|wizard).go": "对话框遮罩是半透明的 rgba(15,21,24,.42)：token 体系只收不透明 #rrggbb，带 alpha 的层没有对应角色。画布 board.css 的 .scrim 用的是同一个值，两者一致；遮罩不是颜色角色，是覆盖层，所以不进 tokens。",
+      "ui/comp_surface.go": "对话框遮罩是半透明的 rgba(15,21,24,.42)：token 体系只收不透明 #rrggbb，带 alpha 的覆盖层没有对应角色。它现在只有 comp_surface.go 的 scrimInk() 一处（画布 board.css 的 .scrim 同值），agent/sets/wizard 的页面调用改用 scrimBackdrop/scrimBox。"
     }
   },
   "artboards": [
@@ -329,7 +331,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置是独立窗口，不是主框架内的页",
       "dismiss": [
         "action.cancel",
@@ -351,7 +353,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的外观分区；设置是独立窗口（骨架 §1）",
       "dismiss": [
         "action.cancel",
@@ -379,7 +381,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的数据与时标分区，同上",
       "dismiss": [
         "action.cancel",
@@ -403,7 +405,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的录制分区，同上",
       "dismiss": [
         "action.cancel",
@@ -425,7 +427,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的 Agent 访问分区，同上",
       "dismiss": [
         "action.cancel",
@@ -5161,14 +5163,40 @@
       "padX": 12,
       "radius": 6,
       "screens": 20,
-      "cls": ".btn / .btn.on"
+      "cls": ".btn / .btn.on",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "impl": "ui/parts.go#primaryBtn",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "button.text": {
       "height": 24,
       "padX": 8,
       "radius": 6,
       "screens": 8,
-      "cls": ".linkbtn"
+      "cls": ".linkbtn",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "impl": "ui/parts.go#btn",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "button.icon": {
       "height": 30,
@@ -5181,7 +5209,20 @@
         ".more": 30,
         ".tb": 26
       },
-      "note": ".tb 26 为行内迷你档豁免；chrome 图标钮统一 30/r8（代码 toolbarButton）"
+      "note": ".tb 26 为行内迷你档豁免；chrome 图标钮统一 30/r8（代码 toolbarButton）",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "impl": "ui/parts.go#toolbarButton",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "field.row": {
       "height": 0,
@@ -5189,14 +5230,38 @@
       "radius": 0,
       "screens": 5,
       "cls": ".fld",
-      "elastic": true
+      "elastic": true,
+      "custom": true,
+      "why": "板上的 .fld 行是 label/value 双列字段，16px 内边距与 MyGo Form 的 label/描述布局不同",
+      "reconcile": "mygo-components Containers/Form：原生 Form 只带 Label/Description/Error，不控制这里的双列行高与对齐",
+      "states": [
+        "default",
+        "focused",
+        "error"
+      ],
+      "impl": "ui/detail.go#fieldRow",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "table.row": {
       "height": 24,
       "padX": 8,
       "radius": 0,
       "screens": 5,
-      "cls": "tbody td"
+      "cls": "tbody td",
+      "custom": true,
+      "why": "24px 数据行由 Row 组装；MyGo Table 只用于两处数据表（assets/panels），其余表为 24px 行",
+      "reconcile": "mygo-components Collections/Table：Table 的行高与列头样式由框架控制，与板上的 24px 行不一致",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ],
+      "impl": "ui/commands.go#residentRow",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "chip.status": {
       "height": 18,
@@ -5208,14 +5273,39 @@
         ".stt": 18,
         ".pill": 20,
         ".chip": 18
-      }
+      },
+      "custom": true,
+      "why": "状态胶囊含前置状态点与 18px/20px 两档；MyGo Badge 只有文字底色",
+      "reconcile": "mygo-components Status/Badge：Badge 不承载 dot 与两档高度，按 mygo-components 对账保留自造",
+      "states": [
+        "default",
+        "ok",
+        "warn",
+        "err"
+      ],
+      "impl": "ui/chip.go#statusChip",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "tag.rule": {
       "height": 16,
       "padX": 6,
       "radius": 999,
       "screens": 3,
-      "cls": ".rtag"
+      "cls": ".rtag",
+      "custom": true,
+      "why": "规则/暂停/强制 三种语义色标签，16px 细档，Badge 无此语义色变体",
+      "reconcile": "mygo-components Status/Badge：Badge 只表达计数或短文本，无 rule/paused/forced 语义色",
+      "states": [
+        "rule",
+        "paused",
+        "forced"
+      ],
+      "impl": "ui/datasets.go#datasetRulePanel",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "card.group": {
       "height": 0,
@@ -5223,14 +5313,36 @@
       "radius": 12,
       "screens": 5,
       "cls": ".grp",
-      "elastic": true
+      "elastic": true,
+      "stack": {
+        "widget": "ui.Column"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/overview.go#overviewCard",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "row.list": {
       "height": 30,
       "padX": 8,
       "radius": 0,
       "screens": 8,
-      "cls": "rowHeight（实例卡/资产行/命令结果）"
+      "cls": "rowHeight（实例卡/资产行/命令结果）",
+      "custom": true,
+      "why": "30px 列表行是板上的统一行高，页面用 Row 组装；MyGo List 自带虚拟化与行样式不同",
+      "reconcile": "mygo-components Collections/List：List 行高与绘制归框架，板上的 30px 行由 Row 承载",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ],
+      "impl": "ui/instances.go#instancesTable",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "seg.view": {
       "height": 28,
@@ -5242,28 +5354,241 @@
         "padding": 3,
         "gap": 2,
         "radius": 10
-      }
+      },
+      "stack": {
+        "widget": "ui.SegmentedBase"
+      },
+      "states": [
+        "default",
+        "selected",
+        "focus"
+      ],
+      "impl": "ui/parts.go#segmentedKey",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "table.head": {
       "height": 28,
       "padX": 8,
       "radius": 0,
       "screens": 5,
-      "cls": "thead th"
+      "cls": "thead th",
+      "custom": true,
+      "why": "28px 表头行与 MyGo Table 自带表头样式不同",
+      "reconcile": "mygo-components Collections/Table：Table 自带表头高度/样式，无法复现板上的 28px 行",
+      "states": [
+        "default"
+      ],
+      "impl": "ui/assets.go#assetsTable",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "filter.bar": {
       "height": 42,
       "padX": 14,
       "radius": 0,
       "screens": 2,
-      "cls": ".filterbar"
+      "cls": ".filterbar",
+      "custom": true,
+      "why": "账本 42px 过滤条（CA/IOA 输入 + 计数）是页面专属组合",
+      "reconcile": "mygo-components Text input/Search field：单字段搜索框不等于这组 CA/IOA/计数三件",
+      "states": [
+        "default",
+        "open"
+      ],
+      "impl": "ui/filterbar.go#filterbar",
+      "tests": [
+        "TestContractGeometry"
+      ]
+    },
+    "card.surface": {
+      "height": 0,
+      "padX": 16,
+      "radius": 12,
+      "screens": 8,
+      "cls": ".grp / .card",
+      "elastic": true,
+      "note": "卡片的填充/描边/圆角收在组件层（surfaceCard, paneCard, dialogPanel）；页面只给宽度、内距和间距",
+      "stack": {
+        "widget": "ui.Column"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#surfaceCard",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "pane.body": {
+      "height": 0,
+      "padX": 0,
+      "radius": 0,
+      "screens": 9,
+      "cls": ".workspace / .pane",
+      "elastic": true,
+      "note": "满高的面板列（panel fill + 可选 height:100%）；页面的 Grow/Basis/MinHeight 是它自己的网格",
+      "stack": {
+        "widget": "ui.Column"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#paneBody",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "band.filter": {
+      "height": 42,
+      "padX": 14,
+      "radius": 0,
+      "screens": 5,
+      "cls": ".filterbar / .strip",
+      "note": "filterHeight 的铬带：filterBand 沉底、hintBand 无底、stripBand 40、statusBandRow 28、topbarBand 44",
+      "stack": {
+        "widget": "ui.Row"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#filterBand",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "band.head": {
+      "height": 28,
+      "padX": 8,
+      "radius": 0,
+      "screens": 5,
+      "cls": "thead th",
+      "note": "表头带（headerHeight 沉底行）；与 table.head 同一几何，落在 comp_surface 的构造器上",
+      "stack": {
+        "widget": "ui.Row"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#headBand",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "field.input": {
+      "height": 28,
+      "padX": 0,
+      "radius": 0,
+      "screens": 12,
+      "cls": ".fld input",
+      "note": "输入框 28（fieldInput/compactInput 26）；32 的值盒 boxedInput、30 的卡片输入 cardInput",
+      "stack": {
+        "widget": "ui.TextInput"
+      },
+      "states": [
+        "default",
+        "focused",
+        "error"
+      ],
+      "impl": "ui/comp_row.go#fieldInput",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "row.form": {
+      "height": 30,
+      "padX": 0,
+      "radius": 0,
+      "screens": 9,
+      "cls": ".fld row",
+      "note": "30px 表单行（fieldHeight）；同级还有 listRow 30 / tableRow 24 / captionLine 22 / noteLine 26",
+      "stack": {
+        "widget": "ui.Row"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_row.go#formRow",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "row.side": {
+      "height": 30,
+      "padX": 8,
+      "radius": 8,
+      "screens": 4,
+      "cls": ".side-item / .conn-row",
+      "note": "侧栏行：rowHeight + fieldRadius + 8 内距 + 选择态着色；hoverActions 是它 hover 时露出的 46px 动作条",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ],
+      "impl": "ui/comp_row.go#sideRow",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "menu.panel": {
+      "height": 0,
+      "padX": 4,
+      "radius": 8,
+      "screens": 3,
+      "cls": ".menu",
+      "elastic": true,
+      "note": "无外观菜单弹层：三个菜单（实例/连接/视图切换）共用，最小宽 196",
+      "stack": {
+        "widget": "ui.MenuBase"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_menu.go#menuPanelStyle",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "menu.item": {
+      "height": 26,
+      "padX": 10,
+      "radius": 6,
+      "screens": 3,
+      "cls": ".mi",
+      "note": "菜单项：26 高（MinHeight），危险项换危险墨色",
+      "stack": {
+        "widget": "ui.MenuParts"
+      },
+      "states": [
+        "default",
+        "hover",
+        "focus"
+      ],
+      "impl": "ui/comp_menu.go#menuItemOf",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
     }
   },
   "viewNotes": {
     "overviews": {
       "name": "概览",
       "order": 1,
-      "default": false,
+      "default": true,
       "resident": null,
       "content": "只读档案卡 + 修改入口"
     },
@@ -5284,7 +5609,7 @@
     "commands": {
       "name": "命令",
       "order": 4,
-      "default": true,
+      "default": false,
       "resident": "telegrams",
       "content": "命令表单 + 十六进制预览 + 执行"
     },

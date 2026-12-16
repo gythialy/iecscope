@@ -52,8 +52,7 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			}
 		})
 
-		saveAs := btn(i18n.T(l, i18n.ActionSaveAs)).Style(
-			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		saveAs := compactBtn(i18n.T(l, i18n.ActionSaveAs))
 		saveAs.OnClick(func() {
 			// Save-as names a new file, so the draft starts empty: prefilling the
 			// selected set would overwrite it on one press.
@@ -69,8 +68,7 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			a.dialogCell("setsave").Set(true)
 			a.bump()
 		})
-		del := btn(i18n.T(l, i18n.ActionDelete)).Style(
-			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		del := compactBtn(i18n.T(l, i18n.ActionDelete))
 		// ProfileLib.Delete (S22.4): the set the live session opened with
 		// cannot be deleted, and the button says so by being dead rather
 		// than by refusing a press after the fact.
@@ -122,18 +120,15 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 		}
 	})
 	u.DialogBase(open, func(backdrop, panel u.Element) {
-		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
-		panel.Style(
-			s.Width(460), s.Padding(18, 20), s.Radius(cardRadius),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-			s.Gap(10),
+		scrimBackdrop(backdrop)
+		dialogPanel(p, panel,
+			s.Width(460), s.Padding(18, 20), s.Gap(10),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.SetSaveTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 			u.Text(i18n.T(l, i18n.SetSaveHint)).Style(
 				s.FontSize(typeHint), s.TextColor(p.TextMuted))
-			nameIn := u.TextInput(a.textCell(&a.saveName, "set.saveName")).
-				Style(s.Height(28))
+			nameIn := fieldInput(a.textCell(&a.saveName, "set.saveName"))
 			nameIn.Label(i18n.T(l, i18n.SetSaveName))
 			// The arming is a press, not a value the pane was built with: a plain
 			// if here would never show the refusal that press asks for.

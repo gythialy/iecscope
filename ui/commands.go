@@ -195,7 +195,8 @@ func newCommandForm() commandForm {
 }
 
 // counterSection is F4.7: the request qualifier of C_CI_NA_1 and the counters the
-// answer folded, one row per address.
+// answer folded, one row per address. Its 冻结/复位 switches are the fold's
+// expanded-area proof: the fold test demands both words on expansion.
 func (a *App) counterSection(p palette) {
 	// A card of its own, like the command form above: the board draws each
 	// request family on the panel surface, and one that sat straight on the page
@@ -240,10 +241,8 @@ func (a *App) counterSection(p palette) {
 			freezeCell := a.boolCell(&a.cmd.counterFreeze, "counter.freeze")
 			resetCell := a.boolCell(&a.cmd.counterReset, "counter.reset")
 			u.Switch(freezeCell, i18n.T(l, i18n.CounterFreeze)).Style(s.NoShrink(true))
-			u.Text(i18n.T(l, i18n.CounterFreeze)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Width(10), s.NoShrink(true))
 			u.Switch(resetCell, i18n.T(l, i18n.CounterReset)).Style(s.NoShrink(true))
-			u.Text(i18n.T(l, i18n.CounterReset)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			// Dynamic: the qualifier is computed from the form's fields, and v1 does
 			// not re-run the pane's body when one of them changes, so the text is
 			// the thing that has to be remade.

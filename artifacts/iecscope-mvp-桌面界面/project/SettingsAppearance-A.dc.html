@@ -67,9 +67,9 @@
           <h2 class="pane-h">外观</h2>
           <p class="pane-sub">主题跟随系统；语言首启动跟随系统，之后以这里为准。改动需保存。</p>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">主题</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">亮 / 暗
                 <span class="why">选「跟随系统」时，系统切换主题会立即反映到窗口。</span></span>
               <span class="ctl">
@@ -78,9 +78,9 @@
             </div>
           </div>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">语言</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">界面语言
                 <span class="why">选「跟随系统」时随系统语言切换；选定后所有界面、错误与验收原因一并切换。</span></span>
               <span class="ctl">
@@ -91,9 +91,9 @@
         </section>
       </main>
   <footer class="winfoot">
-    <button class="btn">取消</button>
+    <button data-component="button.primary" class="btn">取消</button>
     <span class="sp"></span>
-    <button class="btn on">保存</button>
+    <button data-component="button.primary" class="btn on">保存</button>
   </footer>
 </div>
 </x-dc>

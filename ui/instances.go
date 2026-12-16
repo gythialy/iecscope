@@ -11,6 +11,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 
@@ -37,10 +38,14 @@ func (a *App) instancesView() {
 		a.shell(p, func() {
 			a.instancesTopbar(p, l)
 			a.instancesStrip(p, l)
-			// The table is remade when the snapshot or the frame counter moves;
-			// the dialogs below are outside it, so a wizard's inputs keep what
+			// The table is remade when the snapshot it draws changes, not per
+			// frame: a row remade every frame replaces the name button's node
+			// between the press and its release, and the engine drops a click
+			// whose node went (mygo pointerUp: flagRemoved) — the instance name
+			// button could not be clicked on the real machine for that reason.
+			// The dialogs below are outside it, so a wizard's inputs keep what
 			// is typed.
-			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+			u.DynamicOn(func() string { return a.instancesKey() }, func(string) {
 				a.instancesTable(p, l)
 			})
 		})
@@ -59,6 +64,26 @@ func (a *App) instancesView() {
 		})
 	})
 	_ = list
+}
+
+// instancesKey is what the list table is remade on: the rows as the screen
+// draws them — id, name, endpoint, state — so an added, removed, renamed or
+// started instance remakes the rows and idle frames do not. The snapshot cell
+// is read with Get, which is what makes this key run again on every refill.
+func (a *App) instancesKey() string {
+	// Read so this key is recomputed every frame, as paneKey does: a master
+	// leaving moves inst.Masters without refilling the snapshot cell, and only
+	// a re-read sees it. The string is what decides the remake, so the rows
+	// still change only when they actually do.
+	_ = a.tick.Get()
+	var b strings.Builder
+	sel := a.openID.Peek()
+	// The manager's live list, not the snapshot cell: a master leaving moves
+	// the instance's own count without refilling the cell.
+	for _, inst := range a.instances.List() {
+		fmt.Fprintf(&b, "%s\x00%s\x00%s\x00%v\x00%d\x00%d\x01", inst.ID, inst.Spec.Name, inst.Endpoint, inst.State, inst.Masters, b2i(inst.ID == sel))
+	}
+	return b.String()
 }
 
 // instanceListCell is the snapshot the list screen follows. It is refilled by
@@ -179,7 +204,9 @@ func (a *App) instanceCard(p palette, l i18n.Lang, inst *instance.Instance) {
 			s.Background(instanceInk(cur, p)))
 		nameBtn := u.ButtonBase().Label(cur.Spec.Name).Style(
 			s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(0), s.Align(s.Start))
-		nameBtn.OnClick(func() { a.openInstance(cur.ID) })
+		nameBtn.OnClick(func() {
+			a.openInstance(cur.ID)
+		})
 		nameBtn.Children(func() {
 			u.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(1)).Children(func() {
 				u.Text(cur.Spec.Name).Style(s.FontSize(typeBody), s.FontWeight(s.Semibold),
@@ -207,7 +234,7 @@ func (a *App) instanceCard(p palette, l i18n.Lang, inst *instance.Instance) {
 					s.Justify(s.Center), s.Align(s.Center), s.Hover(s.Background(p.Pressed)))
 				pwr.OnClick(func() { a.startInstance(cur.ID) })
 				pwr.Children(func() {
-					u.Icon(iconPlay).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
+					u.Icon(iconPower).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
 				})
 			}
 			gear := u.ButtonBase().Label(settingsEntryLabel(l, cur.Spec.Name)).Style(
@@ -395,6 +422,8 @@ func (a *App) openInstance(id string) {
 		return
 	}
 	a.openID.Set(id)
+	a.panel.Set(panelOverview)
+	a.viewCellSync()
 	a.bump()
 	a.sessionFor(inst)
 	a.screen.Set(screenWorkspace)

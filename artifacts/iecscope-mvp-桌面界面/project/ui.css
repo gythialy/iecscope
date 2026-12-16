@@ -103,15 +103,9 @@
   .side-item.child .dot{width:6px;height:6px;flex:0 0 6px;opacity:.6;
                         border-radius:50%;background:var(--ok);position:relative;}
   .side-item.child .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .side-item.child .when{margin-left:auto;font-size:10px;color:var(--text-2);opacity:.8;
-                         flex:0 0 auto;white-space:nowrap;text-align:right;
-                         font-variant-numeric:tabular-nums;}
   .side-item.child.on{background:var(--sel);color:var(--text);font-weight:600;}
   .side-item.child.on .dot{opacity:1;}
-  .side-item.child.on .when{color:var(--text-2);opacity:.95;}
-
   /* 活动连接脉冲 */
-  .dot.live{opacity:1;background:var(--ok);}
   /* 用 translate(-50%,-50%) 定位，百分比相对自身尺寸；
      用 margin 的百分比是相对父宽，会在大父容器里把伪元素拉飞到整块面板上。 */
   .dot.live::after{content:"";position:absolute;left:0;top:0;width:100%;height:100%;
@@ -137,8 +131,6 @@
            padding:0;border-radius:var(--r-sm);background:transparent;z-index:2;}
   .side-item:hover .row-act,
   .side-item:focus-within .row-act{opacity:1;pointer-events:auto;}
-  .side-item:hover .when,
-  .side-item:focus-within .when{visibility:hidden;}
   .side-item:hover .meta,
   .side-item:focus-within .meta{visibility:hidden;}
   .row-act .ra{width:22px;height:22px;padding:0;display:grid;place-items:center;

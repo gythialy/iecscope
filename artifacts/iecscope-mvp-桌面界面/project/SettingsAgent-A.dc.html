@@ -67,35 +67,35 @@
           <h2 class="pane-h">Agent 访问</h2>
           <p class="pane-sub">允许 AI agent 通过 MCP 驱动本机实例。窗口自己的会话不受影响。改动需保存。</p>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">接入</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">允许 agent 连接
                 <span class="why">打开后 agent 能建立自己的连接、下发命令；真实设备会动。</span></span>
               <span class="ctl">
                 <span class="segs-pair hug"><button class="segbtn">开</button><button class="segbtn on">关</button></span>
               </span>
             </div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">监听端点
                 <span class="why">stdio 走进程内；HTTP 供远端 agent 用。</span></span>
               <span class="ctl">
                 <span class="field" style="max-width:260px"><span class="v mono">127.0.0.1:7788</span></span>
               </span>
             </div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">访问令牌
                 <span class="why">只显示一次，之后只留指纹。</span></span>
               <span class="ctl">
                 <span class="field" style="max-width:230px"><span class="v mono">••••••••••••3f2a</span></span>
-                <button class="btn err">重置</button>
+                <button data-component="button.primary" class="btn err">重置</button>
               </span>
             </div>
           </div>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">权限</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">允许下发命令
                 <span class="why">关闭后 agent 只能读（总召/读点/账本），不能写。</span></span>
               <span class="ctl">
@@ -106,9 +106,9 @@
         </section>
       </main>
   <footer class="winfoot">
-    <button class="btn">取消</button>
+    <button data-component="button.primary" class="btn">取消</button>
     <span class="sp"></span>
-    <button class="btn on">保存</button>
+    <button data-component="button.primary" class="btn on">保存</button>
   </footer>
 </div>
 </x-dc>

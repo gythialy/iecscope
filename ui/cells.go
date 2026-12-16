@@ -91,6 +91,79 @@ func (a *App) intCell(value *int, name string) *u.Signal[string] {
 	return cell
 }
 
+// numCell is the float64 cell one NumberInput edits (E), keyed by name.
+// get reads the backing value and set writes it; they are functions, not
+// pointers, because the two stepped settings fields convert: the ceiling's
+// float twin is the draft's int MasterCeiling, the backoff's is the seconds
+// string backoffText. Registration stores the converters (not copies), so
+// a later open/cancel that replaces the draft still converts against the
+// live fields — the same reason intCell's field copy is by pointer.
+//
+// The copy back into the field is immediate, through a Watch made once at
+// registration (not per build): flushCells' frame-end copy cannot be the
+// only path, because its TryLock fails while an event handler holds the
+// window lock — the very moment a stepper press lands — and the save
+// handler that follows in the same gesture would read the stale field.
+// (The text/int bridges live with the frame-end copy because their
+// readers all run on frames; the stepped fields' reader is the save
+// button's handler.) flushCells' numCells loop is a second writer of the
+// same field with the same value, so the pair is idempotent — counted by
+// the P0 probe (numWrites): a write is one set() call, never a step, so a
+// doubled step would show as a value jump, not a write count.
+func (a *App) numCell(name string, get func() float64, set func(float64)) *u.Signal[float64] {
+	if a.numCells == nil {
+		a.numCells = make(map[string]*u.Signal[float64])
+	}
+	if a.numFields == nil {
+		a.numFields = make(map[string]func() float64)
+	}
+	if a.numSet == nil {
+		a.numSet = make(map[string]func(float64))
+	}
+	if a.numWrites == nil {
+		a.numWrites = make(map[string]int)
+	}
+	a.numFields[name] = get
+	a.numSet[name] = set
+	if cell, ok := a.numCells[name]; ok {
+		// The draft moved under a surviving cell (open/cancel replaced
+		// it): align it. The Set is deferred to the frame's end (the
+		// existing deferred() queue): numCell runs inside painters, and
+		// a signal write in a view body is reported by mygo vet; the
+		// frame that draws this rebuild runs the queue first, so the
+		// control the operator sees already shows the aligned value.
+		// NumberInput's own watch then follows the cell as usual.
+		if v := get(); cell.Peek() != v {
+			a.deferred(func() { cell.Set(v) })
+		}
+		return cell
+	}
+	cell := u.NewSignal(get())
+	a.numCells[name] = cell
+	// The one watch per name, made outside any body (registration happens
+	// in a painter, but the watch is kept for the cell's life, not the
+	// build's — Watch ties its lifetime to the current owner, and the
+	// settings window's owner is the window itself).
+	// Synchronous by design (P0 F): the watch's apply runs inside the
+	// stepper handler, so the field is current before the frame-end copy
+	// in flushCells writes the same value again — two writers, one value.
+	u.Watch(cell.Get, func(v, _ float64) {
+		a.numWrites[name]++
+		set(v)
+	})
+	return cell
+}
+
+// setNumCell aligns a registered number cell with a value: a direct Set
+// fires no hook of ours (the steppers arrive through the control), so
+// aligning is safe in handlers. The NumberInput's internal watch follows
+// the cell, so the field shows the restored value.
+func (a *App) setNumCell(name string, v float64) {
+	if c, ok := a.numCells[name]; ok {
+		c.Set(v)
+	}
+}
+
 // dialogCell is the open state of one dialog, made once and kept.
 func (a *App) dialogCell(name string) *u.Signal[bool] {
 	if a.dialogCells == nil {
@@ -130,15 +203,24 @@ func (a *App) flushCells() {
 			fn()
 		}()
 	}
-	// The copy holds the window's lock, the same one a read operation takes to
-	// write these fields. TryLock, not Lock: a test that draws a pane already
-	// holds it, and this must not wait on the frame that called it.
+	// The frame that queued deferred copies may hold the window lock (a
+	// Tester frame under edit(), a handler mid-pass): the field copy below
+	// would be skipped by TryLock while the queued copies still landed —
+	// the two halves of one sync must not split (P0: a seg cell synced by
+	// a handler has to reach its field on the same frame).
 	if !a.mu.TryLock() {
+		// Held elsewhere: the queue ran, the plain copy waits for the
+		// next frame that can take the lock.
 		return
 	}
 	defer a.mu.Unlock()
-	// One direction only: a control writes its cell, and the field the rest of
-	// the app reads is copied from it.
+	a.flushCellFieldsLocked()
+}
+
+// flushCellFieldsLocked is flushCells' plain copy, with mu held: one
+// direction only — a control writes its cell, and the field the rest of
+// the app reads is copied from it.
+func (a *App) flushCellFieldsLocked() {
 	for name, cell := range a.textCells {
 		if fn, ok := a.textFields[name]; ok {
 			*fn = cell.Peek()
@@ -161,6 +243,12 @@ func (a *App) flushCells() {
 			*fn = cell.Peek()
 		}
 	}
+	for name, cell := range a.numCells {
+		if fn, ok := a.numSet[name]; ok {
+			a.numWrites[name]++
+			fn(cell.Peek())
+		}
+	}
 }
 
 // segCell is the cell one segmented control is bound to, keyed by its name. The
@@ -174,8 +262,16 @@ func (a *App) segCell(selected *int, name string) *u.Signal[int] {
 		a.segFields = make(map[string]*int)
 	}
 	if cell, ok := a.segCells[name]; ok {
+		// The draft is the truth on a rebuild: *selected is recomputed from
+		// it by the caller, and the cell is synced FROM it by the caller's
+		// explicit sync (open/cancel/toggle) — never the reverse. Copying
+		// the cell back over *selected would resurrect the value the
+		// window opened with after a handler already moved the draft (P0:
+		// the topbar toggle must survive the rebuild its own Dark change
+		// triggers). The deferred Set lands before the frame that draws
+		// this build runs the queue, so the control shows the draft.
 		if v := cell.Peek(); v != *selected {
-			*selected = v
+			a.deferred(func() { cell.Set(*selected) })
 		}
 		return cell
 	}
@@ -229,6 +325,11 @@ func (a *App) syncCellsFromFields() {
 	for name, fn := range a.segFields {
 		if c, ok := a.segCells[name]; ok {
 			c.Set(*fn)
+		}
+	}
+	for name, fn := range a.numFields {
+		if c, ok := a.numCells[name]; ok {
+			c.Set(fn())
 		}
 	}
 }

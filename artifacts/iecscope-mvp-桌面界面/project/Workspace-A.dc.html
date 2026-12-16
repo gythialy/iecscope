@@ -25,7 +25,7 @@
             </div>
             <div class="side-head"><span>实例</span><span class="grow"></span>
               <button class="add" aria-label="新建实例"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></button></div>
-            <div class="side-item parent-open" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item parent-open" role="option" tabindex="0">
               <span class="twist">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-2</span><span class="meta">104 从站 · 2404</span></span>
@@ -34,32 +34,29 @@
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
-            <div class="side-item child on" role="option" tabindex="0" data-slot="list.connection" data-repeat="masters">
+            <div data-component="row.list" class="side-item child on" role="option" tabindex="0" data-slot="list.connection" data-repeat="masters">
               <i class="dot live"></i><span class="nm">主站-1</span>
-              <span class="when mono" data-sample="port">51234</span>
               <span class="row-act">
                 <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
                 <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
               </span>
             </div>
-            <div class="side-item child" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item child" role="option" tabindex="0">
               <i class="dot live"></i><span class="nm">主站-2</span>
-              <span class="when mono">49812</span>
               <span class="row-act">
                 <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
                 <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
               </span>
             </div>
-            <div class="side-item child" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item child" role="option" tabindex="0">
               <i class="dot"></i><span class="nm">主站-3</span>
-              <span class="when mono">5120</span>
               <span class="row-act">
                 <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
                 <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
               </span>
             </div>
             <button class="fold" data-slot="list.connection.more" data-when="masters>3">展开其余 5 个连接…</button>
-            <div class="side-item" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
               <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
@@ -68,7 +65,7 @@
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
-            <div class="side-item" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-1</span><span class="meta">104 主站 · 192.168.5.10</span></span>
@@ -77,7 +74,7 @@
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
-            <div class="side-item" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">SITE-A</span><span class="meta">101 主站 · ttyUSB0</span></span>
@@ -92,27 +89,27 @@
         <nav class="crumb">
           <a href="#">RTU-2</a><span class="sep">/</span><span class="cur">主站-1</span>
         </nav>
-        <div class="tb-right"><button class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
-          <button class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
-          <button class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
+        <div class="tb-right"><button data-component="button.icon" class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
+          <button data-component="button.icon" class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
+          <button data-component="button.icon" class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
       </header>
       <div class="toolbar">
         <div class="seg-wrap">
-          <button class="seg">概览</button>
-          <button class="seg">报文</button>
-          <button class="seg">对象</button>
-          <button class="seg on">命令</button>
-          <button class="seg">文件</button>
+          <button data-component="seg.view" class="seg">概览</button>
+          <button data-component="seg.view" class="seg">报文</button>
+          <button data-component="seg.view" class="seg">对象</button>
+          <button data-component="seg.view" class="seg on">命令</button>
+          <button data-component="seg.view" class="seg">文件</button>
         </div>
-        <button class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+        <button data-component="button.icon" class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
         <span class="tb-sp"></span>
-        <button class="btn">总召</button>
-        <button class="btn">时钟同步</button>
-        <button class="btn">录制</button>
+        <button data-component="button.primary" class="btn">总召</button>
+        <button data-component="button.primary" class="btn">时钟同步</button>
+        <button data-component="button.primary" class="btn">录制</button>
         <!-- 这个窗口打开的是从站（侧栏 RTU-2 · 104 从站），从站不拨号，
              没有可断开的链路：按实现，它这一格是禁用的「连接」加一句说明。
              画成「断开」会要求实现去断一条不存在的链路。 -->
-        <button class="btn" disabled>连接</button>
+        <button data-component="button.primary" class="btn" disabled>连接</button>
       </div>
       <main class="workspace">
         <section class="cmd">
@@ -121,12 +118,12 @@
             <div class="f">
               <span class="field-label">命令类型</span>
               <div class="seg-wrap" style="align-self:flex-start;flex-wrap:wrap;max-width:100%">
-                <button class="seg on">单点</button>
-                <button class="seg">双点</button>
-                <button class="seg">调节步</button>
-                <button class="seg">设定值</button>
-                <button class="seg">总召</button>
-                <button class="seg">读点位</button>
+                <button data-component="seg.view" class="seg on">单点</button>
+                <button data-component="seg.view" class="seg">双点</button>
+                <button data-component="seg.view" class="seg">调节步</button>
+                <button data-component="seg.view" class="seg">设定值</button>
+                <button data-component="seg.view" class="seg">总召</button>
+                <button data-component="seg.view" class="seg">读点位</button>
               </div>
             </div>
             <div class="two">
@@ -151,11 +148,11 @@
                 <div><b>执行</b>68 0E 02 00 02 00 2D 01 06 00 01 00 89 13 00 01</div>
               </div>
             </div>
-            <div class="sbe-row"><span class="field-label">选中—执行</span> <span class="pill">开（先选后执）</span> <span class="sbe-hint">关掉即直接执行</span></div>
+            <div class="sbe-row"><span class="field-label">选中—执行</span> <span data-component="chip.status" class="pill">开（先选后执）</span> <span class="sbe-hint">关掉即直接执行</span></div>
           </div>
           <div class="sendrow">
-            <span class="pill">选择</span>
-            <button class="btn" disabled>执行</button>
+            <span data-component="chip.status" class="pill">选择</span>
+            <button data-component="button.primary" class="btn" disabled>执行</button>
           </div>
           <div class="to mono">发送到 主站-1</div>
           <div class="hist-line mono">执行确认 ACT_CON · 10:24:38 · IOA 5001 合</div>
@@ -164,108 +161,108 @@
         <section class="log">
           <div class="log-head">
             <b>报文</b>
-            <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>CA 1</span>
-            <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>IOA 全部</span>
-            <span class="pill">主站-1</span>
+            <span data-component="chip.status" class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>CA 1</span>
+            <span data-component="chip.status" class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>IOA 全部</span>
+            <span data-component="chip.status" class="pill">主站-1</span>
             <span class="n mono">4 812</span>
-            <button class="tb" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></svg></button>
-            <button class="tb" aria-label="清空"><svg viewBox="0 0 24 24"><path d="M4.5 7.5h15M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/></svg></button>
+            <button data-component="button.icon" class="tb" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></svg></button>
+            <button data-component="button.icon" class="tb" aria-label="清空"><svg viewBox="0 0 24 24"><path d="M4.5 7.5h15M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/></svg></button>
           </div>
           <div class="log-table">
             <table>
-              <thead><tr><th class="nw" style="width:74px">时间</th><th class="nw" style="width:26px">向</th>
-                <th class="nw" style="width:84px">类型</th><th class="nw" style="width:54px">COT</th>
-                <th class="nw" style="width:26px">CA</th><th class="nw" style="width:44px">IOA</th><th>摘要</th></tr></thead>
+              <thead><tr><th data-component="table.head" class="nw" style="width:74px">时间</th><th data-component="table.head" class="nw" style="width:26px">向</th>
+                <th data-component="table.head" class="nw" style="width:84px">类型</th><th data-component="table.head" class="nw" style="width:54px">COT</th>
+                <th data-component="table.head" class="nw" style="width:26px">CA</th><th data-component="table.head" class="nw" style="width:44px">IOA</th><th data-component="table.head">摘要</th></tr></thead>
               <tbody>
               <tr>
-                <td class="mono nw">10:24:31.482</td><td class="tx">TX</td>
-                <td class="mono nw">U·STARTDT</td><td class="mono nw">act</td>
-                <td class="mono nw">—</td><td class="mono nw">—</td><td>启动数据传输</td>
+                <td data-component="table.row" class="mono nw">10:24:31.482</td><td data-component="table.row" class="tx">TX</td>
+                <td data-component="table.row" class="mono nw">U·STARTDT</td><td data-component="table.row" class="mono nw">act</td>
+                <td data-component="table.row" class="mono nw">—</td><td data-component="table.row" class="mono nw">—</td><td data-component="table.row">启动数据传输</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.486</td><td class="rx">RX</td>
-                <td class="mono nw">U·STARTDT</td><td class="mono nw">con</td>
-                <td class="mono nw">—</td><td class="mono nw">—</td><td>确认</td>
+                <td data-component="table.row" class="mono nw">10:24:31.486</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">U·STARTDT</td><td data-component="table.row" class="mono nw">con</td>
+                <td data-component="table.row" class="mono nw">—</td><td data-component="table.row" class="mono nw">—</td><td data-component="table.row">确认</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.501</td><td class="tx">TX</td>
-                <td class="mono nw">C_IC_NA_1</td><td class="mono nw">总召 20</td>
-                <td class="mono nw">1</td><td class="mono nw">—</td><td>站总召 QOI=20</td>
+                <td data-component="table.row" class="mono nw">10:24:31.501</td><td data-component="table.row" class="tx">TX</td>
+                <td data-component="table.row" class="mono nw">C_IC_NA_1</td><td data-component="table.row" class="mono nw">总召 20</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">—</td><td data-component="table.row">站总召 QOI=20</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.505</td><td class="rx">RX</td>
-                <td class="mono nw">C_IC_NA_1</td><td class="mono nw">确认 7</td>
-                <td class="mono nw">1</td><td class="mono nw">—</td><td>ACT_CON</td>
+                <td data-component="table.row" class="mono nw">10:24:31.505</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">C_IC_NA_1</td><td data-component="table.row" class="mono nw">确认 7</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">—</td><td data-component="table.row">ACT_CON</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.512</td><td class="rx">RX</td>
-                <td class="mono nw">M_SP_NA_1</td><td class="mono nw">总召 20</td>
-                <td class="mono nw">1</td><td class="mono nw">1001</td><td>合</td>
+                <td data-component="table.row" class="mono nw">10:24:31.512</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_SP_NA_1</td><td data-component="table.row" class="mono nw">总召 20</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">1001</td><td data-component="table.row">合</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.512</td><td class="rx">RX</td>
-                <td class="mono nw">M_SP_NA_1</td><td class="mono nw">总召 20</td>
-                <td class="mono nw">1</td><td class="mono nw">1002</td><td>分</td>
+                <td data-component="table.row" class="mono nw">10:24:31.512</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_SP_NA_1</td><td data-component="table.row" class="mono nw">总召 20</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">1002</td><td data-component="table.row">分</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.513</td><td class="rx">RX</td>
-                <td class="mono nw">M_ME_NC_1</td><td class="mono nw">总召 20</td>
-                <td class="mono nw">1</td><td class="mono nw">2001</td><td>12.48</td>
+                <td data-component="table.row" class="mono nw">10:24:31.513</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_ME_NC_1</td><td data-component="table.row" class="mono nw">总召 20</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">2001</td><td data-component="table.row">12.48</td>
               </tr>
               <tr class="sel">
-                <td class="mono nw">10:24:31.513</td><td class="rx">RX</td>
-                <td class="mono nw">M_ME_TF_1</td><td class="mono nw">总召 20</td>
-                <td class="mono nw">1</td><td class="mono nw">2001</td><td>12.48 · 带时标</td>
+                <td data-component="table.row" class="mono nw">10:24:31.513</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_ME_TF_1</td><td data-component="table.row" class="mono nw">总召 20</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">2001</td><td data-component="table.row">12.48 · 带时标</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.514</td><td class="rx">RX</td>
-                <td class="mono nw">M_DP_NA_1</td><td class="mono nw">总召 20</td>
-                <td class="mono nw">1</td><td class="mono nw">1003</td><td>双点 · 通</td>
+                <td data-component="table.row" class="mono nw">10:24:31.514</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_DP_NA_1</td><td data-component="table.row" class="mono nw">总召 20</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">1003</td><td data-component="table.row">双点 · 通</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:31.517</td><td class="rx">RX</td>
-                <td class="mono nw">C_IC_NA_1</td><td class="mono nw">结束 10</td>
-                <td class="mono nw">1</td><td class="mono nw">—</td><td>ACT_TERM · 38 对象</td>
+                <td data-component="table.row" class="mono nw">10:24:31.517</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">C_IC_NA_1</td><td data-component="table.row" class="mono nw">结束 10</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">—</td><td data-component="table.row">ACT_TERM · 38 对象</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:38.204</td><td class="tx">TX</td>
-                <td class="mono nw">C_SC_NA_1</td><td class="mono nw">激活 6</td>
-                <td class="mono nw">1</td><td class="mono nw">5001</td><td>选中 · 合</td>
+                <td data-component="table.row" class="mono nw">10:24:38.204</td><td data-component="table.row" class="tx">TX</td>
+                <td data-component="table.row" class="mono nw">C_SC_NA_1</td><td data-component="table.row" class="mono nw">激活 6</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">5001</td><td data-component="table.row">选中 · 合</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:38.209</td><td class="rx">RX</td>
-                <td class="mono nw">C_SC_NA_1</td><td class="mono nw">确认 7</td>
-                <td class="mono nw">1</td><td class="mono nw">5001</td><td>选中确认</td>
+                <td data-component="table.row" class="mono nw">10:24:38.209</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">C_SC_NA_1</td><td data-component="table.row" class="mono nw">确认 7</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">5001</td><td data-component="table.row">选中确认</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:38.412</td><td class="tx">TX</td>
-                <td class="mono nw">C_SC_NA_1</td><td class="mono nw">激活 6</td>
-                <td class="mono nw">1</td><td class="mono nw">5001</td><td>执行 · 合</td>
+                <td data-component="table.row" class="mono nw">10:24:38.412</td><td data-component="table.row" class="tx">TX</td>
+                <td data-component="table.row" class="mono nw">C_SC_NA_1</td><td data-component="table.row" class="mono nw">激活 6</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">5001</td><td data-component="table.row">执行 · 合</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:38.418</td><td class="rx">RX</td>
-                <td class="mono nw">C_SC_NA_1</td><td class="mono nw">确认 7</td>
-                <td class="mono nw">1</td><td class="mono nw">5001</td><td>执行确认</td>
+                <td data-component="table.row" class="mono nw">10:24:38.418</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">C_SC_NA_1</td><td data-component="table.row" class="mono nw">确认 7</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">5001</td><td data-component="table.row">执行确认</td>
               </tr>
               <tr>
-                <td class="mono nw">10:24:38.423</td><td class="rx">RX</td>
-                <td class="mono nw">M_SP_TA_1</td><td class="mono nw">突发 3</td>
-                <td class="mono nw">1</td><td class="mono nw">5001</td><td>合 · 10:24:38.4</td>
+                <td data-component="table.row" class="mono nw">10:24:38.423</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_SP_TA_1</td><td data-component="table.row" class="mono nw">突发 3</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">5001</td><td data-component="table.row">合 · 10:24:38.4</td>
               </tr>
               <tr>
-                <td class="mono nw">10:25:12.004</td><td class="rx">RX</td>
-                <td class="mono nw">M_ME_NB_1</td><td class="mono nw">突发 3</td>
-                <td class="mono nw">1</td><td class="mono nw">2003</td><td>-1204</td>
+                <td data-component="table.row" class="mono nw">10:25:12.004</td><td data-component="table.row" class="rx">RX</td>
+                <td data-component="table.row" class="mono nw">M_ME_NB_1</td><td data-component="table.row" class="mono nw">突发 3</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">2003</td><td data-component="table.row">-1204</td>
               </tr>
               <tr>
-                <td class="mono nw">10:25:44.301</td><td class="tx">TX</td>
-                <td class="mono nw">C_CS_NA_1</td><td class="mono nw">激活 6</td>
-                <td class="mono nw">1</td><td class="mono nw">0</td><td>时钟同步请求</td>
+                <td data-component="table.row" class="mono nw">10:25:44.301</td><td data-component="table.row" class="tx">TX</td>
+                <td data-component="table.row" class="mono nw">C_CS_NA_1</td><td data-component="table.row" class="mono nw">激活 6</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">0</td><td data-component="table.row">时钟同步请求</td>
               </tr>
               <tr>
-                <td class="mono nw">10:25:50.002</td><td class="tx">TX</td>
-                <td class="mono nw">C_CI_NA_1</td><td class="mono nw">激活 6</td>
-                <td class="mono nw">1</td><td class="mono nw">0</td><td>计数器总召 QCC=5</td>
+                <td data-component="table.row" class="mono nw">10:25:50.002</td><td data-component="table.row" class="tx">TX</td>
+                <td data-component="table.row" class="mono nw">C_CI_NA_1</td><td data-component="table.row" class="mono nw">激活 6</td>
+                <td data-component="table.row" class="mono nw">1</td><td data-component="table.row" class="mono nw">0</td><td data-component="table.row">计数器总召 QCC=5</td>
               </tr>
               </tbody>
             </table>

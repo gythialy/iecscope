@@ -113,6 +113,9 @@ func s21App(t *testing.T) (*App, *u.Tester) {
 	app.lang.Set(i18n.Default)
 	app.screen.Set(screenWorkspace)
 	app.panel.Set(panelCommands)
+	// The counter/parameter cards start folded (batch B7a); these flows
+	// exercise them, so unfold here.
+	app.cmdFolded = u.NewSignal(false)
 
 	// Tall enough that the parameter section at the foot of the scrolling
 	// command column is inside the window: at 900px its send button sits

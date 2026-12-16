@@ -67,16 +67,16 @@
           <h2 class="pane-h">录制</h2>
           <p class="pane-sub">录制落每个实例自己的数据目录，按实例分开，事后按实例找。改动需保存。</p>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">录制文件</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">自动录制
                 <span class="why">实例启动即开始录，停止即结束；文件名含实例名与时间。</span></span>
               <span class="ctl">
                 <span class="segs-pair hug"><button class="segbtn">开</button><button class="segbtn on">关</button></span>
               </span>
             </div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">单文件上限
                 <span class="why">超过后轮转新文件，不丢帧。</span></span>
               <span class="ctl">
@@ -86,9 +86,9 @@
             </div>
           </div>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">导出</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">CSV 带 UTF-8 BOM
                 <span class="why">带 BOM 时 Excel 双击不乱码；其余工具不需要。表头固定、时标固定 RFC 3339。</span></span>
               <span class="ctl">
@@ -100,9 +100,9 @@
         </section>
       </main>
   <footer class="winfoot">
-    <button class="btn">取消</button>
+    <button data-component="button.primary" class="btn">取消</button>
     <span class="sp"></span>
-    <button class="btn on">保存</button>
+    <button data-component="button.primary" class="btn on">保存</button>
   </footer>
 </div>
 </x-dc>

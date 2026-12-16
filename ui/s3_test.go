@@ -185,7 +185,7 @@ func TestSelectThenExecuteGated(t *testing.T) {
 	// Before the select, execute is dead: the two halves are a gate, not a
 	// preference.
 	exec := i18n.T(i18n.Default, i18n.CommandExecute)
-	info, ok := access(t, tt, exec)
+	info, ok := accessByName(tt, exec)
 	if !ok {
 		t.Fatalf("%s is not in the drawer:\n%s", exec, strings.Join(tt.Texts(), "\n"))
 	}
@@ -359,6 +359,8 @@ func TestCommandGatesWhenNotReady(t *testing.T) {
 	edit(app, func() { app.lang.Set(i18n.ZH) })
 	tt := settle(t, app, app.View)
 	edit(app, func() { app.panel.Set(panelCommands) })
+	frame(app, tt)
+	frame(app, tt)
 	frame(app, tt)
 	for _, name := range []string{i18n.T(i18n.Default, i18n.CommandSelect), i18n.T(i18n.Default, i18n.CommandExecute)} {
 		info, ok := accessByName(tt, name)

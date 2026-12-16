@@ -50,9 +50,9 @@ func TestRailSaysWhichPanelIsOpen(t *testing.T) {
 			total++
 			if a.Checked {
 				chosen++
-				// The canvas opens an instance on 命令 (viewNotes' default).
-				if a.Name != "命令" {
-					t.Fatalf("dark=%v: checked %q, want 命令 (the canvas's default view)", dark, a.Name)
+				// The canvas opens an instance on 概览 (viewNotes' default).
+				if a.Name != "概览" {
+					t.Fatalf("dark=%v: checked %q, want 概览 (the canvas's default view)", dark, a.Name)
 				}
 			}
 		}

@@ -20,6 +20,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 
+	"github.com/egoist/mygo"
 	mygoi18n "github.com/egoist/mygo/i18n"
 	u "github.com/egoist/mygo/ui"
 
@@ -152,6 +153,8 @@ type App struct {
 	form   connectForm
 	cmd    commandForm
 	selSeq uint64
+	// cmdScroll drives the command column's scroll offset.
+	cmdScroll *u.ScrollState
 	// ledgerScroll keeps the ledger's sideways offset when the window is
 	// narrower than the table's columns.
 	ledgerScroll *u.ScrollState
@@ -183,6 +186,18 @@ type App struct {
 
 	// intCells is the same bridge for a number typed into a text field.
 	intCells map[string]*u.Signal[string]
+
+	// numCells are NumberInput's float64 cells, keyed by name (cells.go):
+	// the settings window's stepped fields. The bridge target is a
+	// function, not a *float64, because the ceiling's twin is an int field
+	// and the backoff's is a seconds string — the conversion lives with
+	// the caller.
+	numCells  map[string]*u.Signal[float64]
+	numFields map[string]func() float64
+	numSet    map[string]func(float64)
+	// numWrites counts set() calls per stepped field (both writers, P0 F
+	// probe): it prices the duplicate write, never a duplicated step.
+	numWrites map[string]int
 
 	// pending are the copies from a bound cell back into its field, run once
 	// the frame is drawn: a cell read as it is made would be a read inside the
@@ -248,6 +263,12 @@ type App struct {
 	// cellLoop is the frame loop that keeps the fields in step with the cells
 	// their controls write. It is made once, on the first frame.
 	cellLoop *u.FrameLoop
+	// settingsLoop is the settings child's own copy of that loop (its frame
+	// loop never sees the main window's), made once on its first frame.
+	settingsLoop *u.FrameLoop
+	// settingsCtx is the settings child's context, captured on its first
+	// frame: the queue a theme commit posts the child's re-theme onto.
+	settingsCtx *u.Context
 
 	// drawMu guards rendering, which the frame writes and a redraw reads.
 	// busyMu guards busy alone: a read operation clears it from its goroutine
@@ -306,6 +327,19 @@ type App struct {
 	// per-connection parameters (F1.4), this is the app-wide ones (F9.6).
 	global   globalSettings
 	settings globalDraft
+
+	// settingsWin is the live settings child window, set by the shell when
+	// one opens; nil in a Tester, where the DialogBase mount stands in.
+	settingsWin *mygo.Window
+	// cmdFolded is the counter/parameter cards' collapsed state, so the
+	// command column's first screen stays reachable at short heights.
+	cmdFolded *u.Signal[bool]
+	// foldClicks/residentClicks count the two fold buttons' presses (P0
+	// arrival probe): a real-machine report can then separate "the click
+	// never arrived" from "it arrived and the frame did not refresh".
+	// Tester asserts the same counters; remove only after the P1 pass.
+	foldClicks     int
+	residentClicks int
 
 	// filter is the text of the five filter fields, as typed; the compiled form
 	// lives in the buffer, where it is judged once per appended frame.
@@ -461,12 +495,13 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		// The window opens where the operator left it. An empty list — or an
 		// instance deleted since — opens on the first-launch screen rather than on
 		// a table with no rows.
-		// The canvas makes 命令 the view an instance opens on (viewNotes'
-		// default), and telegrams its resident half.
-		screen: u.NewSignal(screenInstances), panel: u.NewSignal(panelCommands),
+		// The canvas makes 概览 the view an instance opens on (viewNotes'
+		// default).
+		screen: u.NewSignal(screenInstances), panel: u.NewSignal(panelOverview),
 		openID:        u.NewSignal(""),
 		lives:         make(map[string]*session.Session),
 		ledgerScroll:  u.NewScrollState(),
+		cmdScroll:     u.NewScrollState(),
 		inspectorOpen: u.NewSignal(false),
 		form:          newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
 		files: filetransfer.New(nil), file: newFileForm(),
@@ -492,6 +527,12 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 	// The app-wide settings open on what this window already does: the data
 	// root it writes to, the default master ceiling, the catalogue's language.
 	a.global = defaultGlobalSettings(instances.Root())
+	// The settings page cell exists before the first frame (B2): a cell
+	// created lazily by the first setSettingsPage arrives after the first
+	// build's Show conditions already read the page as a plain field, so
+	// they subscribed to nothing and froze on the first page until a remount.
+	a.settings.pageCell = u.NewSignal(pageNetwork)
+	a.settings.page = pageNetwork
 	// Appearance persists across launches (Q2): a saved language/theme wins
 	// over the system-follow default. An explicit saved language also seeds
 	// the cell with its concrete value; System leaves the cell on System so
@@ -535,8 +576,10 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 	// The watcher itself waits for the first frame: a Watch is an effect,
 	// and registering one outside a window panics.
 	a.loadLayout()
-	// Cold start never auto-enters a workspace (N2=C): LastOpen is remembered
-	// for the list's recent row but the window always opens on the list.
+	// Cold-start invariant (N2=C): the window always opens on the instance
+	// list. LastOpen is remembered for the list's recent row and restored
+	// only by an explicit SeedOpenInstance after the first frame — never by
+	// focus, Show or settling, so a quiet launch stays on the list.
 	return a
 }
 
@@ -691,6 +734,29 @@ func (a *App) Workspace() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.screen.Set(screenWorkspace)
+}
+
+// SeedOpenInstance restores the remembered instance after the first frame:
+// cold start always lands on the instance list, so reopening the last
+// workspace is an explicit act here, never a side effect of focus, Show or
+// a frame settling. See the cold-start invariant in New. It only moves the
+// screen; the endpoint start rides the same explicit press as the list's
+// own start action (openInstance), so this stays safe off the window thread.
+func (a *App) SeedOpenInstance(id string) {
+	if id == "" {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	inst, err := a.instances.Get(id)
+	if err != nil || a.openID.Peek() != "" || a.screen.Peek() != screenInstances {
+		return
+	}
+	a.openID.Set(id)
+	a.panel.Set(panelOverview)
+	a.viewCellSync()
+	a.screen.Set(screenWorkspace)
+	a.sessionFor(inst)
 }
 
 // SelectView puts the workspace on one of its tabs by index. It is the
@@ -1048,6 +1114,15 @@ func (a *App) view() {
 		// this window's counter from the next one's frames.
 		loop := u.OnFrame(func(u.Frame) bool {
 			a.flushCells()
+			// 已发送 returns to 发送 on a timer (S14.16), and the panes are no
+			// longer remade per frame, so the frame loop is where that timer
+			// runs now: the state flip has to ask for the redraw itself.
+			if before := a.cmd.sendState; before == sendDone {
+				a.settleSend(time.Now())
+				if a.cmd.sendState != before {
+					a.bump()
+				}
+			}
 			// The table's choice is a signal the frame writes; the field the rest
 			// of the window reads follows it here, on a frame, because the table
 			// is not rebuilt when the choice moves — a table rebuilt per frame
@@ -1146,7 +1221,9 @@ func (a *App) viewBody() {
 // viewScreens draws the screen the window is on.
 // applyWindowTheme is the one place the framework theme is chosen, called
 // from viewScreens before any screen draws: an explicit choice is a single
-// SetTheme, System registers both and mirrors the OS into Dark.
+// SetTheme, System registers both and mirrors the OS into Dark. The settings
+// child window's content takes the same source from applySettingsTheme —
+// one rule, both windows (F9.6).
 func (a *App) applyWindowTheme() {
 	// The committed mode is the only truth: the settings draft never previews,
 	// so there is no open-window case to special-case here.
@@ -1203,12 +1280,12 @@ func (a *App) workspace() {
 	// instances and the panes; the topbar then starts where it ends instead of
 	// running under it. A sidebar that stopped below a full-width topbar left the
 	// window with two top-left corners, and the second one held the brand.
-	u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+	paneFill(s.Grow(1), s.Basis(0),
 		s.Width(s.Percent(100))).Children(func() {
 		// One shell for every screen: the sidebar, its drag edge and the
 		// content column (see shell.go).
 		a.shell(p, func() {
-			u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+			paneFill(s.Grow(1), s.Basis(0),
 				// A flex item's automatic minimum is its content's width, so a
 				// column without MinWidth(0) cannot be narrower than its longest
 				// row — and the row overflowed the window instead of shrinking.
@@ -1219,17 +1296,20 @@ func (a *App) workspace() {
 				a.strip(p)
 				u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 					s.Width(s.Percent(100))).Children(func() {
-					// Only the pane is remade: its data is not a signal, and the
-					// frame counter is what redraws it. The chrome above is made
-					// once, so a toolbar segment keeps the press that chose it.
+					// Only the pane is remade: the chrome above is made once, so
+					// a toolbar segment and a pane button both keep the press
+					// that chose them.
 					u.DynamicOn(func() string {
 						// The pane is the first half of the key and the only thing
 						// that decides which body runs; the second half is how
 						// often that body is remade. The ledger follows its own
 						// frames, because a table rebuilt on a counter loses the
-						// focus its keys need. Every other pane follows the frame
-						// counter, which is how a v1 app redraws data that is not a
-						// signal.
+						// focus its keys need. The Commands pane follows its own
+						// data too (a pane remade every frame replaces the node a
+						// press landed on before the release, and the engine drops
+						// a click whose node went — mygo pointerUp: flagRemoved),
+						// and the rest follow the frame counter, which is how a v1
+						// app redraws data that is not a signal.
 						//
 						// Get for the pane: this body has to run when the switch
 						// chooses another one. Peek would draw the pane once and
@@ -1245,6 +1325,9 @@ func (a *App) workspace() {
 						// not only when the frame counter moves. Get subscribes
 						// the memo to size; the bucket keeps remakes at the
 						// crossing instead of per-pixel.
+						if a.panel.Get() == panelCommands {
+							return fmt.Sprint(int(panelCommands), "/", a.cmdPaneKey(), "/", sizeBucket1280())
+						}
 						return fmt.Sprint(int(a.panel.Get()), "/", a.tick.Get(), "/", sizeBucket1280())
 					}, func(key string) {
 						switch a.panel.Peek() {
@@ -1294,7 +1377,7 @@ func (a *App) workspace() {
 // content, field parse, command results and selected-object actions in order.
 func (a *App) narrowInspectorCards(p palette, rows []ledger.Row) {
 	row, _, ok := a.pickRow(rows)
-	u.Column().Style(s.Width(s.Percent(100)), s.Background(p.Panel)).Children(func() {
+	panelColumn(p, s.Width(s.Percent(100))).Children(func() {
 		if !ok {
 			u.Column().Style(s.Padding(14, 14), s.Gap(4)).Children(func() {
 				u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(
@@ -1322,10 +1405,9 @@ func (a *App) narrowInspectorStrip(p palette, rows []ledger.Row) {
 	if a.inspectorOpen == nil {
 		a.inspectorOpen = u.NewSignal(false)
 	}
-	u.Column().Style(s.Width(s.Percent(100)), s.NoShrink(true),
-		s.Background(p.Panel), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
-		u.Row().Style(s.Height(28), s.Width(s.Percent(100)), s.Padding(0, 12),
-			s.Align(s.Center), s.Gap(8)).Children(func() {
+	panelColumn(p, s.Width(s.Percent(100)), s.NoShrink(true),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
+		paneHeadRow(s.Padding(0, 12), s.Align(s.Center), s.Gap(8)).Children(func() {
 			row, _, ok := a.pickRow(rows)
 			_ = row
 			_ = ok
@@ -1336,7 +1418,7 @@ func (a *App) narrowInspectorStrip(p palette, rows []ledger.Row) {
 			if a.inspectorOpen.Peek() {
 				arrow = "▾"
 			}
-			b := btn(arrow).Style(s.Height(22), s.PaddingX(8))
+			b := foldBtn(arrow)
 			b.OnClick(func() {
 				a.inspectorOpen.Set(!a.inspectorOpen.Peek())
 				a.bump()
@@ -1348,7 +1430,7 @@ func (a *App) narrowInspectorStrip(p palette, rows []ledger.Row) {
 			// The Show already re-runs on resize, so this size is this frame's.
 			size := u.Untrack(func() u.Size { return u.Current().Size().Get() })
 			h := size.Height * 0.4
-			u.Box().Style(s.Width(s.Percent(100)), s.Height(h), s.Overflow(s.Scroll)).Children(func() {
+			scrollArea(h, s.Width(s.Percent(100))).Children(func() {
 				a.narrowInspectorCards(p, rows)
 			})
 		})
@@ -1363,7 +1445,7 @@ func (a *App) ledgerPanel(p palette) {
 		s.Width(s.Percent(100))).Children(func() {
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 			s.Width(s.Percent(100))).Children(func() {
-			u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+			paneFill(s.Grow(1), s.Basis(0),
 				s.MinHeight(0)).Children(func() {
 				// The bar and the milestone line follow the frame counter: they are a
 				// few controls, and their words move on their own. The table below is
@@ -1396,8 +1478,7 @@ func (a *App) ledgerPanel(p palette) {
 
 func (a *App) topbar(p palette) {
 	l := a.language()
-	u.Row().Style(s.Height(topbarHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Panel),
+	topbarBand(p,
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(16), s.Align(s.Center)).DragWindow().Children(func() {
 		// The canvas's headrow: the breadcrumb on the left, three icon buttons on
@@ -1448,9 +1529,8 @@ func (a *App) breadcrumb(p palette, l i18n.Lang) {
 		// The ink is stated: a bare button over the bar's own background draws its
 		// label in the button ink, which on this surface is the ground's colour
 		// and reads as nothing.
-		b := btn(inst.Spec.Name).Style(s.NoShrink(true),
-			s.Padding(4, 2), s.MinHeight(20), s.BorderWidth(0),
-			s.Background(p.Panel), s.TextColor(p.Text), s.FontSize(typeLabel))
+		b := crumbBtn(p, inst.Spec.Name, s.NoShrink(true),
+			s.Padding(4, 2), s.MinHeight(20))
 		b.Tooltip(observableText(l, ObsWorkspaceTopbar))
 		b.OnClick(func() { a.screen.Set(screenInstances) })
 		u.Text("/").Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
@@ -1506,8 +1586,7 @@ func titleBarLeft(bar u.TitleBar) float32 {
 
 func (a *App) brand(p palette) {
 	u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-		u.Row().Style(s.Width(22), s.Height(22), s.NoShrink(true), s.Radius(6),
-			s.Background(p.Accent), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+		brandMark(p).Children(func() {
 			u.Text("is").Style(s.FontSize(11), s.FontWeight(s.Bold),
 				s.TextColor(p.OnAccent))
 		})
@@ -1558,37 +1637,29 @@ func (a *App) moreMenu(p palette) {
 	// bar runs out of room. Here the trigger is the button, styled by the same
 	// helper as its neighbours, so its width is the width it asks for.
 	parts := u.MenuBase(a.moreOpenCell())
-	parts.Trigger.Style(s.Width(30), s.MinWidth(30), s.MaxWidth(30), s.Basis(30),
-		s.Height(30), s.NoShrink(true), s.Radius(8),
-		s.Justify(s.Center), s.Align(s.Center))
+	toolbarTrigger(p, parts.Trigger, iconMore)
 	parts.Trigger.Label(i18n.T(l, i18n.ActionMore)).
 		Tooltip(i18n.T(l, i18n.ActionMore))
-	parts.Trigger.Children(func() {
-		u.Icon(iconMore).Style(
-			s.Width(17), s.MinWidth(17), s.MaxWidth(17),
-			s.Height(17), s.MinHeight(17), s.MaxHeight(17),
-			s.NoShrink(true), s.FontSize(17), s.TextColor(p.TextMuted))
-	})
 	parts.Popup(func(panel u.Element) {
-		panel.Style(s.Padding(4), s.Radius(8), s.Background(p.Panel),
-			s.BorderWidth(1), s.BorderColor(p.Hairline))
-		add := func(k i18n.Key, fn func()) {
-			parts.Item().Label(i18n.T(l, k)).OnClick(fn)
-		}
-		_ = add
+		panel.Style(menuPanelStyle(p)...)
 		// Each entry clears the switch: these panes have no segment, and a
 		// switch left highlighting 命令 while 构造器 is on screen says the window
-		// is somewhere it is not.
-		parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(i18n.T(l, i18n.PaneBuilder)).
-			OnClick(func() { a.panel.Set(panelBuilder); a.viewCellSync() })
-		parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(i18n.T(l, i18n.PaneRedundancy)).
-			OnClick(func() { a.panel.Set(panelRedundancy); a.viewCellSync() })
-		parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(i18n.T(l, i18n.PaneLogs)).
-			OnClick(func() {
-				a.panel.Set(panelLogs)
-				a.viewCellSync()
-				a.loadAudit()
-			})
+		// is somewhere it is not. All three go through menuItemOf, the one
+		// geometry helper — the inline padding-only styles were the
+		// empty-frame topbar menu the operator reported (A).
+		menuItemOf(p, parts, i18n.T(l, i18n.PaneBuilder), false, func() {
+			a.panel.Set(panelBuilder)
+			a.viewCellSync()
+		})
+		menuItemOf(p, parts, i18n.T(l, i18n.PaneRedundancy), false, func() {
+			a.panel.Set(panelRedundancy)
+			a.viewCellSync()
+		})
+		menuItemOf(p, parts, i18n.T(l, i18n.PaneLogs), false, func() {
+			a.panel.Set(panelLogs)
+			a.viewCellSync()
+			a.loadAudit()
+		})
 	})
 }
 
@@ -1673,8 +1744,7 @@ func (a *App) strip(p palette) {
 	// to that instance. Every value below is a binding over the frame counter —
 	// a session is not a signal, and a text built here would keep whatever the
 	// link said when the window opened.
-	u.Row().Style(s.Height(stripHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Sunken),
+	stripBand(p,
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 14), s.Gap(14), s.Align(s.Center)).Children(func() {
 		// The toolbar's left half is the view switch (skeleton §2: B toolbar
@@ -1717,24 +1787,80 @@ func (a *App) strip(p palette) {
 		// Dynamic: a Dynamic's children are laid out without the parent row's
 		// constraints, and the buttons inside it were squeezed to five pixels.
 		//
-		// Each Show wraps a DynamicOn over the frame counter, because the last
-		// action in the set is 连接 or 断开 depending on the session — and a Show
-		// only re-runs when its condition flips. Reading the state inside a Show
-		// that never flips meant the button kept whatever the link said when the
-		// bar was first built: a session that came up afterwards left 连接 on
-		// screen and 断开 nowhere. The counter is what the rest of the window
-		// already uses for values that move on their own.
+		// Each Show wraps a DynamicOn over the state the four actions draw,
+		// because the last action in the set is 连接 or 断开 depending on the
+		// session — and a Show only re-runs when its condition flips. Reading
+		// the state inside a Show that never flips meant the button kept
+		// whatever the link said when the bar was first built: a session that
+		// came up afterwards left 连接 on screen and 断开 nowhere.
+		//
+		// The key is that state, NOT the frame counter: a strip remade every
+		// frame replaces the node a press landed on before the press is
+		// released, and the engine drops a click whose node went (mygo
+		// pointerUp: flagRemoved). That is what swallowed the 连接 click on the
+		// real machine — AX focus on the button, OnClick never run — while the
+		// neighbours in the same row (the switch, 更多, the rail) kept their
+		// presses because nothing remade them. Same cause as the Commands
+		// pane's fold button (cmdPaneKey).
 		u.Show(func() bool { return u.Current().Size().Get().Width >= overflowAt }, func() {
-			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+			u.DynamicOn(a.stripActionsKey, func(string) {
 				a.stripActions(p, l)
 			})
 		})
 		u.Show(func() bool { return u.Current().Size().Get().Width < overflowAt }, func() {
-			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+			u.DynamicOn(a.stripOverflowKey, func(string) {
 				a.stripOverflow(p, l)
 			})
 		})
 	})
+}
+
+// stripActionsKey is what the toolbar's action half is remade on: the state
+// those four buttons draw, and NOT the frame counter. A strip remade every
+// frame replaces the node a press landed on before the press is released, and
+// the engine drops a click whose node went (mygo pointerUp: flagRemoved) —
+// which is what ate the 连接 press while the rail, the switch and 更多 in the
+// same row answered. cmdPaneKey is the same fix for the other half of the
+// window.
+//
+// The field list is what stripActions and the buttons it builds actually read:
+//
+//   - stationOpen: a station answers masters, so the slot holds a disabled 连接
+//     with the reason beside it instead of a live button — a different tree.
+//   - the link's state: 连接 or 断开, and the state the connect press closes
+//     over (a press on a link that is already Connecting is refused). A button
+//     built while the link was down keeps that captured state until the strip
+//     is remade, so the state is part of the key and not only the label.
+//   - recOn / recDone: the record toggle's label — 记录, 停止记录 (n), or what
+//     stopping wrote — and its description, which only the last of the three
+//     carries.
+//
+// busy and the interrogation's phase are read too, but in bindings (a
+// Disabled func and a Text body), which re-read every frame without remaking
+// the node a press is on: putting them in the key would remake the strip on
+// every phase write for a change a binding already shows. commandChosen is not
+// read by anything here and so is not in the key.
+func (a *App) stripActionsKey() string {
+	// Read so the key is recomputed every frame, as cmdPaneKey does: the
+	// link's state and the recording's are plain fields, not signals, and only
+	// a re-read sees them move. The string decides the remake, so the strip is
+	// rebuilt only when what it draws changed.
+	_ = a.tick.Get()
+	st, _ := a.link().State()
+	return fmt.Sprint(a.stationOpen(), "/", st, "/", a.rec != nil, "/", a.recDone)
+}
+
+// stripOverflowKey is what the overflow half is remade on. Its own tree is
+// static — one anchor and four menu items whose labels never move, and whose
+// handlers read the link when a press lands rather than when the menu was
+// built — so the key holds the row's state rather than the anchor's: the same
+// fields as stripActionsKey, so a state that remakes one half remakes the
+// other. What it must not hold is the frame counter: a menu rebuilt under a
+// press loses the press the same way the 连接 button did.
+func (a *App) stripOverflowKey() string {
+	_ = a.tick.Get()
+	st, _ := a.link().State()
+	return fmt.Sprint(a.stationOpen(), "/", st, "/", a.rec != nil, "/", a.recDone)
 }
 
 // stripActions is the toolbar's right half at full width.
@@ -1889,14 +2015,37 @@ func (a *App) connectAction(p palette, l i18n.Lang, state session.State) {
 // carries what stopping wrote (S18.1): the count and the directory, so the
 // answer is where the press was.
 func (a *App) recordAction(p palette, l i18n.Lang) {
-	label := i18n.T(l, i18n.ActionRecord)
-	if a.rec != nil {
-		label = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
-	} else if a.recDone != "" {
-		label = a.recDone
+	// A binding, not a value: the strip is now remade on the state it draws
+	// (stripActionsKey) and not every frame, so a label read once would freeze
+	// on whichever of the three it was when the strip was built — and while a
+	// recording runs the count in 停止记录 (n) moves without remaking anything.
+	// The frame counter is read so the binding runs again each frame; the node
+	// a press is on stays put, which is what keeps the press.
+	label := func() string {
+		_ = a.tick.Get()
+		if a.rec != nil {
+			return i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
+		}
+		if a.recDone != "" {
+			return a.recDone
+		}
+		return i18n.T(l, i18n.ActionRecord)
 	}
 	b := btn(label).Style(s.NoShrink(true))
 	if a.rec == nil && a.recDone != "" {
+		// The closing line is a frame count and a directory, and it was long
+		// enough to push 断开 out of the window: 551pt on the real machine, its
+		// left edge at x=1586.9 in a 1440 window, so the press meant for 断开
+		// landed on the status line instead (accept26 O1). The canvas keeps 录制
+		// a button of the row's own size with 断开 beside it (Workspace-A:
+		// 总召 / 时钟同步 / 录制 / 连接 or 断开), so the line gets a ceiling here
+		// — recordDoneWidth — and is cut with an ellipsis (mygo's button shapes
+		// its label on one line, ending in "…" when the button is narrower than
+		// the words). The whole line stays the button's accessible name, which
+		// is where S18.1 reads Recording.Status, and its tooltip, so nothing the
+		// operator lost on the bar is lost to the machine either.
+		b.Style(s.MaxWidth(recordDoneWidth))
+		b.Tooltip(a.recDone)
 		b.Description(ObsRecordingStatus)
 	}
 	b.OnClick(func() { a.toggleRecord() })
@@ -2149,9 +2298,7 @@ func (a *App) status(p palette) {
 	// repeated the toolbar (the endpoint), the sidebar (the instance) and the
 	// table (the totals) — a status bar is the one line that says the window is
 	// alive, and the board keeps it to six things.
-	u.Row().Style(
-		s.Height(statusHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Sunken),
+	statusBandRow(p,
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(10), s.Align(s.Center),
 	).Children(func() {
@@ -2454,6 +2601,33 @@ func (a *App) paneKey() string {
 		"/", a.Rows.Newest(), "/", a.Rows.Len(),
 		"/", a.paused, "/", a.pauseSeq,
 		"/", len(a.viewRows()))
+}
+
+// cmdPaneKey is what the Commands pane is remade on: the state it draws that
+// moves on its own, and NOT the frame counter. A pane remade every frame
+// replaces the node a press landed on before that press is released, and the
+// engine drops a click whose node went (mygo pointerUp: flagRemoved) — which
+// is what made the Counters fold button unclickable on the real machine.
+// Every other pane still follows the frame counter; that is the debt this
+// fixes one pane of, and the reason the fix is this narrow.
+func (a *App) cmdPaneKey() string {
+	// Read so this key is recomputed every frame, as paneKey does: the
+	// session's state and the send's are plain fields, and only a re-read
+	// sees them move. The string decides the remake, so the pane is rebuilt
+	// only when what it draws changed.
+	_ = a.tick.Get()
+	st := a.phaseState()
+	folded, resident := true, false
+	if a.cmdFolded != nil {
+		folded = a.cmdFolded.Peek()
+	}
+	if a.residentOpen != nil {
+		resident = a.residentOpen.Peek()
+	}
+	return fmt.Sprint(st.phase, "/", st.count,
+		"/", a.Rows.Newest(), "/", a.Rows.Len(),
+		"/", a.cmd.sendState, "/", a.busyNow(),
+		"/", folded, "/", resident)
 }
 
 // newWizardErrCells makes the wizard's refusal cells, one per field.

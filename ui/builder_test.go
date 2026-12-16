@@ -20,6 +20,9 @@ func builderApp() *App {
 	a := New(ledger.New(64), session.New(ledger.New(64)), nil, testManager())
 	// Seed is System now; pin the concrete default for host independence.
 	a.lang.Set(i18n.Default)
+	// The command pane's counter/parameter cards start folded (batch B7a);
+	// pane tests that read them unfold once here.
+	a.cmdFolded = u.NewSignal(false)
 	return a
 }
 

@@ -67,8 +67,7 @@ func (a *App) sendButton(p palette, l i18n.Lang) {
 	// NoShrink and an explicit minimum: inside a row the cross axis stretches and
 	// the main axis squeezes, so a button that asks for its width without a floor
 	// comes out zero wide.
-	b := btn(label).Style(s.Width(sendButtonW), s.MinWidth(sendButtonW),
-		s.TextColor(p.OnAccent), s.Background(p.Accent)).
+	b := sendButton(p, label).Style(s.Width(sendButtonW), s.MinWidth(sendButtonW)).
 		Tooltip(observableText(l, ObsCommandSend))
 	// A replay is nobody talking: the frames come from a file, so a command
 	// pressed over them would be answered by a station that is not there

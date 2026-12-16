@@ -154,6 +154,9 @@ func s2App(t *testing.T, addr string) *App {
 	app.openID.Set(inst.ID)
 	app.sessionFor(inst)
 	app.screen.Set(screenWorkspace)
+	// S2 checks the commands pane's recipient chip, so land there explicitly
+	// (entering an instance now lands on 概览, batch C1).
+	app.panel.Set(panelCommands)
 	app.mu.Unlock()
 	return app
 }

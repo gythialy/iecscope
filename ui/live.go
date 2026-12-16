@@ -91,11 +91,7 @@ func (a *App) liveDot(p palette, l i18n.Lang, id string) {
 			return u.Current().Preferences().ReduceMotion
 		})
 		live := a.liveAt(id, u.Current().Now())
-		dot := u.Row().Style(
-			s.Width(liveDotSize), s.Height(liveDotSize), s.NoShrink(true),
-			s.Radius(liveDotSize/2),
-			s.Background(liveInk(p, live)),
-		)
+		dot := stateDot(liveInk(p, live), liveDotSize)
 		dot.Label(ObsSidebarConnLive)
 		if live {
 			dot.Tooltip(i18n.T(l, i18n.InstancesColState))

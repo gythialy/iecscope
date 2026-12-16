@@ -182,9 +182,7 @@ func (a *App) stationLine(p palette, l i18n.Lang, id string, isStation bool) {
 	if !isStation {
 		return
 	}
-	u.Row().Style(s.Height(filterHeight), s.NoShrink(true),
-		s.Width(s.Percent(100)), s.Padding(0, 14), s.Align(s.Center),
-	).Children(func() {
+	hintBand(s.Padding(0, 14), s.Align(s.Center)).Children(func() {
 		u.Text(a.stationAnswerLine(l, id)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true)).
 			Tooltip(observableText(l, ObsOutstationAnswer))

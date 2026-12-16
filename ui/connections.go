@@ -9,6 +9,8 @@ package ui
 // endpoint, offers no disconnect, and attributes no frames to it: an address
 // drawn from nothing would be a lie with a colon in it. connMock is what lets a
 // screenshot or a test draw the fuller row, and nothing in the app ever sets it.
+// The board's sub-row port column was deleted for the same reason: the runtime
+// never fills Endpoint, so the board no longer promises it.
 
 import (
 	"fmt"
@@ -24,7 +26,8 @@ import (
 type connRow struct {
 	// Name is the row's label: 主站 N.
 	Name string
-	// Endpoint is host:port when something knows it: empty in a real window.
+	// Endpoint is host:port when something knows it: empty in a real window,
+	// and not drawn (the board's port column was removed, batch C3).
 	Endpoint string
 	// Path is the ledger's name for the link ("A", "B"), empty when frames are
 	// not attributed to it. It is what 只看该连接的报文 filters by.
@@ -115,20 +118,12 @@ func (a *App) disconnectConn() {
 	a.bump()
 }
 
-// sidebarConnRow is one master link: its pulse, its name, its endpoint while
-// there is one, and the actions the pointer or the keyboard brings out.
+// sidebarConnRow is one master link: its pulse, its name, and the actions the
+// pointer or the keyboard brings out. No endpoint column: the runtime exposes
+// none (batch C3).
 func (a *App) sidebarConnRow(p palette, l i18n.Lang, inst *instance.Instance, c connRow, index int, chosen bool) {
-	row := u.ButtonBase().Label(c.Name).Style(
-		s.Height(connRowHeight), s.Width(s.Percent(100)), s.Radius(fieldRadius),
-		s.Padding(0, 8), s.Align(s.Center), s.Gap(6),
-		s.Position(s.Relative),
-		s.Dynamic(func() s.Attr {
-			if chosen {
-				return s.Background(p.Selection)
-			}
-			return s.Background(s.Transparent)
-		}),
-		s.Hover(s.Background(p.Pressed)),
+	row := sideRow(p, c.Name, chosen,
+		s.Width(s.Percent(100)), s.Position(s.Relative),
 	)
 	row = row.Role(u.RoleGroup).Group().Focusable().AccessSelected(chosen)
 	row.OnKey(func(ev u.KeyEvent) bool {
@@ -148,22 +143,13 @@ func (a *App) sidebarConnRow(p palette, l i18n.Lang, inst *instance.Instance, c 
 		u.Text(c.Name).Style(s.FontSize(typeHint), s.NoShrink(true),
 			s.TextColor(p.TextMuted), s.SingleLine(true))
 		u.Row().Style(s.Grow(1), s.Basis(0))
-		if c.Endpoint != "" {
-			// The board's .when: the peer's port, or its whole address. It
-			// yields the line to the actions, as the instance row's meta does,
-			// and it is the one that shortens when the rail is at its narrowest.
-			u.Text(c.Endpoint).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0),
-				s.GroupHover(s.Invisible(true)), s.GroupFocusWithin(s.Invisible(true)))
-		}
 		a.sidebarConnActions(p, l, inst.ID, c)
 	})
 
 	parts := u.ContextMenuBase(row, a.sidebarMenu(connMenuKey(inst.ID, c.Name)))
 	parts.Popup(func(panel u.Element) {
-		panel.Style(s.Padding(4), s.Radius(8), s.Background(p.Panel),
-			s.BorderWidth(1), s.BorderColor(p.Hairline))
-		a.connMenuItems(l, parts, inst.ID, c, index)
+		panel.Style(menuPanelStyle(p)...)
+		a.connMenuItems(p, l, parts, inst.ID, c, index)
 	})
 }
 
@@ -174,17 +160,9 @@ func connMenuKey(instID, name string) string { return "conn:" + instID + ":" + n
 // sidebarConnActions is the connection row's action set: the disconnect and the
 // menu, out of the way until the row is hovered or holds the keyboard.
 func (a *App) sidebarConnActions(p palette, l i18n.Lang, instID string, c connRow) {
-	u.Row().Style(
-		s.Width(46), s.Height(sidebarActionSize), s.NoShrink(true), s.Gap(1),
-		s.Align(s.Center),
-		s.Invisible(true),
-		s.GroupHover(s.Invisible(false)), s.GroupFocusWithin(s.Invisible(false)),
-	).Tooltip(ObsSidebarConnHoverActions).Children(func() {
+	hoverActions().Tooltip(ObsSidebarConnHoverActions).Children(func() {
 		button := func(label string, icon *u.SVG, fn func()) {
-			b := u.ButtonBase().Label(label).Tooltip(label).Style(
-				s.Width(sidebarActionSize), s.Height(sidebarActionSize), s.NoShrink(true),
-				s.Radius(4), s.Justify(s.Center), s.Align(s.Center),
-				s.Hover(s.Background(p.Pressed)))
+			b := sideAction(p).Label(label).Tooltip(label)
 			b.Children(func() {
 				u.Icon(icon).Style(s.FontSize(11), s.TextColor(p.TextMuted))
 			})
@@ -198,18 +176,20 @@ func (a *App) sidebarConnActions(p palette, l i18n.Lang, instID string, c connRo
 }
 
 // connMenuItems is the connection's right-click menu: the four actions the
-// board lists, each one saying why when it cannot act.
-func (a *App) connMenuItems(l i18n.Lang, parts *u.MenuParts, instID string, c connRow, index int) {
-	item := func(label string, fn func()) u.Element {
-		return parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(label).OnClick(fn)
+// board lists, each one saying why when it cannot act. It goes through the
+// one menuItemOf helper with the instance and more menus — the inline
+// padding-only style it carried before rendered an empty frame (A).
+func (a *App) connMenuItems(p palette, l i18n.Lang, parts *u.MenuParts, instID string, c connRow, index int) {
+	item := func(label string, fn func()) {
+		menuItemOf(p, parts, label, false, fn)
 	}
 	item(i18n.T(l, i18n.SidebarConnSwitch), func() { a.selectConn(instID, index) })
-	parts.Separator()
+	menuSeparator()
 	item(i18n.T(l, i18n.SidebarConnDisconnect), a.disconnectConn)
 	item(i18n.T(l, i18n.SidebarConnOnly), func() {
 		a.onlyConnFrames(l, c)
 		a.panel.Set(panelLedger)
 	})
-	parts.Separator()
+	menuSeparator()
 	item(i18n.T(l, i18n.ActionCopyEndpoint), func() { a.copyEndpoint(c) })
 }

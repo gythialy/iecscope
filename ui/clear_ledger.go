@@ -45,8 +45,7 @@ func (a *App) clearDialog(p palette) {
 	open := a.dialogCell("ledgerClear")
 
 	u.DialogBase(open, func(_, panel u.Element) {
-		panel.Style(s.Width(deleteDialogW), s.Background(p.Panel), s.Radius(cardRadius),
-			s.BorderWidth(1), s.BorderColor(p.Hairline),
+		dialogPanel(p, panel, s.Width(deleteDialogW),
 			s.Padding(20), s.Gap(14)).Children(func() {
 			u.Text(i18n.T(l, i18n.LedgerClearTitle)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 			u.Text(i18n.Tf(l, i18n.LedgerClearBody, a.Rows.Len())).Style(s.FontSize(typeData), s.TextColor(p.TextMuted))

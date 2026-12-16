@@ -67,9 +67,9 @@
           <h2 class="pane-h">网络</h2>
           <p class="pane-sub">全局设置。「保存」后生效，不需要重启；「取消」放弃本次改动。</p>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">连接</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">104 从站的主站上限
                 <span class="why">1–64，默认 16。超过上限的新主站被拒绝并说明；已连的不受影响。</span></span>
               <span class="ctl">
@@ -79,16 +79,16 @@
             </div>
           </div>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">重连</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">掉线后自动重连
                 <span class="why">关闭后链路断了就保持 closed，等你手动连。</span></span>
               <span class="ctl">
                 <span class="segs-pair hug"><button class="segbtn on">开</button><button class="segbtn">关</button></span>
               </span>
             </div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">退避上限
                 <span class="why">连续失败时最长等这么久再试，之后按这个间隔一直重试。</span></span>
               <span class="ctl">
@@ -96,7 +96,7 @@
                 <span class="unit">秒</span>
               </span>
             </div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">重连后重放初始化
                 <span class="why">重新走一遍链路初始化序列。关了更快，但对端要能接受半开状态。</span></span>
               <span class="ctl">
@@ -108,9 +108,9 @@
         </section>
       </main>
   <footer class="winfoot">
-    <button class="btn">取消</button>
+    <button data-component="button.primary" class="btn">取消</button>
     <span class="sp"></span>
-    <button class="btn on">保存</button>
+    <button data-component="button.primary" class="btn on">保存</button>
   </footer>
 </div>
 </x-dc>

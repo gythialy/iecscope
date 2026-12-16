@@ -127,6 +127,10 @@ func main() {
 		app := ui.New(rows, sess, nil, instance.NewManager("", instance.DefaultCeiling))
 		app.SeedSystemLanguage()
 		app.Workspace()
+		// The workspace board is the telegram ledger: select it explicitly
+		// (entering now lands on 概览, batch C1), or the row click below
+		// finds no ledger rows to select.
+		app.SelectView(1)
 		app.Dark.Set(shot.dark)
 		tt := myui.NewTester(app.View, 1440, 900)
 		tt.SetLocale("zh")

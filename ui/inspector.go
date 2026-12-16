@@ -28,10 +28,7 @@ func (a *App) inspector(p palette, rows []ledger.Row) {
 // strip reuses the same content full-width instead of a clipped 388 column.
 func (a *App) inspectorSized(p palette, rows []ledger.Row, width float32) {
 	row, _, ok := a.pickRow(rows)
-	u.Column().Style(
-		s.Width(width), s.NoShrink(true),
-		s.Height(s.Percent(100)), s.MinHeight(0),
-		s.Background(p.Panel),
+	paneBody(p, s.Width(width), s.NoShrink(true), s.MinHeight(0),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 	).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
@@ -112,11 +109,9 @@ func (a *App) inspectorFrame(p palette, row ledger.Row) {
 		inspectorReadout(p, l, i18n.ColLength, fmt.Sprintf("%d", row.Length), typeData, true)
 		inspectorReadout(p, l, i18n.ColStamp, row.At.UTC().Format("2006-01-02 15:04:05.000"), typeData, true)
 
-		u.Text(hexLine(row.Raw)).Style(
+		well(p, btnRadius, u.Text(hexLine(row.Raw)).Style(
 			s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"),
-			s.Padding(8, 9), s.Radius(btnRadius), s.Background(p.Sunken),
-			s.BorderWidth(1), s.BorderColor(p.Hairline))
+			s.SingleLine(true), s.Ellipsis("…")), s.Padding(8, 9))
 
 		open := btn(i18n.T(l, i18n.ActionOpenDetail)).Style(s.NoShrink(true))
 		open.OnClick(func() {
@@ -153,8 +148,7 @@ func (a *App) inspectorResults(p palette) {
 				ink = p.Warning
 			}
 			u.Row().Style(s.Width(s.Percent(100)), s.Gap(7), s.Align(s.Center)).Children(func() {
-				u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true),
-					s.Radius(3), s.Background(ink))
+				stateDot(ink, 6)
 				u.Text(resultKind(l, r.Kind)+" · "+r.Target).Style(
 					s.FontSize(typeHint), s.TextColor(p.Text),
 					s.SingleLine(true), s.Ellipsis("…"))

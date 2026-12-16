@@ -25,3 +25,19 @@ func statusChip(text string, bg, ink s.Color, dot bool) u.Element {
 	})
 	return label
 }
+
+// pillHeight is the height of the canvas's pill in its .pill variant: contract
+// chip.status draws the state word at 18 and this press-toggles one at 20.
+const pillHeight = 20
+
+// pillButton is that pill as a control: the select-before-execute toggle and the
+// 选择 press beside it. The 7px inset, the field radius, the sunken ground and
+// the hairline edge are the pill's; the ink is the state's — muted while the
+// toggle is off, the body ink once it is on.
+func pillButton[V u.StringValue](p palette, label V, ink s.Color, layout ...s.Attr) u.Element {
+	return btn(label).Style(append([]s.Attr{
+		s.Height(pillHeight), s.PaddingX(7), s.Radius(fieldRadius),
+		s.Background(p.Sunken), s.BorderWidth(1), s.BorderColor(p.Hairline),
+		s.TextColor(ink), s.FontSize(typeLabel),
+	}, layout...)...)
+}

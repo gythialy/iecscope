@@ -57,9 +57,7 @@ func (a *App) logsPanel(p palette) {
 	u.Column().Style(
 		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
 	).Children(func() {
-		u.Row().Style(
-			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken),
+		filterBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 			s.Padding(0, 14), s.Gap(10),
 		).Children(func() {
@@ -85,9 +83,7 @@ func (a *App) logsPanel(p palette) {
 				})
 		}
 
-		u.Row().Style(
-			s.Height(headerHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken),
+		headBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 			s.Padding(0, 10),
 		).Children(func() {
@@ -132,8 +128,7 @@ func (a *App) logRow(p palette, line mcp.AuditLine) {
 	if !line.At.IsZero() {
 		at = line.At.Local().Format("2006-01-02 15:04:05")
 	}
-	u.Row().Style(
-		s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+	listRow(s.Width(s.Percent(100)),
 		s.Padding(0, 10),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline),
 	).Children(func() {

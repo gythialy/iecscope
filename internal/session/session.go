@@ -315,6 +315,14 @@ func (s *Session) dial(ctx context.Context, p Params, redialed bool) error {
 	if s.Master() != nil {
 		return errors.New("session: already connected")
 	}
+	// A manual Connect after a Disconnect is the operator asking for a link
+	// again: the close guard left by that Disconnect (manualClose) would
+	// otherwise abort this handshake as "closed during connect" before it is
+	// cleared on success. A Disconnect that lands during this dial sets it
+	// again, and the post-handshake check still honours it.
+	s.mu.Lock()
+	s.manualClose = false
+	s.mu.Unlock()
 	if p.Profile == (profile.Profile{}) {
 		p.Profile = profile.IEC104
 	}

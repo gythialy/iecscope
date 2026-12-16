@@ -1,10 +1,10 @@
 package ui
 
 // The settings window (骨架 §1: settings is its own window, not a panel in the
-// main frame). MyGo v1 has one window per NewWindow, so the "window" here is a
-// DialogBase overlay that covers the frame: a full-screen backdrop with the
-// 760×700 panel centred on it, the traffic lights drawn in the panel's own
-// title bar.
+// main frame). On a real window it is a Parent+Modal child window (the OS
+// draws the title bar and traffic lights; this file draws none —
+// skeleton §5.1); in a Tester, where no window can open, the same content
+// mounts as a DialogBase overlay with the same semantics.
 //
 // The five pages are fixed (网络 / 数据与时标 / 录制 / 外观与语言 / Agent 访问)
 // because the canvas fixes them: a settings window whose pages move is a window
@@ -42,10 +42,18 @@ var settingsPages = []struct {
 	{pageAgent, i18n.SettingsTabAgent, func() *u.SVG { return iconNavAgent }},
 }
 
-// settingsWindow is the overlay. It is drawn last in the frame, so it covers
-// everything: a settings window behind the thing it configures is a window an
-// operator cannot reach.
+// settingsWindow is the Tester/headless mount: the same content as the real
+// child window, as a DialogBase overlay. It is drawn last in the frame, so it
+// covers everything. A real window never mounts this (see SettingsView).
 func (a *App) settingsWindow(p palette) {
+	// 守卫统一式：与 settings_state.go 的四处守卫同一口径
+	// `!= nil && !IsDestroyed()`。活着的真窗在跑时不在主窗里再挂
+	// Dialog 副本；真窗一旦销毁，条件不成立、落到下面的 Tester/
+	// Dialog 兜底挂载，openSettingsWindow 的兜底分支（只置 cell）
+	// 正好接住它——销毁后兜底不被误挡。
+	if a.settingsWin != nil && !a.settingsWin.IsDestroyed() {
+		return
+	}
 	// Read the cell: the tree is built once, so a plain bool read at build
 	// time would decide while the window is still closed and it could never
 	// appear afterwards — the same trap as the delete confirmation. The cell
@@ -53,66 +61,182 @@ func (a *App) settingsWindow(p palette) {
 	if !a.settingsOpenCell().Get() {
 		return
 	}
-	l := a.language()
 	open := a.settingsOpenCell()
 
 	u.DialogBase(open, func(_, panel u.Element) {
-		panel.Style(s.Width(settingsWindowW), s.Height(settingsWindowH),
-			s.Background(p.Panel), s.Radius(cardRadius),
-			s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
-			a.settingsTitleBar(p, l)
-			u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-				s.Width(s.Percent(100))).Children(func() {
-				a.settingsNav(p, l)
-				a.settingsContent(p, l)
-			})
-			a.settingsFooter(p, l)
+		windowPanel(p, panel, settingsWindowW, settingsWindowH).Children(func() {
+			a.settingsBody(p)
 		})
 	})
 }
 
-// settingsTitleBar is the window's own 38px bar, with the traffic lights drawn
-// in it: v1's DialogBase has no system chrome to inherit, so the lights are
-// drawn where the canvas puts them.
-func (a *App) settingsTitleBar(p palette, l i18n.Lang) {
-	u.Row().Style(s.Height(winBarHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Padding(0, 14), s.Gap(8), s.Align(s.Center),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
-		// The three lights, in the system's own order and spacing.
-		for i, ink := range []s.Color{p.Danger, p.Warning, p.Success} {
-			_ = i
-			u.Row().Style(s.Width(12), s.Height(12), s.NoShrink(true),
-				s.Radius(6), s.Background(ink))
+// settingsBody is the window's content: nav, page and footer. The OS draws the
+// title bar in a real window, so there is no title-bar row here at all.
+// It hangs off a DynamicOn keyed on page/language/dark: the window hides and
+// shows again on one mount, so a build-time palette or language would freeze
+// the first open's values forever — the rebuild is what lets a Hide→Show
+// cycle (or a saved language/theme) reach the content.
+func (a *App) settingsBody(p palette) {
+	u.DynamicOn(func() string {
+		dark := false
+		if a.Dark != nil {
+			dark = a.Dark.Get()
 		}
-		u.Row().Style(s.Grow(1), s.Basis(0))
-		u.Text(i18n.T(l, i18n.PageSettings)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-		u.Row().Style(s.Grow(1), s.Basis(0))
+		return string(a.settingsPageNow()) + "/" + string(a.lang.Get()) + "/" + string(rune('0'+b2i(dark)))
+	}, func(string) {
+		a.settingsBodyNow(paletteFor(a.Dark.Peek()), a.language())
 	})
+}
+
+// settingsBodyNow draws one pass at the current page, language and palette.
+func (a *App) settingsBodyNow(p palette, l i18n.Lang) {
+	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		a.settingsNav(p, l)
+		a.settingsContent(p, l)
+	})
+	a.settingsFooter(p, l)
+}
+
+// SettingsView is the child window's content view. The title follows the
+// page in force at open and retitles on a page switch (see
+// syncSettingsWinTitle); the content remakes on page/language/dark.
+func (a *App) SettingsView() {
+	// One frame, one answer: a draft restored by a cancel Watch on another
+	// window must not leave stale text in the inputs this window draws.
+	a.drawFrame(func() {
+		// The child's context, kept for the commit queue: a theme commit
+		// from the main window posts its re-theme here (its own queue,
+		// its own context) instead of touching Current() from the wrong
+		// window's frame.
+		if c := u.Current(); c != nil {
+			a.settingsCtx = c
+		}
+		// The child's framework theme takes the same source as the main
+		// window's (applyWindowTheme): explicit is SetTheme, System is
+		// SetThemes, so the shell and the content never disagree (F9.6).
+		a.applySettingsTheme()
+		// Its own frame-loop copy of flushCells: the main window's loop
+		// never fires in this window, so deferred cell syncs queued from
+		// the main window (a topbar theme toggle) would sit until the
+		// main frame ran. Made once, stopped with the window.
+		if a.settingsLoop == nil {
+			loop := u.OnFrame(func(u.Frame) bool {
+				a.flushCells()
+				return true
+			})
+			a.settingsLoop = loop
+			u.OnCleanup(func() {
+				loop.Stop()
+				a.settingsLoop = nil
+			})
+		}
+		a.settingsEscapeRoot(func() { a.settingsBody(paletteFor(a.Dark.Peek())) })
+	})
+}
+
+// settingsEscapeRoot wraps the window content with the Esc dismissal: Esc
+// discards the draft and hides, exactly like the red button and Cancel —
+// a real child window has no DialogBase escape layer of its own. Returning
+// true takes the key, so the engine does not also clear focus for it.
+//
+// Event-order probe (B3, 2026-12-12, temporary Tester probe since removed):
+// with a text field focused, Esc travelled field editor → … → root in the
+// Tester and closed the window, so the chain itself is sound. The real
+// window differed: a field under an input method consumes Esc itself —
+// the IME takes the key to cancel its composition (beta.9
+// textedit_input.go compositionEvent: 「the input method gives up one left
+// (macOS)」) — and the key never reached the chain at all. The fix is at
+// the field, not the root: every settings text field intercepts Esc in
+// OnTextKey (the framework's field-level hook, which sees the key before
+// the editor and, on macOS, before the IME round-trip reserves it), so
+// the dismissal cannot be swallowed by composition state. The root
+// handler stays for the no-field-focused case.
+//
+// Observable sequence (see settingsFieldEsc for the full probe note):
+// 非组字 Esc = 关窗丢草稿 (field or root, whichever takes it first);
+// 组字中 Esc = 先取消组字、不关窗 (the IME filter holds the key before
+// any app handler — beta.9 Tester.Key/composingKey and textEdit.key's
+// composing=="" gate agree); 组字取消后再 Esc = 关窗丢草稿.
+func (a *App) settingsEscapeRoot(content func()) {
+	root := paneFill(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100)))
+	// TabStop(false) puts the root itself in the key chain (beta.9
+	// ui/focus.go: TabStop makes the element take the focus, and
+	// stop=false keeps Tab passing over it — tabindex="-1"), so Esc
+	// pressed with nothing focused (or focused inside a page) still
+	// bubbles here, while Tab never lands on the root ahead of the
+	// page's own controls. A plain Focusable() would add a tab stop
+	// before every field on the page.
+	root = root.TabStop(false).AutoFocus()
+	root.OnKey(func(ev u.KeyEvent) bool {
+		if ev.Key != u.KeyEscape {
+			return false
+		}
+		a.closeSettingsWindow()
+		return true
+	})
+	root.Children(content)
+}
+
+// settingsFieldEsc gives a settings text field the window's Esc dismissal
+// at the field level: OnTextKey sees Esc before the editor takes it, so
+// a field holding the focus closes the window exactly like the root
+// does — the draft is discarded either way, which is what the operator
+// pressing Esc in a field expects. Any other key is left to the editor.
+//
+// The observable Esc sequence (batch-1 probe, Tester, 2026-12-12; the
+// framework half is beta.9's own TestComposingEscapeClosesNoDialog):
+//
+//	非组字 Esc（字段持焦）   = 关窗丢草稿（本字段 OnTextKey 先截）
+//	组字中 Esc             = 先取消组字、不关窗（框架在 IME 过滤层吞键：
+//	                          Tester.Key 不派发、textEdit.key 的
+//	                          composing=="" 闸门双保险；组字文本仍在）
+//	组字取消后再 Esc       = 关窗丢草稿
+//	无焦点 Esc（根 AutoFocus）= 关窗丢草稿（settingsEscapeRoot）
+//
+// 探针三层到达日志（临时 Tester 探针，跑完即删，结论存此）：
+// (a) 组字中 Esc: open=true、focused=true —— 两层（字段 OnTextKey 与根
+// OnKey）都没被调到，键在到达内容层之前被输入法过滤吃掉；
+// (b) 组字取消后 Esc: open=false —— 非组字态字段层先截、关窗；
+// (c) 无字段焦点 Esc: open=false —— 根 OnKey 兜底关窗。
+// PM 真机「焦点态 Esc 后窗与焦点均在」的机理即 (a)：中文输入法组字中
+// 的 Esc 按系统约定取消组字本身，事件不到祖先链，与根上是否注册
+// OnKey 无关——字段级拦截能修的是非组字态（b），组字态的两段式是
+// 预期行为、不是故障。真机键盘序（含组字态）仍待四门键盘轮复核。
+func (a *App) settingsFieldEsc(in *u.TextInputElement) *u.TextInputElement {
+	return in.OnTextKey(func(k u.TextKey) bool {
+		if k.Key != u.KeyEscape || k.Mods != 0 {
+			return false
+		}
+		a.closeSettingsWindow()
+		return true
+	})
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // settingsNav is the 176px column: one group, 通用, and its five pages.
 func (a *App) settingsNav(p palette, l i18n.Lang) {
-	u.Column().Style(s.Width(settingsNavW), s.NoShrink(true), s.Height(s.Percent(100)),
-		s.MinHeight(0), s.Padding(10, 8), s.Gap(2),
+	paneFill(s.Width(settingsNavW), s.NoShrink(true), s.MinHeight(0),
+		s.Padding(10, 8), s.Gap(2),
 		s.BorderWidth(0, 1, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
-		u.Text(i18n.T(l, i18n.SettingsGroupGeneral)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted),
-			s.Padding(0, 6), s.Height(sidebarGroupHeight))
+		navGroupText(p, i18n.T(l, i18n.SettingsGroupGeneral), s.Padding(0, 6))
 		for _, entry := range settingsPages {
 			chosen := entry.page == a.settingsPageNow()
 			// .navitem is left-aligned (icon + text from the row's left
 			// edge): Align(Start), never Center, which centered both icon
 			// and label in the 176 column (designer non-blocking item).
-			b := u.ButtonBase().Label(i18n.T(l, entry.key)).Style(s.Width(s.Percent(100)), s.Height(settingsNavRow), s.Radius(fieldRadius),
-				s.Padding(0, 8), s.Gap(8), s.Align(s.Start), s.Justify(s.Start))
-			// The chosen page takes the selection tint. Panel-on-Sunken is below
-			// 1.05:1 and invisible on a projector, which is how the first
-			// version of this navigation looked selected on one screen only.
-			if chosen {
-				b = b.Style(s.Background(p.Selection))
-			}
+			b := navItem(p, i18n.T(l, entry.key), chosen)
 			b = b.Role(u.RoleTab).AccessSelected(chosen)
 			b.OnClick(func() {
 				a.setSettingsPage(entry.page)
+				a.syncSettingsWinTitle()
 				a.bump()
 			})
 			b.Children(func() {
@@ -120,8 +244,7 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 				if chosen {
 					ink = p.Accent
 				}
-				u.Icon(entry.icon()).Style(s.Width(15), s.Height(15), s.NoShrink(true),
-					s.FontSize(15), s.TextColor(ink))
+				navIcon(entry.icon(), ink, s.NoShrink(true), s.FontSize(15))
 				u.Text(i18n.T(l, entry.key)).Style(s.FontSize(typeData), s.TextColor(ink), s.SingleLine(true))
 			})
 		}
@@ -130,8 +253,7 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 
 // settingsContent is the 584px column: the chosen page.
 func (a *App) settingsContent(p palette, l i18n.Lang) {
-	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-		s.Height(s.Percent(100))).Children(func() {
+	paneFill(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 			u.Column().Style(s.Width(s.Percent(100)), s.Padding(20), s.Gap(16)).Children(func() {
 				// Show per page, like the wizard's steps: settings.page is a
@@ -152,8 +274,7 @@ func (a *App) settingsContent(p palette, l i18n.Lang) {
 // 保存, and 取消 throws the draft away. A refused save (validation or a failed
 // write) draws its reason here, beside the buttons that caused it.
 func (a *App) settingsFooter(p palette, l i18n.Lang) {
-	u.Row().Style(s.Height(settingsFooterH), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Padding(0, 20), s.Gap(8), s.Align(s.Center),
+	footerBand(s.Padding(0, 20), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
 		if a.settings.err != "" {
 			u.Text(a.settings.err).Style(
@@ -172,8 +293,7 @@ func (a *App) settingsFooter(p palette, l i18n.Lang) {
 
 // settingsGroup is one titled group of settings: a caption and its rows.
 func settingsGroup(p palette, title i18n.Key, l i18n.Lang, rows func()) {
-	u.Column().Style(s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(10),
-		s.Background(p.Sunken), s.Radius(cardRadius)).Children(func() {
+	sunkenCard(p, s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(10)).Children(func() {
 		u.Text(i18n.T(l, title)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 		rows()
 	})
@@ -183,12 +303,16 @@ func settingsGroup(p palette, title i18n.Key, l i18n.Lang, rows func()) {
 // written back only on 保存 (F1.4 applied on commit).
 
 func (a *App) settingsNetwork(p palette, l i18n.Lang) {
-	d := &a.settings.draft
 	settingsGroup(p, i18n.SettingsGroupConnection, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsMasterCeiling), i18n.T(l, i18n.SettingsMasterCeilingWhy), func() {
-			in := u.TextInput(a.intCell(&d.MasterCeiling, "set.ceiling")).
-				Style(s.Width(90), s.Height(28))
-			in.Label(i18n.T(l, i18n.SettingsMasterCeiling))
+			// A stepped number, not free text (E1): the spec's 1–64 range
+			// is the control's bounds, so an out-of-range value cannot be
+			// typed at all. The save-time check stays as a guard for the
+			// other writers (agent, disk).
+			num := a.numCell("set.ceiling",
+				func() float64 { return float64(a.settings.draft.MasterCeiling) },
+				func(v float64) { a.settings.draft.MasterCeiling = int(v) })
+			numberField(num, 1, 64, 1).Label(i18n.T(l, i18n.SettingsMasterCeiling))
 			grow()
 			hint(p, "1–64")
 		})
@@ -204,9 +328,28 @@ func (a *App) settingsNetwork(p palette, l i18n.Lang) {
 	})
 	settingsGroup(p, i18n.SettingsGroupReconnect, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsBackoff), "", func() {
-			in := u.TextInput(a.textCell(&a.settings.backoffText, "set.backoff")).
-				Style(s.Width(90), s.Height(28))
-			in.Label(i18n.T(l, i18n.SettingsBackoff))
+			// A stepped number of seconds (E2). The spec sets only the
+			// floor (≥1s); NumberInput requires a hi, so 3600 (one hour)
+			// is the bound chosen here: a backoff past an hour between
+			// reconnect rounds is indistinguishable from a dead link to
+			// the operator, and 3600 keeps the control finite without
+			// constraining any sane value. The save-time ≥1s check stays.
+			// A stored backoff above 3600 (D4) displays as-is until the
+			// first step fits it onto 3600 — the accepted convergence.
+			// Keyboard: beta.9's number row steps on Up/Down only when
+			// the row holds focus; with the inner editor focused its
+			// OnKey claims the key first, so here the keys never step
+			// (measured, TestNumberInputKeyboardStepAnchorsAtRow) and
+			// the −/+ buttons are the stepper.
+			num := a.numCell("set.backoff",
+				func() float64 {
+					if n, err := parseTrunc(a.settings.backoffText); err == nil {
+						return float64(n)
+					}
+					return 1
+				},
+				func(v float64) { a.settings.backoffText = fmtInt(int(v)) })
+			numberField(num, 1, 3600, 1).Label(i18n.T(l, i18n.SettingsBackoff))
 			u.Text(i18n.T(l, i18n.UnitSecond)).Style(
 				s.FontSize(typeHint), s.TextColor(p.TextMuted))
 			grow()
@@ -220,8 +363,8 @@ func (a *App) settingsData(p palette, l i18n.Lang) {
 		settingsRow(p, i18n.T(l, i18n.SettingsDataRoot), "", func() {
 			// A path is typed rather than picked: MyGo v1 has no directory
 			// picker, and a button that cannot open one is worse than a field.
-			in := u.TextInput(a.textCell(&d.DataRoot, "set.dataRoot")).
-				Style(s.Width(dataRootW), s.Height(28))
+			in := a.settingsFieldEsc(fieldInput(a.textCell(&d.DataRoot, "set.dataRoot"))).
+				Style(s.Width(dataRootW))
 			in.Label(i18n.T(l, i18n.SettingsDataRoot))
 			grow()
 		})
@@ -235,8 +378,8 @@ func (a *App) settingsData(p palette, l i18n.Lang) {
 	})
 	settingsGroup(p, i18n.SettingsGroupLedger, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsLedgerCap), "", func() {
-			in := u.TextInput(a.intCell(&d.LedgerCap, "set.ledgerCap")).
-				Style(s.Width(110), s.Height(28))
+			in := a.settingsFieldEsc(fieldInput(a.intCell(&d.LedgerCap, "set.ledgerCap"))).
+				Style(s.Width(110))
 			in.Label(i18n.T(l, i18n.SettingsLedgerCap))
 			grow()
 		})
@@ -286,8 +429,8 @@ func (a *App) settingsRecords(p palette, l i18n.Lang) {
 	d := &a.settings.draft
 	settingsGroup(p, i18n.SettingsGroupRecordFiles, l, func() {
 		settingsRow(p, i18n.T(l, i18n.SettingsFileCap), "", func() {
-			in := u.TextInput(a.intCell(&d.FileCap, "set.fileCap")).
-				Style(s.Width(90), s.Height(28))
+			in := a.settingsFieldEsc(fieldInput(a.intCell(&d.FileCap, "set.fileCap"))).
+				Style(s.Width(90))
 			in.Label(i18n.T(l, i18n.SettingsFileCap))
 			grow()
 			hint(p, i18n.T(l, i18n.SettingsFileCap))
@@ -307,7 +450,7 @@ func (a *App) settingsAppearance(p palette, l i18n.Lang) {
 			case "dark":
 				idx = 1
 			}
-			// Hook first: register before segmented() builds the control, so
+			// Hook first: register before segmentedKey builds the control, so
 			// its OnChange finds the hook on the first press already.
 			a.onSegChoice("settings.theme", func(v int) {
 				// Write through the live draft field, not the build-time
@@ -338,7 +481,7 @@ func (a *App) settingsAppearance(p palette, l i18n.Lang) {
 			}
 			// The control carries the observable: the chosen segment's word is
 			// what the step reads, and it is the language's own name.
-			// Hook before segmented(), as on the theme row above.
+			// Hook before segmentedKey(), as on the theme row above.
 			a.onSegChoice("settings.language", func(v int) {
 				switch v {
 				case 0:

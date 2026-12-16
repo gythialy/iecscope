@@ -31,8 +31,7 @@ type (
 )
 
 // panel is which surface the toolbar's switch has selected. The canvas opens an
-// instance on 命令 (viewNotes' default), with the telegram ledger as its resident
-// half — the two halves of one screen, not two screens.
+// instance on 概览 (viewNotes' default).
 type panel uint8
 
 const (
@@ -505,9 +504,7 @@ func (a *App) objectsPanel(p palette) {
 		if a.cmd.open {
 			// CommandDrawer (S3.2) is this strip: the step asks whether it is
 			// showing, and the id is what it asks by name.
-			drawer := u.Row().Style(
-				s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-				s.Background(p.Sunken),
+			drawer := filterBand(p,
 				s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 				s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
 			)
@@ -521,9 +518,8 @@ func (a *App) objectsPanel(p palette) {
 		// crossing 1440 remakes the table (inspector folds) once, instead of
 		// leaving the wide build stranded at the narrow width.
 		u.DynamicOn(func() int { return sizeBucketObjects() }, func(int) {
-			u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-				s.Width(s.Percent(100)), s.Padding(12), s.Gap(12),
-				s.Background(p.Surface)).Children(func() {
+			pageRow(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+				s.Width(s.Percent(100)), s.Padding(12), s.Gap(12)).Children(func() {
 				a.categoryTree(p, l)
 				a.objectsTable(p)
 				u.Show(func() bool { return u.Current().Size().Get().Width >= 1440 }, func() {
@@ -543,9 +539,7 @@ func (a *App) interrogateLine(p palette, l i18n.Lang) {
 	// every phase write, so Sent→Confirmed→Done updates the words in place
 	// instead of freezing on the branch's first build.
 	u.Show(func() bool { return a.phaseState().seen }, func() {
-		u.Row().Style(s.Height(filterHeight), s.NoShrink(true),
-			s.Width(s.Percent(100)), s.Padding(0, 14),
-			s.Align(s.Center)).Children(func() {
+		hintBand(s.Padding(0, 14), s.Align(s.Center)).Children(func() {
 			u.Text(func() string {
 				st := a.phaseState()
 				switch st.phase {
@@ -570,12 +564,8 @@ func (a *App) objectsTable(p palette) {
 	// and write.
 	sess := a.link()
 	rows := a.filteredRows()
-	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.MinWidth(0),
-		s.Height(s.Percent(100)), s.Background(p.Panel), s.Radius(cardRadius),
-		s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
-		u.Row().Style(
-			s.Height(36), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Panel),
+	paneCard(p, s.Grow(1), s.Basis(0), s.MinHeight(0), s.MinWidth(0)).Children(func() {
+		paneTitleBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 			s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
 		).Children(func() {
@@ -587,13 +577,13 @@ func (a *App) objectsTable(p palette) {
 			if bl := a.categoryBlocksText(l, rows); bl != "" {
 				pill(bl, pillStyle{Ink: p.TextMuted, BG: p.Sunken, Height: 18, PadX: 6, Radius: 999, Font: typeHint})
 			}
+			// Observed rows, not the configured table: before any interrogation this is 0 while overview still shows the default 3.
 			u.Text(i18n.Tf(l, i18n.ObjectsCount, len(rows))).Description(ObsPointsObjectCount).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Grow(1), s.Basis(0))
-			searchIn := u.TextInput(a.textCell(&a.objSearch, "obj.search"))
+			searchIn := compactInput(a.textCell(&a.objSearch, "obj.search"), s.Width(140))
 			searchIn.Label("objSearch")
 			searchIn.Placeholder(i18n.T(l, i18n.ObjectsSearch))
-			searchIn.Style(s.Width(140), s.Height(26))
 		})
 		// What the last export did: the lines it wrote, or why it could not.
 		// It is the observable S30.3/S30.4 watch, so the widget carries the id
@@ -603,8 +593,7 @@ func (a *App) objectsTable(p palette) {
 			if a.exportErr {
 				noteInk = p.Danger
 			}
-			u.Row().Style(s.Height(18), s.NoShrink(true), s.Width(s.Percent(100)),
-				s.Padding(0, 14)).Children(func() {
+			meterLine(s.Padding(0, 14)).Children(func() {
 				u.Text(a.exportNote).Style(
 					s.FontSize(typeHint), s.TextColor(noteInk),
 					s.SingleLine(true), s.Ellipsis("…")).
@@ -613,8 +602,7 @@ func (a *App) objectsTable(p palette) {
 		}
 
 		cols := a.pointsColumns()
-		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
-			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).
+		headBand(p, s.Padding(0, 8)).
 			Children(func() {
 				// The order lives in pointsColumnKeys so the test can pin it
 				// without a language; widths come from type.go's single set.
@@ -664,8 +652,7 @@ func (a *App) objectsTable(p palette) {
 				// F5.5 tail: addresses the station answers that the table does
 				// not describe are counted here, never silently dropped.
 				if unknown > 0 {
-					u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100)),
-						s.Background(p.WarnBG), s.Padding(9, 12), s.Gap(8),
+					noticeBand(p.WarnBG, s.Padding(9, 12), s.Gap(8),
 						s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
 						u.Text(i18n.Tf(l, i18n.PointsUnknownGroup, unknown)).Style(
 							s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.WarnInk),
@@ -728,22 +715,15 @@ func (a *App) categoryTree(p palette, l i18n.Lang) {
 	// count, then the count again at the right edge (designer item). The
 	// short code is dropped with it: code + descriptor + count in one text.
 	labels := [5]i18n.Key{0: i18n.CatAll, 1: i18n.CatAI, 2: i18n.CatDI, 3: i18n.CatAO, 4: i18n.CatDO}
-	u.Column().Style(s.Width(200), s.NoShrink(true), s.Height(s.Percent(100)),
-		s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
-		s.BorderWidth(1), s.BorderColor(p.Hairline),
-		s.Padding(10, 8), s.Gap(2)).Children(func() {
+	paneCard(p, s.Width(200), s.NoShrink(true),
+		s.MinHeight(0), s.Padding(10, 8), s.Gap(2)).Children(func() {
 		u.Text(i18n.T(l, i18n.FilterCategory)).Style(
 			s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.TextMuted),
 			s.Padding(2, 6))
 		for i := 1; i <= 4; i++ {
 			cat := i
 			chosen := a.objCat == cat
-			b := u.ButtonBase().Label(i18n.Tf(l, labels[i], counts[i])).Style(
-				s.Width(s.Percent(100)), s.Height(36), s.NoShrink(true),
-				s.Radius(fieldRadius), s.Padding(0, 8), s.Gap(8), s.Align(s.Center))
-			if chosen {
-				b = b.Style(s.Background(p.Selection))
-			}
+			b := categoryRow(p, i18n.Tf(l, labels[i], counts[i]), chosen)
 			b.OnClick(func() {
 				if a.objCat == cat {
 					a.objCat = 0
@@ -929,16 +909,10 @@ func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 		src = a.sourceLabel(l, sess.Source(o.IOA))
 	}
 
-	rowStyle := []s.Attr{
-		s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Align(s.Center),
-	}
-	if a.pointSel == o.IOA {
-		rowStyle = append(rowStyle, s.Background(p.Selection))
-	}
-	u.Row().Style(rowStyle...).Children(func() {
-		rowBtn := u.ButtonBase().Style(
-			s.Height(rowHeight), s.NoShrink(true), s.Grow(1), s.Basis(0), s.MinWidth(0),
+	selectRow(p, a.pointSel == o.IOA, s.Width(s.Percent(100)),
+		s.Align(s.Center)).Children(func() {
+		rowBtn := rowButton(
+			s.Grow(1), s.Basis(0), s.MinWidth(0),
 			s.Padding(0, 8),
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).
 			Label(i18n.Tf(l, i18n.PointsRowLabel, o.IOA)).
@@ -1031,11 +1005,8 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 	if !found {
 		// No row pressed yet: the column still carries the export pair, so the
 		// board's right rail is never a dead strip.
-		u.Column().Style(
-			s.Width(inspectorWide), s.NoShrink(true),
-			s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
-			s.BorderWidth(1), s.BorderColor(p.Hairline),
-			s.Padding(12, 14), s.Gap(8),
+		paneCard(p, s.Width(inspectorWide), s.NoShrink(true),
+			s.MinHeight(0), s.Padding(12, 14), s.Gap(8),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.InspectorExport)).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
@@ -1063,11 +1034,8 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 	station := a.isStation(a.openID.Peek())
 	shown := a.filteredRows()
 
-	u.Column().Style(
-		s.Width(inspectorWide), s.NoShrink(true),
-		s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
-		s.BorderWidth(1), s.BorderColor(p.Hairline),
-		s.Overflow(s.Scroll),
+	paneCard(p, s.Width(inspectorWide), s.NoShrink(true),
+		s.MinHeight(0), s.Overflow(s.Scroll),
 	).Children(func() {
 		u.Column().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8),
 			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
@@ -1161,8 +1129,8 @@ func (a *App) objectInspectorInline(p palette, l i18n.Lang, ioa uint32) {
 	if src == i18n.T(l, i18n.SourceUnknown) {
 		src = "—"
 	}
-	u.Column().Style(s.Width(s.Percent(100)), s.NoShrink(true),
-		s.Background(p.Sunken), s.Padding(10, 14), s.Gap(4),
+	sunkenCard(p, s.Width(s.Percent(100)), s.NoShrink(true),
+		s.Padding(10, 14), s.Gap(4),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
 		u.Text(i18n.Tf(l, i18n.InspectorSelectedPoint, sel.IOA, sel.Value)).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
@@ -1248,8 +1216,7 @@ func (a *App) blockHeader(p palette, l i18n.Lang, b pointBlock, unknown int) {
 		line = i18n.Tf(l, i18n.PointsUnknownGroup, len(b.Points))
 		id = ObsPointsUnknownGroup
 	}
-	u.Row().Style(s.Height(22), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Sunken), s.Padding(0, 8), s.Gap(8), s.Align(s.Center)).Children(func() {
+	sunkenLine(p, s.Padding(0, 8), s.Gap(8), s.Align(s.Center)).Children(func() {
 		u.Text(line).Style(
 			s.Font("monospace"), s.FontSize(typeLabel), s.FontWeight(s.Bold),
 			s.TextColor(p.TextMuted)).Tooltip(observableText(l, id))

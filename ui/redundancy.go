@@ -61,9 +61,7 @@ func (a *App) redundancyPanel(p palette) {
 	l := a.language()
 	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
-		u.Column().Style(
-			s.Width(420), s.NoShrink(true), s.Height(s.Percent(100)),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+		paneCard(p, s.Width(420), s.NoShrink(true),
 			s.Padding(14, 14), s.Gap(6),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.RedTitle)).Style(
@@ -89,8 +87,7 @@ func (a *App) redundancyPanel(p palette) {
 					s.SingleLine(true), s.Ellipsis("…"))
 			})
 
-			u.Row().Style(s.Height(30), s.NoShrink(true),
-				s.Width(s.Percent(100))).Children(func() {
+			formRow(s.Width(s.Percent(100))).Children(func() {
 				if a.dual == nil {
 					open := btn(i18n.T(l, i18n.ActionOpenDual)).Style(s.NoShrink(true))
 					open.OnClick(func() {
@@ -143,13 +140,9 @@ func (a *App) redundancyPanel(p palette) {
 // redundancyStatus draws the active plane, the counts and the switchover log.
 func (a *App) redundancyStatus(p palette) {
 	l := a.language()
-	u.Column().Style(
-		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
-		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-	).Children(func() {
-		u.Row().Style(
-			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken),
+	panelFill(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		filterBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
 		).Children(func() {
 			if a.dual == nil {
@@ -189,8 +182,7 @@ func (a *App) redundancyStatus(p palette) {
 		}
 
 		st := a.dual.Status()
-		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Padding(0, 14)).Children(func() {
+		noteLine(s.Padding(0, 14)).Children(func() {
 			u.Text(i18n.Tf(l, i18n.RedLastSwitch, durationOf(st.LastSwitch), st.Initialisations)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			if st.Err != nil {
@@ -218,8 +210,7 @@ func (a *App) redundancyStatus(p palette) {
 					default:
 						ink = p.Text
 					}
-					u.Row().Style(
-						s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+					listRow(s.Width(s.Percent(100)),
 						s.Padding(0, 14),
 						s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 					).Children(func() {
@@ -472,10 +463,10 @@ func (a *App) pollDual() {
 // line: the pane's numbers are checked on submit and reported in one place,
 // because a half-typed switch window is not a protocol field.
 func redField(p palette, label string, value *u.Signal[string]) {
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(label).Style(s.Width(120), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(value).Style(s.Grow(1), s.Basis(0), s.Height(28))
+		fieldInput(value, s.Grow(1), s.Basis(0))
 	})
 }
 
@@ -483,7 +474,7 @@ func redField(p palette, label string, value *u.Signal[string]) {
 // the 30px rows this pane uses. The settings sheet has its own row shape; this
 // one stays with the pane that still draws a flat form.
 func segmentedIndex(a *App, p palette, key, label string, value *int, labels []string) {
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(label).Style(s.Width(120), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		a.segmentedKey(p, value, key, label, labels...)

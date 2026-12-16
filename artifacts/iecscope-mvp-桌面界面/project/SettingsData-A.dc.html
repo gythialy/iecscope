@@ -67,16 +67,16 @@
           <h2 class="pane-h">数据与时标</h2>
           <p class="pane-sub">时标默认 UTC；切换只改显示，不改存下来的值。改动需保存。</p>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">时标</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">显示时区
                 <span class="why">账本、点面板、报文详情同时生效。</span></span>
               <span class="ctl">
                 <span class="segs-pair hug"><button class="segbtn on">UTC</button><button class="segbtn">本地时间</button></span>
               </span>
             </div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">CP56Time2a 时标
                 <span class="why">站端发来的 7 字节时标，显示到毫秒还是秒。</span></span>
               <span class="ctl">
@@ -85,9 +85,9 @@
             </div>
           </div>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">存储</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">数据根目录
                 <span class="why">只影响之后新建的实例；已存在的实例保留自己的目录。</span></span>
               <span class="ctl" style="flex:1 1 auto;min-width:0">
@@ -95,14 +95,14 @@
                   <span class="v mono" style="font-size:11px;overflow:hidden;
                         text-overflow:ellipsis;white-space:nowrap">
                     ~/Library/Application Support/iecscope</span></span>
-                <button class="btn">选择…</button>
+                <button data-component="button.primary" class="btn">选择…</button>
               </span>
             </div>
           </div>
 
-          <div class="grp">
+          <div data-component="card.group" class="grp">
             <div class="grp-h">账本</div>
-            <div class="fld">
+            <div data-component="field.row" class="fld">
               <span class="lbl">单实例账本上限
                 <span class="why">50 000 帧约 12 MB 内存。超出丢最旧的，状态栏显示丢弃数。</span></span>
               <span class="ctl">
@@ -114,9 +114,9 @@
         </section>
       </main>
   <footer class="winfoot">
-    <button class="btn">取消</button>
+    <button data-component="button.primary" class="btn">取消</button>
     <span class="sp"></span>
-    <button class="btn on">保存</button>
+    <button data-component="button.primary" class="btn on">保存</button>
   </footer>
 </div>
 </x-dc>

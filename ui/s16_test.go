@@ -329,8 +329,15 @@ func cellVal(a *App, name string) string {
 	return "<missing>"
 }
 
-// accessByName finds the first drawn control with an accessible name.
+// accessByName finds the first BUTTON carrying the name: bare button text
+// shares the word (the preview's 选中 tag, a pill's inner text) and is never
+// the control a step presses.
 func accessByName(tt *u.Tester, name string) (u.AccessInfo, bool) {
+	for _, ai := range tt.AccessAll() {
+		if ai.Name == name && ai.Role == u.RoleButton {
+			return ai, true
+		}
+	}
 	for _, ai := range tt.AccessAll() {
 		if ai.Name == name {
 			return ai, true
