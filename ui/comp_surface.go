@@ -64,8 +64,9 @@ func windowPanel(p palette, panel u.Element, w, h float32, layout ...s.Attr) u.E
 	return dialogPanel(p, panel, append([]s.Attr{s.Width(w), s.Height(h)}, layout...)...)
 }
 
-// sunkenCard is the canvas's group card: the sunken ground inside a panel with
-// the card radius — a settings group, a body the page separates from its sheet.
+// sunkenCard is the canvas's sunken well inside a panel, at the card radius: a
+// body the page separates from its sheet. It is not the settings group any more
+// — that one is an outlined card (settingsGroup, difference 7-3).
 func sunkenCard(p palette, layout ...s.Attr) u.Element {
 	return u.Column().Style(append([]s.Attr{
 		s.Background(p.Sunken), s.Radius(cardRadius),
@@ -196,12 +197,14 @@ func lightsRow(barHeight float32, layout ...s.Attr) u.Element {
 	}, layout...)...)
 }
 
-// stripBand is the 40px band under a topbar: a sheet's title line, the
-// workspace's strip, on the sunken ground.
+// stripBand is the 40px band under a topbar: a sheet's title line and the
+// workspace's strip, on the panel fill — the canvas's .toolbar is --surface,
+// and the sunken ground under it belongs to the controls on it (a segmented
+// track, a field), not to the band (difference 2-1).
 func stripBand(p palette, layout ...s.Attr) u.Element {
 	return u.Row().Style(append([]s.Attr{
 		s.Height(stripHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Sunken),
+		s.Background(p.Panel),
 	}, layout...)...)
 }
 

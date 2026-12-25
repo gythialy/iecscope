@@ -18,7 +18,7 @@
     <span class="sub">US16 · 4 步 · 板 flow-s26</span>
   </header>
   <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
-    <div class="ann-note">路径：Objects-A <span class="ann-note">→</span> Flow-S26</div>
+    <div class="ann-note">路径：Flow-S26</div>
     <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
       <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
     </div>
@@ -26,14 +26,14 @@
       <div class="id">S26.1</div>
       <div>运行语法错误计划<div class="ann-note mono">TestPlanSyntaxErrorBeforeRun</div></div>
       <div class="state">idle → idle</div>
-      <div>PlanRun.SyntaxError text = "step 2 (line 4): unknown step type \"connnect\""<div class="ann-note">板 objectsa</div></div>
+      <div>PlanRun.SyntaxError text = "step 2 (line 4): unknown step type \"connnect\""<div class="ann-note">板 flow-s26</div></div>
       <div class="ann-note">An unknown step type is refused by name</div>
     </div>
     <div class="ann-step">
       <div class="id">S26.2</div>
       <div>运行断言失败的计划<div class="ann-note mono">TestPlanStopsAtFailedAssertion</div></div>
       <div class="state">ready → ready</div>
-      <div>PlanRun.FailedStep text = "expected 12.5 · actual 12.4"<div class="ann-note">板 objectsa</div></div>
+      <div>PlanRun.FailedStep text = "expected 12.5 · actual 12.4"<div class="ann-note">板 flow-s26</div></div>
       <div class="ann-note">The run continues only when the operator chooses to</div>
     </div>
     <div class="ann-step">

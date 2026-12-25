@@ -85,21 +85,35 @@ D 状态栏全宽 28。工作区弹性。
 
 ## 5. 组件清单
 
-| 组件 | 实现符号 | 高度 | 横向内距 | 圆角 | 使用屏数 | 备注 |
-| ---- | -------- | ---- | -------- | ---- | -------- | ---- |
-| 主按钮 | `.btn` / `.btn.on` | 30 | 12 | 6 | 20 | 保存、下一步、新建实例 |
-| 文本按钮 | `.btn` | 30 | 12 | 6 | 6 | 全部文本按钮一档、无图标；纯图标钮走 `.icon/.tb/.more` |
-| 文字按钮 | `.linkbtn` | 24 | 8 | 6 | 8 | 重新导入、在文件管理器中显示 |
-| 图标按钮 | `.icon` / `.tb` / `.more` | 30 / 26(mini) / 30 | 0 | 8 | 20 | `padding:0`；chrome 统一 30/r8，`.tb` 行内迷你档 26 豁免 |
-| 表单行 | `.fld` | 弹性 | 16 | 0 | 5 | 标签列固定 200 |
-| 表格行 | `tbody td` | 24 | 8 | 0 | 5 | 行高 24，标记不撑高 |
-| 列表行 | `rowHeight` | 30 | 8 | 0 | 8 | 实例卡/资产行/命令结果，与表格行刻意不同 |
-| 状态胶囊 | `.stt` / `.pill` / `.chip` | 18 / 20 / 18 | 7 | 999 | 20 | 三色由 token 给；契约只记主档 18 |
-| 规则标记 | `.rtag` | 16 | 6 | 999 | 3 | 负外边距，不撑行高 |
-| 分组卡 | `.grp` | 弹性 | 16 | 12 | 5 | 设置与数据集共用 |
-| 视图段选 | `.seg` | 28 | 12 | 8 | 6 | 轨道内距 3 / 间隙 2 / 轨道圆角 10 |
-| 表头行 | `thead th` | 28 | 8 | 0 | 5 | 与表格行 24 不同，刻意更松 |
-| 过滤条 | `.filterbar` | 42 | 14 | 0 | 2 | 只在报文视图；`geometry.filterHeight` |
+| 组件 | 画布类 | 契约条目（几何的唯一真源） | 备注 |
+| ---- | ------ | ------------------- | ---- |
+| 主按钮（实底） | `.btn` / `.btn.on` | `components["button.primary"]` | 保存、下一步、新建实例 |
+| 文本按钮（描边） | `.btn` | `components["button.primary"]` | 与实底主按钮同一档（T1）；纯图标钮见下 |
+| 文字按钮 | `.linkbtn` | `components["button.text"]` | T2 紧凑档：重新导入、选择…、改块；impl `ui/parts.go#linkBtn` |
+| 危险文本钮 | `.btn.err` | `components["button.danger"]` | 对话框里的删除，与取消同高 |
+| 图标按钮 | `.icon` / `.more` | `components["button.icon"]` | chrome 两处（顶栏 `.icon`、工具条 `.more`） |
+| 面板头图标钮 | `.tb` | `components["button.icon"]`（变体 `.tb`）+ `geometry.iconBtnHeight` | 面板头、抽屉与对话框的关闭 —— 第二档，不是「豁免」 |
+| 行内图标钮 | `.ra` / `.add` | `components["button.row"]` + `geometry.rowActionSize` | 行的动作；危险项平时中性色，只自身悬停转红 |
+| 折叠行按钮 | `.fold` | `components["button.fold"]` | 「展开其余 N 个连接…」，左内缩与子行对齐；`data-when="masters>3"` |
+| 段选段 | `.segbtn` | `components["button.seg"]` | 段选不属按钮三档，几何跟 `seg.view` |
+| 表单行 | `.fld` | `components["field.row"]` | 标签列固定 |
+| 表格行 | `tbody td` | `components["table.row"]` | 与列表行刻意不同 |
+| 表头行 | `thead th` | `components["table.head"]` | 比表格行松一档 |
+| 列表行 | `rowHeight` | `components["row.list"]` | 实例卡/资产行/命令结果 |
+| 状态胶囊 | `.stt` / `.pill` / `.chip` | `components["chip.status"]` | 三色由 token 给，条目里记主档与变体 |
+| 规则标记 | `.rtag` | `components["tag.rule"]` | 负外边距，不撑行高 |
+| 分组卡 | `.grp` | `components["card.group"]` | 设置与数据集共用 |
+| 视图段选 | `.seg` | `components["seg.view"]` | 轨道内距 / 间隙 / 轨道圆角写在条目里 |
+| 过滤条 | `.filterbar` | `components["filter.bar"]` + `geometry.filterHeight` | 只在报文视图 |
+
+**本表只登记「画布类 ↔ 契约条目」的对应。** 高度、横向内距、圆角、使用屏数一律以
+`contract.json#components` 为准（`geometry.*` 是同一批数值的 Go 常量名）—— 这里不重抄数字，
+免得同一件事有第二处真源。要改尺寸：改契约 → `contract.mjs emit` → 跑 verify。
+
+**各视图 / B 区的定案不在本文件。** 2026-12-26 的那批定案（工具条底色 2-1、报文筛选条 3-1、
+概览键值卡 2-4、0 行表头 3-2、文件屏骨架 6-1/6-2、对象右栏 4-6、设置窗页头 7-1）正文只有一处：
+`docs/product/decisions/2026-12-26-designer-confirmations-acceptance.md` + `docs/design/implementation-map.md`
+末节的清单。本文件只管结构（区、尺寸引用、归属、视图、断点）。
 
 **规则：**
 
@@ -214,3 +228,4 @@ Windows-only），标题栏外观随全局 `NSApp.appearance`，故两窗标题�
 | 2026-12-12 | §5.1 改五页（网络 / 数据与时标 / 录制 / 外观与语言 / Agent 访问），与五块设置板一致 | 实现与板面已是五页，骨架登记落后 |
 | 2026-12-12 | 进实例默认落概览（原命令）；§5.1 标题栏回归「系统标题栏、应用只留白不画」（真子窗口） | 批次 C1/C2 拍板推荐 |
 | 2026-12-13 | §5.1 补主题真源口径（与主窗同源、真机双窗同屏为硬门）；最小宽对齐 1080×720 已落实现，1080 截帧待 P1（D2） | P0 收口批：子窗框架主题统一 + F9.6 五页旧字订正 |
+| 2026-12-26 | §5 组件表的「高度 / 内距 / 圆角 / 使用屏数」四列换成「契约条目」引用（数字只留 `contract.json` 一处）；删除「B 区 / 各视图 2026-12-26 定案」一节，改一句引用（定案正文在 decisions + implementation-map） | P6：同一批数值曾是两处真源，漂移风险照旧；定案三处重复，真源只留一处 |

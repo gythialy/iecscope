@@ -144,7 +144,9 @@ func (a *App) assetsStatus(p palette, l i18n.Lang, count int) {
 			return
 		}
 		if a.notice != "" {
-			u.Text(a.notice).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
+			// App.Notice (S31.2) is a notice wherever it lands: the library
+			// draws the same line the list screen does.
+			u.Text(a.notice).Description(ObsAppNotice).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
 				s.SingleLine(true), s.Ellipsis("…"))
 		}
 	})

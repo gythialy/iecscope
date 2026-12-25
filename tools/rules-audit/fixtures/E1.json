@@ -1,0 +1,13 @@
+{
+  "name": "E1: hard rule missing runner",
+  "expect": { "exit": 1, "ruleId": 901, "reason": "runner-missing" },
+  "rules": [
+    {
+      "id": 901,
+      "tier": "B",
+      "slice": "slice-01",
+      "fail-sample": null,
+      "unblock": { "channel": "implTree", "owner": "developer", "to-a": "gate-real tree export" }
+    }
+  ]
+}

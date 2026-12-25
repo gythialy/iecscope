@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 )
 
 // The sidebar's width bounds, as the skeleton fixes them: 240 is the default,
@@ -23,10 +24,15 @@ const (
 	SidebarMax     float32 = 400
 )
 
-// Layout is the remembered geometry. Zero values mean "never set", which the
-// loader fills from the defaults.
+// Layout is the remembered geometry, and the folds the rail was left in. Zero
+// values mean "never set", which the loader fills from the defaults.
 type Layout struct {
 	SidebarWidth float32 `json:"sidebar_width"`
+	// CollapsedInstances is the instances whose link subtree is folded (S14.19,
+	// S14.20): the twist on a station's row closes it, and the rail opens again
+	// the way the operator left it. Sorted by id when it is written, so the file
+	// is the same whatever order the map was walked in.
+	CollapsedInstances []string `json:"collapsed_instances,omitempty"`
 }
 
 // DefaultLayout is what a first run, or a layout that cannot be read, gets.
@@ -41,7 +47,36 @@ func (l Layout) Clamped() Layout {
 		w = SidebarDefault
 	}
 	l.SidebarWidth = w
+	// A fold is a set, not a list: an id written twice, an empty one, or one
+	// whose order came from a map would make the file churn for nothing.
+	l.CollapsedInstances = NormalizedIDs(l.CollapsedInstances)
 	return l
+}
+
+// NormalizedIDs is the set a file or a map gives, in one written order: no
+// empty ids, none twice, sorted.
+func NormalizedIDs(ids []string) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		out = append(out, id)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	sort.Strings(out)
+	kept := out[:1]
+	for _, id := range out[1:] {
+		if id != kept[len(kept)-1] {
+			kept = append(kept, id)
+		}
+	}
+	return kept
 }
 
 // layoutFile is the on-disk shape, versioned like settings.json so a later
@@ -70,7 +105,10 @@ func LoadLayout(root string) Layout {
 	}
 	l := f.Layout
 	if l.SidebarWidth == 0 {
-		l = DefaultLayout()
+		// A file with no width is one this build does not understand, or one
+		// written before the width was: the width falls back, and the folds it
+		// does carry are kept rather than thrown away with it.
+		l.SidebarWidth = SidebarDefault
 	}
 	return l.Clamped()
 }

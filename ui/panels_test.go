@@ -230,11 +230,6 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 	if !tt.HasText("没有已连接的主站，请先连接") {
 		t.Fatalf("the no-master guidance is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
-	// The pane states what the progress line can show: an upload knows its total,
-	// a download does not, because the station never announces one.
-	if !hasPrefix(tt.Texts(), "上传按已发/总长的比例显示") {
-		t.Fatalf("the progress note is missing:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
 
 	// A directory read without a master is one result line, not a silent no-op.
 	before := len(a.files.Results())
@@ -441,35 +436,37 @@ func TestSimulationPatrolPaneRunsAHiddenPatrol(t *testing.T) {
 
 // access reads one element of the accessibility tree by the name it announces.
 //
-// v1's Tester.Access returns the whole tree; a step still asks whether a named
-// control is there and says what it is, so the lookup stays in one place.
+// Tester.AccessAll is the tree (v1.0.0-beta.16 removed the Tester.Access that
+// handed out the framework's own platform tree); a step still asks whether a
+// named control is there and says what it is, so the lookup stays in one place.
 type accessInfo struct {
 	Label, Value, Description string
 	Bounds                    u.Rect
 	Checked, Disabled         bool
 }
 
-// The two state bits the tests ask about. platform.AccessStates is internal to
-// the framework, so its values are mirrored here: 1<<1 is disabled and 1<<2 is
-// checked, which the framework's own constant block fixes.
-const (
-	stateDisabled = 1 << 1
-	stateChecked  = 1 << 2
-)
+// readAccess is one node of the accessibility tree in the local shape the steps
+// compare. Bounds is UnclippedBounds: the element's laid-out box, which is what
+// the platform node read before beta.16 — AccessInfo.Bounds is that box cut by
+// the scroll containers and clips around it, and the steps measure a control
+// that is in the window's layout whether or not a clip hides part of it.
+// Checked is the framework's own boolean, and Selected beside it: the one state
+// bit reads as Checked on a check box, switch or radio, and as Selected on a
+// tab, list row or grid cell (tester_access accessInfo).
+func readAccess(a u.AccessInfo) accessInfo {
+	return accessInfo{
+		Label: a.Name, Value: a.Value, Description: a.Description,
+		Bounds:   a.UnclippedBounds,
+		Checked:  a.Checked || a.Selected,
+		Disabled: a.Disabled,
+	}
+}
 
 func access(t *testing.T, tt *u.Tester, name string) (accessInfo, bool) {
 	t.Helper()
-	for _, n := range tt.Access().Nodes {
-		if n.Label == name {
-			return accessInfo{
-				Label: n.Label, Value: n.Value, Description: n.Description,
-				Bounds: u.Rect{
-					X: float32(n.Bounds.X), Y: float32(n.Bounds.Y),
-					W: float32(n.Bounds.W), H: float32(n.Bounds.H),
-				},
-				Disabled: uint32(n.States)&stateDisabled != 0,
-				Checked:  uint32(n.States)&stateChecked != 0,
-			}, true
+	for _, n := range tt.AccessAll() {
+		if n.Name == name {
+			return readAccess(n), true
 		}
 	}
 	return accessInfo{}, false
@@ -480,14 +477,9 @@ func access(t *testing.T, tt *u.Tester, name string) (accessInfo, bool) {
 // for the group rather than for one segment.
 func accessByRole(t *testing.T, tt *u.Tester, role u.AccessRole, name string) (accessInfo, bool) {
 	t.Helper()
-	for _, n := range tt.Access().Nodes {
-		if n.Role == role && n.Label == name {
-			return accessInfo{
-				Label: n.Label, Value: n.Value, Description: n.Description,
-				Bounds:   u.Rect{X: float32(n.Bounds.X), Y: float32(n.Bounds.Y), W: float32(n.Bounds.W), H: float32(n.Bounds.H)},
-				Checked:  uint32(n.States)&stateChecked != 0,
-				Disabled: uint32(n.States)&stateDisabled != 0,
-			}, true
+	for _, n := range tt.AccessAll() {
+		if n.Role == role && n.Name == name {
+			return readAccess(n), true
 		}
 	}
 	return accessInfo{}, false

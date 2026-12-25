@@ -37,7 +37,9 @@
 </head>
 <body class="light">
 <x-dc>
-<div class="detail-win" style="width:760px;height:622px">
+<!-- 窗口高取契约 geometry.settingsWindowH = 700（2026-12-26 第二批定稿：622 是画板旧值、732 是真机值，
+     三个值收成一个。设置窗是固定尺寸的独立窗，内容超出时窗内滚动，不靠窗高自适应） -->
+<div class="detail-win" style="width:760px;height:700px">
   <header class="winbar">
     <span class="lights" aria-hidden="true"><i class="l close"></i><i class="l min"></i><i class="l max"></i></span>
     <span class="wintitle">设置 · 网络</span>

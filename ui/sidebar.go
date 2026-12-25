@@ -14,6 +14,8 @@ package ui
 // tree.
 
 import (
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -33,11 +35,13 @@ const (
 )
 
 // sidebarState is what the list reads once per rebuild: which instance is open,
-// which stations show every link, and which link each instance is on.
+// which stations show every link, which link each instance is on, and which
+// stations have their link subtree folded away (S14.19).
 type sidebarState struct {
-	open     string
-	expanded map[string]bool
-	selected map[string]int
+	open      string
+	expanded  map[string]bool
+	selected  map[string]int
+	collapsed map[string]bool
 }
 
 func (a *App) sidebar(p palette) {
@@ -71,6 +75,9 @@ func (a *App) sidebarAssets(p palette, l i18n.Lang) {
 	// stays on the control that draws it after the move out of the topbar.
 	row := sideEntry(p, observableText(l, ObsActionAssets),
 		s.Width(s.Percent(100)), s.NoShrink(true)).Tooltip(label)
+	// ActionAssets (S14.32) is this entry: the step presses the sidebar's row,
+	// so the id sits on the row that leaves for the library.
+	row = row.Description(ObsActionAssets)
 	row.OnClick(func() { a.screen.Set(screenAssets) })
 	row.Children(func() {
 		navIcon(iconFolder, p.TextMuted, s.NoShrink(true))
@@ -116,8 +123,13 @@ func (a *App) sidebarHead(p palette, l i18n.Lang) {
 
 // sidebarNewButton is the plus. Bindings, not an if: the view runs once, so a
 // plain check would decide the ceiling at the count the window opened with.
+//
+// It is the row tier's square (22, contract button.row: the canvas's .sidebar-add
+// draws it 22×22 in a 1px box on the panel fill). It used to be a 20px bare
+// glyph, which is difference 1-4 of real-app-diff-2026-12-25: the board's box
+// was missing, and 20 was a height no tier owns.
 func (a *App) sidebarNewButton(p palette, l i18n.Lang, list *u.Signal[[]*instance.Instance]) {
-	b := squareButton(20).
+	b := railAddButton(p).
 		Label(i18n.T(l, i18n.ActionCreate)).
 		Disabled(func() bool { return len(list.Get()) >= a.instances.Ceiling() }).
 		Tooltip(func() string {
@@ -126,6 +138,19 @@ func (a *App) sidebarNewButton(p palette, l i18n.Lang, list *u.Signal[[]*instanc
 			}
 			return i18n.T(l, i18n.ActionCreate)
 		})
+	// ActionNewInstance (S14.33) is this control: the id rides the description,
+	// so a step finds the button without the id being drawn.
+	//
+	// At the ceiling the description is the reason the press does nothing
+	// (F12.3, S14.34) — the tooltip states it, and the row states it inline
+	// beside the title — so the id steps aside there: a sentence a screen
+	// reader reads whole is worth more than an identifier read after it.
+	b = b.Description(func() string {
+		if len(list.Get()) >= a.instances.Ceiling() {
+			return ""
+		}
+		return ObsActionNewInstance
+	})
 	b.OnClick(func() {
 		if len(list.Peek()) >= a.instances.Ceiling() {
 			return
@@ -142,20 +167,75 @@ func (a *App) sidebarList(p palette, l i18n.Lang) {
 	u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100))).Children(func() {
 		u.Dynamic(func() {
-			st := sidebarState{
-				open:     a.openID.Get(),
-				expanded: a.connsOpenCell().Get(),
-				selected: a.connSelCell().Get(),
+			list := a.instanceListCell().Get()
+			if len(list) == 0 {
+				// Nothing to draw: the rail says so in the catalogue's own
+				// words rather than leaving a blank column (S14.21). No row
+				// handles either, so the keyboard has nothing to walk.
+				a.sidebarRows = nil
+				a.sidebarEmpty(p, l)
+				return
 			}
-			for _, inst := range a.instanceListCell().Get() {
+			st := sidebarState{
+				open:      a.openID.Get(),
+				expanded:  a.connsOpenCell().Get(),
+				selected:  a.connSelCell().Get(),
+				collapsed: a.collapsedCell().Get(),
+			}
+			// One handle per row, filled as the rows are made: a row's own key
+			// handler has to reach the row beside it (S14.18), and the open
+			// instance's row has to be scrolled to (S14.22).
+			a.sidebarRows = make(map[string]u.Element, len(list))
+			for _, inst := range list {
 				a.sidebarRow(p, l, inst, st)
 			}
+			a.revealOpenRow(st.open)
 		})
+	})
+}
+
+// sidebarEmpty is the rail's empty state (S14.21): the first run, before any
+// instance exists. It is the list screen's own line rather than a new one, and
+// it carries the id the step watches so an empty rail is a drawn state and not
+// an absence a test cannot tell from a broken one.
+func (a *App) sidebarEmpty(p palette, l i18n.Lang) {
+	u.Text(i18n.T(l, i18n.InstancesEmpty)).Style(
+		s.FontSize(typeHint), s.TextColor(p.TextMuted),
+		s.SingleLine(true), s.Ellipsis("…"),
+		s.MarginLeft(8)).Tooltip(ObsSidebarEmpty)
+}
+
+// sidebarTwist is a station's disclosure control (S14.19/20): the twist the row
+// folds its link subtree with.
+//
+// A button, not the glyph it draws: a press on it toggles the subtree and never
+// opens the instance, which is what pressing the row's own body does. The state
+// rides mygo's Expanded, so what assistive technology reads is whether the
+// subtree shows — a chevron that only turned would be a state nothing can ask
+// about.
+func (a *App) sidebarTwist(p palette, l i18n.Lang, id string, unfolded bool) {
+	name, glyph := i18n.T(l, i18n.SidebarMasterUnfold), "▸"
+	if unfolded {
+		name, glyph = i18n.T(l, i18n.SidebarMasterFold), "▾"
+	}
+	tw := sideTwist().Label(name).Tooltip(ObsSidebarRowFold).Expanded(unfolded)
+	tw.OnClick(func() { a.collapseInstance(id) })
+	tw.Children(func() {
+		u.Text(glyph).Style(s.FontSize(9), s.TextColor(p.TextMuted),
+			s.SingleLine(true))
 	})
 }
 
 // sidebarRow is one instance and, for a station, its links.
 func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sidebarState) {
+	// The row whose name is being edited in place draws the field instead of
+	// the row (S14.23): the name is what the operator is working on, and a row
+	// that also opened the instance under the field would take the keyboard
+	// away from it.
+	if a.renaming.Get() == inst.ID {
+		a.sidebarRenameRow(p, l, inst)
+		return
+	}
 	chosen := st.open == inst.ID
 
 	row := sideRow(p, inst.Spec.Name, chosen,
@@ -169,28 +249,53 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 	// rebuild and the open instance moves under it.
 	row = row.Role(u.RoleGroup).Group().Focusable().
 		AccessSelected(func() bool { return a.openID.Get() == inst.ID })
-	// Enter and Space are what a focused row must answer: without them the row
-	// is a tab stop that does nothing.
+	// Enter and Space open the row; Up and Down walk the list, Home and End go
+	// to its ends (S14.18). A row that only answered Enter would be a list of
+	// tab stops with no way between them.
 	row.OnKey(func(ev u.KeyEvent) bool {
-		if ev.Key != u.KeyEnter && ev.Key != u.KeySpace {
-			return false
+		switch ev.Key {
+		case u.KeyEnter, u.KeySpace:
+			a.openInstance(inst.ID)
+			return true
+		case u.KeyDown:
+			return a.moveSidebarFocus(inst.ID, 1)
+		case u.KeyUp:
+			return a.moveSidebarFocus(inst.ID, -1)
+		case u.KeyHome:
+			return a.focusSidebarEdge(false)
+		case u.KeyEnd:
+			return a.focusSidebarEdge(true)
+		case u.KeyF2:
+			// The row's own name becomes a field where it stands (S14.23).
+			// Only an instance row renames: a link's row has no F2 handler.
+			a.beginRename(inst)
+			return true
 		}
-		a.openInstance(inst.ID)
-		return true
+		return false
 	})
 	row.OnPointer(func(ev u.PointerEvent) {
 		// A press anywhere but the actions opens the instance; the actions are
 		// their own elements, so a press on one never reaches this handler.
-		if ev.Kind == u.PointerPress {
-			a.openInstance(inst.ID)
+		if ev.Kind != u.PointerPress {
+			return
 		}
+		// A double click on the row renames it in place too (S14.23): the
+		// pointer's way to the same field the keyboard opens with F2.
+		if ev.Clicks >= 2 {
+			a.beginRename(inst)
+			return
+		}
+		a.openInstance(inst.ID)
 	})
 
 	conns := a.connRows(l, inst)
 	kids := inst.Spec.Role == instance.Slave && len(conns) > 0
-	open := st.expanded[inst.ID]
+	// unfolded is whether the station's subtree shows (S14.19), and allLinks
+	// whether it shows the links past the third (the fold line's own state).
+	unfolded := !st.collapsed[inst.ID]
+	allLinks := st.expanded[inst.ID]
 	shown := len(conns)
-	if !open && shown > connRowsShown {
+	if !allLinks && shown > connRowsShown {
 		shown = connRowsShown
 	}
 
@@ -198,24 +303,24 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 		// The canvas's tree row: a twist, the folder (or two-card) glyph, then
 		// the name with the meta line at the other end
 		// (Workspace-A: .side-item > .twist + .fold-ico + .lines).
-		twistStyle := []s.Attr{
-			s.Width(10), s.NoShrink(true), s.FontSize(9),
-			s.TextColor(p.TextMuted),
-		}
-		if !kids {
+		if kids {
+			a.sidebarTwist(p, l, inst.ID, unfolded)
+		} else {
 			// A leaf keeps the indent without the glyph, as the board's
 			// .twist.spacer does.
-			twistStyle = append(twistStyle, s.Opacity(0))
+			u.Text("▾").Style(s.Width(twistWidth), s.NoShrink(true),
+				s.FontSize(9), s.TextColor(p.TextMuted), s.Opacity(0))
 		}
-		u.Text("▾").Style(twistStyle...)
-		icon := iconFolder
-		if inst.Spec.Role != instance.Slave {
-			icon = iconClient
-		}
-		iconBox(icon, p.TextMuted)
+		// One glyph for every instance row (difference 1-15): the boards draw
+		// the folder on all 21 of them, and what role the row is belongs to the
+		// meta line (104 从站 / 104 主站), not to a second glyph.
+		iconBox(iconFolder, p.TextMuted)
 		u.Row().Style(s.Align(s.Baseline), s.Gap(8), s.MinWidth(0),
 			s.MarginLeft(s.AutoMargin), s.Grow(1), s.Basis(0)).Children(func() {
-			u.Text(inst.Spec.Name).Style(s.NoShrink(true),
+			// SidebarRow.Name (S14.24–S14.28) is this line: the name the row
+			// shows, which a rename reads back. The id is a Description rather
+			// than a tooltip, so a screen reader is told the name, not an id.
+			u.Text(inst.Spec.Name).Description(ObsSidebarRowName).Style(s.NoShrink(true),
 				s.FontSize(typeName), s.FontWeight(s.Semibold),
 				s.SingleLine(true), s.Ellipsis("…"),
 				s.Dynamic(func() s.Attr {
@@ -239,6 +344,13 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 		a.sidebarInstanceActions(p, l, inst)
 	})
 
+	// The handle the keyboard walks the list by (S14.18) and the one the open
+	// instance is scrolled to (S14.22).
+	if a.sidebarRows == nil {
+		a.sidebarRows = map[string]u.Element{}
+	}
+	a.sidebarRows[inst.ID] = row
+
 	parts := u.ContextMenuBase(row, a.sidebarMenu(instanceMenuKey(inst.ID)))
 	parts.Popup(func(panel u.Element) {
 		// SidebarRow.ContextMenu (S14.5) is this popup: the step asks whether
@@ -248,7 +360,10 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 		a.instanceMenuItems(p, l, parts, inst)
 	})
 
-	if !kids {
+	if !kids || !unfolded {
+		// A folded station draws neither its links nor the line that would
+		// open the rest of them: the subtree is one thing, folded or not
+		// (S14.19).
 		return
 	}
 	u.Column().Style(s.Width(s.Percent(100)), s.Padding(0, 8, 2, 20),
@@ -257,9 +372,194 @@ func (a *App) sidebarRow(p palette, l i18n.Lang, inst *instance.Instance, st sid
 			a.sidebarConnRow(p, l, inst, c, i, st.selected[inst.ID] == i)
 		}
 		if len(conns) > connRowsShown {
-			a.sidebarFold(p, l, inst.ID, len(conns), open)
+			a.sidebarFold(p, l, inst.ID, len(conns), allLinks)
 		}
 	})
+}
+
+// sidebarRenameRow is the instance row while its name is edited in place
+// (S14.23–S14.29): the name becomes a field holding it; Enter and leaving the
+// field save, Esc throws the typing away, and a name the manager refuses as
+// taken is refused under the field with the field still open (F12.1: refused
+// in place, no automatic suffix).
+func (a *App) sidebarRenameRow(p palette, l i18n.Lang, inst *instance.Instance) {
+	col := sideRenameRow()
+	var field u.Element
+	col.Children(func() {
+		in := fieldInput(a.renameText, s.Width(s.Percent(100)))
+		in = in.OnSubmit(func() { a.submitRename(inst.ID) }).
+			OnTextKey(func(k u.TextKey) bool {
+				// Esc is not a save: the row reads the name it had and
+				// nothing is written (S14.26).
+				if k.Key == u.KeyEscape && k.Mods == 0 {
+					a.closeRename()
+					return true
+				}
+				return false
+			})
+		// Leaving the field saves what Enter saves (S14.25). A field a rebuild
+		// makes again is not the operator leaving it, so the refusal already
+		// standing for this name is not sent to the manager twice.
+		field = in.Description(ObsSidebarRowRename).OnFocusLeave(func() {
+			if a.renaming.Peek() != inst.ID {
+				return
+			}
+			a.submitRename(inst.ID)
+		})
+		// The refusal line (S14.29) shows in a group of its own: what it says
+		// is its own read, so the refusal cannot remake the field above it.
+		u.Show(func() bool { return a.renameErr.Get() != "" }, func() {
+			line := sideRenameError()
+			line.Children(func() {
+				// The id rides the line itself: a wrapper with no words of its
+				// own is a box assistive technology is not told about.
+				u.Text(func() string { return a.renameErr.Get() }).Description(ObsSidebarRowRenameError).Style(
+					s.FontSize(typeHint), s.TextColor(p.Danger),
+					s.SingleLine(true), s.Ellipsis("…"))
+			})
+		})
+	})
+
+	// The keyboard walks the rail by these handles (S14.18); while a row is
+	// being renamed the handle is the field, which is what has the keyboard.
+	if a.sidebarRows == nil {
+		a.sidebarRows = map[string]u.Element{}
+	}
+	a.sidebarRows[inst.ID] = field
+
+	// The field is made by the rebuild that opens it, so the keyboard reaches
+	// it only once it exists — and only once: a later rebuild must not take
+	// the caret back from wherever the operator put it.
+	if a.renameFocus == inst.ID {
+		a.renameFocus = ""
+		field.Focus()
+	}
+}
+
+// beginRename opens a row's field on the name it shows (S14.23): F2 on the row
+// with the keyboard, or a double click on it.
+func (a *App) beginRename(inst *instance.Instance) {
+	a.renameText.Set(inst.Spec.Name)
+	a.renameErr.Set("")
+	a.renameRefused = ""
+	a.renameFocus = inst.ID
+	a.renaming.Set(inst.ID)
+}
+
+// closeRename folds the field away and forgets what was typed: Esc (S14.26), a
+// name trimmed to nothing (S14.27) and a name left as it was (S14.28) all leave
+// the row with the name it had, and write nothing.
+func (a *App) closeRename() {
+	a.renameRefused = ""
+	a.renameErr.Set("")
+	a.renaming.Set("")
+}
+
+// submitRename is what Enter and leaving the field both do (S14.24/25): one
+// save path, so losing the focus cannot throw away what Enter keeps.
+func (a *App) submitRename(id string) {
+	l := a.language()
+	inst, err := a.instances.Get(id)
+	if err != nil {
+		a.closeRename()
+		return
+	}
+	name := strings.TrimSpace(a.renameText.Peek())
+	// A name trimmed to nothing, or the name the row already shows: no request
+	// (S14.27, S14.28). The field folds back and the file is not rewritten.
+	if name == "" || name == inst.Spec.Name {
+		a.closeRename()
+		return
+	}
+	if rerr := a.instances.Rename(id, name); rerr != nil {
+		if errors.Is(rerr, instance.ErrDuplicate) {
+			// F12.1: refused in place, no automatic suffix — the field stays
+			// open and the line under it says why (S14.29).
+			if a.renameRefused == name {
+				return
+			}
+			a.renameRefused = name
+			a.renameErr.Set(i18n.T(l, i18n.SidebarRenameDuplicate))
+			return
+		}
+		a.closeRename()
+		a.notice = rerr.Error()
+		a.bump()
+		return
+	}
+	// The name is the manager's now, so the list, the crumb and the title read
+	// it from there; the directory is untouched (F9.7).
+	a.closeRename()
+	a.refreshInstances()
+	a.bump()
+}
+
+// moveSidebarFocus walks the keyboard up or down the instance rows (S14.18).
+// delta is -1 or 1. The links under a station are not in the walk: they are
+// the row's own content, reached by opening the row, and a walk that stepped
+// through them would make the distance between two instances depend on how
+// many masters each one happens to have.
+//
+// At either end the key is taken and the focus stays where it is: a rail that
+// let the focus escape into the workspace would lose the operator's place.
+func (a *App) moveSidebarFocus(id string, delta int) bool {
+	list := a.instanceListCell().Peek()
+	at := -1
+	for i, inst := range list {
+		if inst.ID == id {
+			at = i
+			break
+		}
+	}
+	if at < 0 {
+		return false
+	}
+	next := at + delta
+	if next < 0 || next >= len(list) {
+		return true
+	}
+	return a.focusSidebarRow(list[next].ID)
+}
+
+// focusSidebarEdge puts the keyboard on the first or the last instance row:
+// Home and End (S14.18).
+func (a *App) focusSidebarEdge(last bool) bool {
+	list := a.instanceListCell().Peek()
+	if len(list) == 0 {
+		return false
+	}
+	if last {
+		return a.focusSidebarRow(list[len(list)-1].ID)
+	}
+	return a.focusSidebarRow(list[0].ID)
+}
+
+// focusSidebarRow gives one instance row the keyboard focus (S14.18). The
+// handles are the rows the last rebuild made, so a handle to a row that is gone
+// has no node behind it and Focus on it does nothing.
+func (a *App) focusSidebarRow(id string) bool {
+	el, ok := a.sidebarRows[id]
+	if !ok {
+		return false
+	}
+	el.Focus()
+	return true
+}
+
+// revealOpenRow scrolls the rail to the instance that just became the open one
+// (S14.22): the row the operator is looking at must not be a row the rail
+// scrolled out of sight.
+//
+// Only when it changed: a rebuild for another reason — a link picked, a subtree
+// folded — leaves the list where the operator put it.
+func (a *App) revealOpenRow(id string) {
+	if id == "" || id == a.sidebarRevealed {
+		return
+	}
+	a.sidebarRevealed = id
+	if el, ok := a.sidebarRows[id]; ok {
+		el.ScrollIntoView(u.ScrollIntoViewOptions{})
+	}
 }
 
 // sidebarInstanceActions is what a row shows while the pointer is on it or the
@@ -365,6 +665,9 @@ func (a *App) sidebarFold(p palette, l i18n.Lang, id string, total int, open boo
 		label = i18n.T(l, i18n.SidebarMasterLess)
 	}
 	b := sideEntry(p, label, s.Width(s.Percent(100)), s.Justify(s.Start)).Tooltip(label)
+	// SidebarRow.Fold.More (S14.31) is this line: the step reads the count it
+	// states, so the button carries the id beside the words it draws.
+	b = b.Description(ObsSidebarRowFoldMore)
 	b.Children(func() {
 		u.Text(label).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted), s.SingleLine(true))
 	})

@@ -63,8 +63,6 @@ func (a *App) logsPanel(p palette) {
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.PaneLogs)).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-			u.Text(i18n.T(l, i18n.LogsHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			grow()
 			if !a.logAt.IsZero() {
 				u.Text(a.logAt.Format("15:04:05")).Style(

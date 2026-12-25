@@ -138,15 +138,18 @@ func TestDumpStructure(t *testing.T) {
 		t.Skip("structure dump is for the parity gate")
 	}
 
+	// Panel name is the board id: Objects-A.dc.html → objectsa. The parity gate
+	// keys on that and reads its partition from the slice scope, so a near miss
+	// cannot pass as coverage.
 	screens := []struct {
 		name  string
 		panel panel
 	}{
-		{"overview", panelOverview},
-		{"ledger", panelLedger},
-		{"objects", panelObjects},
-		{"commands", panelCommands},
-		{"files", panelFiles},
+		{"overviewa", panelOverview},
+		{"telegramsa", panelLedger},
+		{"objectsa", panelObjects},
+		{"workspacea", panelCommands},
+		{"filesa", panelFiles},
 	}
 
 	out := make([]screenDump, 0, len(screens))
@@ -174,6 +177,9 @@ func TestDumpStructure(t *testing.T) {
 		})
 	}
 
+	out = append(out, dumpInstanceList(t))
+	out = append(out, dumpWizardSheets(t)...)
+
 	// The declared ids, counted from what the command view actually renders: the
 	// switch, the connection actions and the breadcrumb only exist on one screen,
 	// so counting them on the overview would read zero and say the window has no
@@ -196,6 +202,88 @@ func TestDumpStructure(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 	t.Logf("wrote %s: %d screen(s), %d control id(s)", dir, len(out), len(controls))
+}
+
+// dumpInstanceList covers Instances-A: that board is the sidebar's instance list,
+// not a view, so the region the gate compares is the sidebar's own text.
+func dumpInstanceList(t *testing.T) screenDump {
+	t.Helper()
+	a := dumpWindow(t)
+	tt := u.NewTester(a.View, dumpWidth, dumpHeight)
+	tt.Frame()
+	regions := splitRegions(tt.AccessAll(), dumpWidth, dumpHeight)
+	side := append([]string(nil), regions["sidebar"]...)
+	sort.Strings(side)
+	return screenDump{
+		Panel:   "instancesa",
+		Screen:  "实例",
+		Regions: map[string][]string{"workspace": dedupe(side)},
+		Texts:   dedupe(side),
+	}
+}
+
+// dumpWizardSheets covers Wizard1-A / Wizard2-A / Wizard3-A: one sheet over the
+// window, three steps. The sheet is an overlay, so the dump keeps only the words
+// it adds — the window under it is the frame the boards do not draw.
+func dumpWizardSheets(t *testing.T) []screenDump {
+	t.Helper()
+	a := dumpWindow(t)
+	tt := u.NewTester(a.View, dumpWidth, dumpHeight)
+	tt.Frame()
+	base := map[string]int{}
+	for _, s := range tt.Texts() {
+		base[strings.TrimSpace(s)]++
+	}
+	openDraft(t, tt)
+	names := []string{"wizard1a", "wizard2a", "wizard3a"}
+	out := make([]screenDump, 0, len(names))
+	for i, name := range names {
+		if i > 0 {
+			nextStep(t, tt)
+		}
+		// Multiset, not set: the window under the sheet already draws 监听端口 /
+		// 公共地址 CA / 数据目录 in the instance panel, so word-wise subtraction
+		// threw away the sheet's own copies of those labels.
+		left := make(map[string]int, len(base))
+		for w, n := range base {
+			left[w] = n
+		}
+		extra := map[string]int{}
+		var texts []string
+		for _, s := range tt.Texts() {
+			k := strings.TrimSpace(s)
+			if left[k] > 0 {
+				left[k]--
+				continue
+			}
+			extra[k]++
+			texts = append(texts, s)
+		}
+		sort.Strings(texts)
+		regions := splitRegions(tt.AccessAll(), dumpWidth, dumpHeight)
+		for k, v := range regions {
+			kept := make([]string, 0, len(v))
+			seen := make(map[string]int, len(extra))
+			for w, n := range extra {
+				seen[w] = n
+			}
+			for _, s := range v {
+				w := strings.TrimSpace(s)
+				if seen[w] > 0 {
+					seen[w]--
+					kept = append(kept, s)
+				}
+			}
+			regions[k] = kept
+		}
+		out = append(out, screenDump{
+			Panel:   name,
+			Screen:  "新建实例",
+			Regions: regions,
+			Texts:   dedupe(texts),
+		})
+	}
+	return out
 }
 
 // dumpWidth and dumpHeight are the frame the dump is taken at: the canvas's own
@@ -561,9 +649,11 @@ func dumpSlots(t *testing.T) []slotDump {
 	tt := u.NewTester(a.View, dumpWidth, dumpHeight)
 	tt.Frame()
 
-	// Access, not AccessAll: the tree carries Parent, and without it "the actions
-	// are inside the row" cannot be asked. AccessAll flattens that away.
-	nodes := tt.Access().Nodes
+	// AccessAll is the tree (v1.0.0-beta.16 removed the Tester.Access that
+	// returned the framework's own platform tree). Its AccessInfo carries
+	// ParentID as well as the boxes, so "the actions are inside the row" is
+	// still askable — counted below off UnclippedBounds, the laid-out box the
+	// platform node read before beta.16.
 	listed := tt.AccessAll()
 
 	master := func(n int) string { return i18n.Tf(i18n.Default, i18n.SidebarMasterRow, n) }
@@ -603,19 +693,19 @@ func dumpSlots(t *testing.T) []slotDump {
 			// it in would compare a claim with itself, and a <button> drawn as text
 			// would still read "button".
 			d.Role = roleName(found.Role)
-			d.Shown = found.Bounds.W > 0
+			d.Shown = found.UnclippedBounds.W > 0
 			d.Label = found.Name
 			// Actions: pressable descendants of this row, counted from the tree so
 			// a hidden action (hover-only) is counted as present, not as missing.
 			// Counted here, not in a helper: the node type lives in mygo's
 			// internal/platform, which a caller may range over but never name.
-			for _, nd := range nodes {
+			for _, nd := range listed {
 				if nd.Role != u.RoleButton && nd.Role != u.RoleLink {
 					continue
 				}
-				b := nd.Bounds
-				fx, fy, fw, fh := float64(found.Bounds.X), float64(found.Bounds.Y),
-					float64(found.Bounds.W), float64(found.Bounds.H)
+				b := nd.UnclippedBounds
+				fx, fy, fw, fh := found.UnclippedBounds.X, found.UnclippedBounds.Y,
+					found.UnclippedBounds.W, found.UnclippedBounds.H
 				if b.X >= fx && b.Y >= fy && b.X+b.W <= fx+fw+1 && b.Y+b.H <= fy+fh+40 {
 					d.Actions++
 				}

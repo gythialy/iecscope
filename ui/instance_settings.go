@@ -155,7 +155,7 @@ func (a *App) settingsDrawer(p palette) {
 				// library entry (F13.4). It is a press of its own because it
 				// throws away the current table and the values in it; the ledger
 				// stays, which is why it is not a delete.
-				reimport := btn(i18n.T(l, i18n.ActionReimport)).Style(s.NoShrink(true)).
+				reimport := linkBtn(i18n.T(l, i18n.ActionReimport)).Style(s.NoShrink(true)).
 					Label(observableText(l, ObsInstanceSettingsReimport))
 				reimport.OnClick(func() { a.reimportDataset(inst) })
 			})

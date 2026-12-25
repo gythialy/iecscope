@@ -26,8 +26,6 @@ func (a *App) detailPanel(p palette) {
 		u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(24, 24)).Children(func() {
 			u.Text(i18n.T(l, i18n.EmptyLedger)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.EmptyLedgerHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		})
 		return
 	}
@@ -134,9 +132,6 @@ func (a *App) detailPanel(p palette) {
 				u.Text(i18n.T(l, i18n.DetailOffsetHole)).Style(
 					s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Danger))
 			}
-			u.Row().Style(s.Grow(1), s.Basis(0))
-			u.Text(i18n.T(l, i18n.DetailStampNote)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		})
 	})
 }

@@ -15,9 +15,10 @@ import (
 	"github.com/gythialy/iecscope/internal/objects"
 )
 
-// TestUnknownBlockSaysWhy is the Objects-A second line: the block for addresses
-// the point table does not describe says so, beside the count.
-func TestUnknownBlockSaysWhy(t *testing.T) {
+// TestUnknownBlockCountsItsPoints is the Objects-A first line: the block for
+// addresses the point table does not describe counts them, and the count is the
+// one the unknown-block observable is read from.
+func TestUnknownBlockCountsItsPoints(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
 	b := pointBlock{Unknown: true, Points: []objects.Entry{{IOA: 2001}, {IOA: 2002}}}
@@ -26,9 +27,6 @@ func TestUnknownBlockSaysWhy(t *testing.T) {
 
 	if !tt.HasText(i18n.Tf(i18n.Default, i18n.PointsUnknownGroup, 2)) {
 		t.Fatalf("the block does not count its points:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	if !tt.HasText(i18n.T(i18n.Default, i18n.PointsUnknownHint)) {
-		t.Fatalf("the block does not say why:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 }
 

@@ -268,8 +268,6 @@ func (a *App) counterSection(p palette) {
 				go a.sendCounter()
 			})
 		})
-		u.Text(i18n.T(l, i18n.CounterFreezeNote)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 		// The fold, newest value per address: the result list holds the line of each
 		// answer, this holds what the session knows now.
@@ -424,11 +422,6 @@ func (a *App) parameterSection(p palette) {
 						a.setCmdErr("")
 					})
 				}
-			})
-		}, func() {
-			u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-				u.Text(i18n.T(l, i18n.ParamReadHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 		})
 
@@ -602,8 +595,6 @@ func (a *App) resultsTableSized(p palette, width float32) {
 			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 14)).Children(func() {
 				u.Text(i18n.T(l, i18n.EmptyLedger)).Style(
 					s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(l, i18n.EmptyLedgerHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 			return
 		}

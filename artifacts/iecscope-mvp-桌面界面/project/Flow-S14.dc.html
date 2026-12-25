@@ -15,10 +15,10 @@
   <header class="ann-head">
     <span class="ann-chip">S14</span>
     <span class="t">sidebar and toolbar dynamic interactions</span>
-    <span class="sub">US1 · 17 步 · 板 flow-s14 · 原型 sidebarmenusa</span>
+    <span class="sub">US1 · 40 步 · 板 flow-s14 · 原型 sidebarmenusa</span>
   </header>
   <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
-    <div class="ann-note">路径：Workspace-A</div>
+    <div class="ann-note">路径：Workspace-A <span class="ann-note">→</span> Instances-A <span class="ann-note">→</span> Workspace-A <span class="ann-note">→</span> SidebarMenus-A <span class="ann-note">→</span> Workspace-A <span class="ann-note">→</span> Wizard3-A</div>
     <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
       <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
     </div>
@@ -141,9 +141,170 @@
       <div>Command.Send label = "重试"<div class="ann-note">板 workspacea</div></div>
       <div class="ann-note">Retries exhausted: a failed state with the reason, not a stuck retry</div>
     </div>
+    <div class="ann-step">
+      <div class="id">S14.18</div>
+      <div>实例行获得焦点时按 ↓/↑，Home/End 到首尾<div class="ann-note mono">TestSidebarKeyboardMovesFocus</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Focus focused = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">No row in that direction: focus stays where it is</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.19</div>
+      <div>点实例行的折叠箭头<div class="ann-note mono">TestSidebarTwistFoldsTheSubtree</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Fold expanded = false<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">A leaf row without connection rows: the twist is inert</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.20</div>
+      <div>折叠后重启窗口<div class="ann-note mono">TestSidebarFoldSurvivesARestart</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Fold expanded = false<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">Layout file missing or malformed: falls back to expanded</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.21</div>
+      <div>还没有任何实例时看侧栏<div class="ann-note mono">TestSidebarShowsEmptyState</div></div>
+      <div class="state">idle → idle</div>
+      <div>Sidebar.Empty visible = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.22</div>
+      <div>打开列表下方的实例<div class="ann-note mono">TestSidebarRevealsTheOpenRow</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Reveal visible = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">Already visible: no scroll</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.23</div>
+      <div>双击实例行，或选中该行后按 F2<div class="ann-note mono">TestSidebarRowRenameOpensInPlace</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Rename visible = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.24</div>
+      <div>行内改名框里打 RTU-3B 后按 Enter<div class="ann-note mono">TestSidebarRowRenameSavesOnEnter</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Name label = "RTU-3B"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">Duplicate name: refused in place, field stays open (S14.29)</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.25</div>
+      <div>改完名字点别处（输入框失焦）<div class="ann-note mono">TestSidebarRowRenameSavesOnBlur</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Name label = "RTU-3B"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.26</div>
+      <div>行内改名框里改字后按 Esc<div class="ann-note mono">TestSidebarRowRenameCancelsOnEscape</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Name label = "RTU-3"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.27</div>
+      <div>把名字清空（只剩空格）后按 Enter<div class="ann-note mono">TestSidebarRowRenameRefusesBlankName</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Name label = "RTU-3"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.28</div>
+      <div>打开行内改名框，一个字不改按 Enter<div class="ann-note mono">TestSidebarRowRenameNoopWritesNothing</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Name label = "RTU-3"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.29</div>
+      <div>把名字改成已存在的 SITE-A 后按 Enter<div class="ann-note mono">TestSidebarRowRenameRefusesDuplicateInPlace</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Rename.Error visible = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.30</div>
+      <div>实例行有焦点时按 Shift+F10 或 ContextMenu 键<div class="ann-note mono">TestSidebarRowContextMenuOpensFromKeyboard</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.ContextMenu open = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.31</div>
+      <div>侧栏里一个站有 8 条连接时看它的子行<div class="ann-note mono">TestSidebarFoldLineCountsPastTheThreshold</div></div>
+      <div class="state">ready → ready</div>
+      <div>展开其余 5 个连接…<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">3 or fewer connections: no fold line</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.32</div>
+      <div>点侧栏底部的「资产库」入口（list.assets）<div class="ann-note mono">TestSidebarAssetsEntryOpensLibrary</div></div>
+      <div class="state">idle → idle</div>
+      <div>Assets.New visible = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note">—</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.33</div>
+      <div>点侧栏「实例」行的加号（+）<div class="ann-note mono">TestSidebarPlusOpensWizard</div></div>
+      <div class="state">idle → idle</div>
+      <div>ActionNewInstance visible = true<div class="ann-note">板 instancesa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.34</div>
+      <div>实例数到上限时看「实例」行的加号<div class="ann-note mono">TestSidebarNewDisabledAtCeiling</div></div>
+      <div class="state">idle → idle</div>
+      <div>ActionNewInstance disabled = true<div class="ann-note">板 instancesa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.35</div>
+      <div>点连接行的「断开」<div class="ann-note mono">TestConnRowDisconnectStopsPulse</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.LiveIndicator animating = false<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.36</div>
+      <div>点连接行的「更多」<div class="ann-note mono">TestConnRowMoreOpensMenu</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.Menu open = true<div class="ann-note">板 sidebarmenusa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.37</div>
+      <div>点一条连接行（或选中后按回车）<div class="ann-note mono">TestConnRowSelectsOnClick</div></div>
+      <div class="state">ready → ready</div>
+      <div>SidebarConn.Row selected = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.38</div>
+      <div>删除确认框里点「取消」<div class="ann-note mono">TestDeleteConfirmCancelKeepsInstance</div></div>
+      <div class="state">listening → listening</div>
+      <div>InstanceDelete.Confirm visible = false<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.39</div>
+      <div>用 Tab 把焦点送进侧栏列表<div class="ann-note mono">TestSidebarRowFocusRingFromTab</div></div>
+      <div class="state">listening → listening</div>
+      <div>SidebarRow.Focus focused = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S14.40</div>
+      <div>右键菜单里选「复制」<div class="ann-note mono">TestSidebarMenuDuplicateOpensWizard</div></div>
+      <div class="state">listening → listening</div>
+      <div>Wizard.Summary visible = true<div class="ann-note">板 wizard3a</div></div>
+      <div class="ann-note"></div>
+    </div>
   </main>
 
-  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">17 步 · 来自 contract.flows</span></footer>
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">40 步 · 来自 contract.flows</span></footer>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>

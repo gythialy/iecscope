@@ -1,0 +1,81 @@
+{
+  "slice": "slice-01",
+  "state": "frozen",
+  "frozenAt": "16a158f",
+  "screens": [
+    "startup",
+    "connect",
+    "dashboard",
+    "objects"
+  ],
+  "deferred": [
+    "files",
+    "settings",
+    "commands"
+  ],
+  "keyForm": "stepId#id (catalog entries: catalog#id)",
+  "denominator": {
+    "count": 11,
+    "entries": [
+      "catalog#Slice01.Metric.Contrast.Text",
+      "catalog#Slice01.Metric.DeltaE.StrokeRole",
+      "catalog#Slice01.Metric.PointerTarget.Control",
+      "catalog#Slice01.Metric.PointerTarget.Row",
+      "catalog#Slice01.Compare.TopbarHeight",
+      "catalog#Slice01.Compare.BtnHeight",
+      "catalog#Slice01.Compare.TableRowHeight",
+      "catalog#Slice01.Derived.TypeSteps",
+      "catalog#Slice01.Derived.SpacingSteps",
+      "catalog#Slice01.Derived.AlignLines",
+      "catalog#Slice01.Metric.Registry.RowAndType"
+    ],
+    "judgedKinds": [
+      "metric",
+      "compare",
+      "derived"
+    ],
+    "frozenBy": "S3 契约变更：catalog# 条目 11 条（metric 5 / compare 3 / derived 3），2026-12-25 补入",
+    "ownerQuote": "4条都同意"
+  },
+  "ownerQuote": "4条都同意",
+  "ownerConfirm": null,
+  "boards": {
+    "startup": [
+      "wizard1a",
+      "wizard2a",
+      "wizard3a",
+      "instancesa"
+    ],
+    "connect": [
+      "workspacea"
+    ],
+    "dashboard": [
+      "workspacea",
+      "objectsa"
+    ],
+    "objects": [
+      "objectsa"
+    ]
+  },
+  "frozenBy": {
+    "source": "designer 四屏→flow 成员（2026-12-25 16:32）+ S1.1–S1.4 纳入启动屏",
+    "ownerQuote": "4条都同意"
+  },
+  "scopeSteps": [
+    "S1.1#Wizard.Step1.Protocol",
+    "S1.2#Wizard.Subtitle",
+    "S1.3#FieldPort.Hint",
+    "S1.4#Wizard.Summary",
+    "S1.5#InstanceRow.RTU2.State",
+    "S1.6#InstanceRow.RTU3.Endpoint",
+    "S1.7#InstanceRow.RTU2copy.State",
+    "S13.1#Workspace.Topbar",
+    "S14.33#ActionNewInstance",
+    "S2.1#ActionConnect",
+    "S2.2#Command.Target",
+    "S2.3#ActionInterrogate.Hint",
+    "S2.4#Interrogate.State",
+    "S2.5#Interrogate.Result",
+    "S3.1#Points.Source.ReadBack"
+  ]
+}

@@ -52,7 +52,7 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			}
 		})
 
-		saveAs := compactBtn(i18n.T(l, i18n.ActionSaveAs))
+		saveAs := btn(i18n.T(l, i18n.ActionSaveAs))
 		saveAs.OnClick(func() {
 			// Save-as names a new file, so the draft starts empty: prefilling the
 			// selected set would overwrite it on one press.
@@ -68,7 +68,7 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			a.dialogCell("setsave").Set(true)
 			a.bump()
 		})
-		del := compactBtn(i18n.T(l, i18n.ActionDelete))
+		del := btn(i18n.T(l, i18n.ActionDelete))
 		// ProfileLib.Delete (S22.4): the set the live session opened with
 		// cannot be deleted, and the button says so by being dead rather
 		// than by refusing a press after the fact.
@@ -126,8 +126,6 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.SetSaveTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.SetSaveHint)).Style(
-				s.FontSize(typeHint), s.TextColor(p.TextMuted))
 			nameIn := fieldInput(a.textCell(&a.saveName, "set.saveName"))
 			nameIn.Label(i18n.T(l, i18n.SetSaveName))
 			// The arming is a press, not a value the pane was built with: a plain

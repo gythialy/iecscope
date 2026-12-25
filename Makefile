@@ -83,7 +83,7 @@ vet-linux:
 ## only — code that compiles and is clean, which is exactly what a window that
 ## draws five of a board's twelve fields also is. The design gate has to be part
 ## of the definition of green, or it is a thing someone remembers to run.
-check: fmt-check vet vet-linux vet-mygo lint race design-check stack-check
+check: fmt-check vet vet-linux vet-mygo lint race design-check stack-check rules-audit
 	@echo "check: clean"
 
 ## stack-check: 契约声明的技能，与 go.mod 实际编译的那一版，是不是同一套 API
@@ -101,15 +101,17 @@ stack-check:
 ## 而 parity 只看得见「契约点名过的 observable」—— 概览没有流程步，于是它
 ## 12 行里有 7 行缺失、四道门全绿。这两门补的就是那一层。
 ##
-## 它现在是红的：5 屏字段与工具栏的 disconnect。红了不等于坏 —— 那是它第一次
-## 说出真话。补 UI 之前要提交别的东西，用 `make check CHECK_NO_DESIGN=1`，
-## 并把缺口记在 docs/verification 里；不要删这一条来换绿。
+## 没有跳过开关：红的时候它说的是真话，补 UI 之后跑绿，不靠跳过来换绿。
 design-check:
-ifeq ($(CHECK_NO_DESIGN),1)
-	@echo "design-check: 跳过（CHECK_NO_DESIGN=1）—— 缺口见 docs/verification/"
-else
+	@$(MAKE) --no-print-directory field-parity-selftest
 	@$(MAKE) --no-print-directory chrome
-endif
+
+## field-parity-selftest: field-parity 的 11 条 fixture
+##
+## 每条 fixture 自建 canvas / dump / contract / scope 再跑一遍门，不读仓库文件：
+## 读仓库的 fixture 只能证明今天的读数，规则没实现时它也会过。
+field-parity-selftest:
+	@node tools/canvas-audit/field_parity_selftest.mjs
 
 ## field-parity: 画板字段 ↔ 实现字段（双向；缺字段是红）
 ##
@@ -141,13 +143,18 @@ chrome:
 	 [ $$cp -eq 0 ] && echo "chrome parity: 通过" || echo "chrome parity: 有缺口"; \
 	 test $$fp -eq 0 -a $$cp -eq 0
 
-## canvas-audit: 画布设计审计（结构/几何/一致性/规格/列序/标注隔离/空白）
-canvas-audit:
-	@tools/canvas-audit/run.sh
+## contract-eval: 契约 observable ↔ 实测证据判定器（含 fixture 自测）
+contract-eval:
+	@node tools/contract-eval/selftest.mjs
 
-## canvas-audit-quick: 同上，跳过需要浏览器的三项
-canvas-audit-quick:
-	@tools/canvas-audit/run.sh --quick
+## check-fields: 每条 observable 必带 measuredAt（规矩 63）
+check-fields:
+	@node tools/contract-eval/run.mjs --check-fields
+
+## rules-audit: 新规矩准入（规矩 57 v4）— 8 条 fixture 自测 + 审计 docs/rules.json
+rules-audit:
+	@node tools/rules-audit/selftest.mjs
+	@node tools/rules-audit/rules-audit.mjs
 
 ## gate-real: S0 底座门 — 真机 smoke：行/按钮/输入框/chip 四类控件点下去有变化
 ##
@@ -212,4 +219,4 @@ site:
 clean:
 	rm -rf $(dir $(BIN)) build/
 
-.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check design-check chrome field-parity chrome-parity run plan canvas-audit canvas-audit-quick gate-real e2e screenshots shot visual icons assets site clean
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check design-check chrome field-parity field-parity-selftest chrome-parity run plan contract-eval check-fields rules-audit gate-real e2e screenshots shot visual icons assets site clean

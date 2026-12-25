@@ -403,8 +403,22 @@ const (
 	ObsSidebarConnActions = "SidebarConn.Row"
 	// ObsSidebarRowMeta is the row's subtitle, which yields while hovered (S14.4).
 	ObsSidebarRowMeta = "SidebarRow.Meta"
-	// ObsSidebarRowContextMenu is the row's right-click menu (S14.5).
+	// ObsSidebarRowContextMenu is the row's right-click menu (S14.5), opened by
+	// the pointer and, with the keys, by Shift+F10 on the row (S14.30).
 	ObsSidebarRowContextMenu = "SidebarRow.ContextMenu"
+	// ObsSidebarRowName is the instance row's display name (S14.24–S14.28):
+	// the steps read it before, during and after a rename, so the text that
+	// draws the name carries the id.
+	ObsSidebarRowName = "SidebarRow.Name"
+	// ObsSidebarRowRename is the field the row's name becomes in place
+	// (S14.23): made by F2 on the row or a double click on it.
+	ObsSidebarRowRename = "SidebarRow.Rename"
+	// ObsSidebarRowRenameError is the refusal under that field (S14.29): a
+	// taken name is refused where it was typed, with the field still open.
+	ObsSidebarRowRenameError = "SidebarRow.Rename.Error"
+	// ObsSidebarRowFoldMore is the 展开其余 N 个连接… line a station past
+	// connRowsShown draws (S14.31).
+	ObsSidebarRowFoldMore = "SidebarRow.Fold.More"
 	// ObsInstanceDeleteConfirm is the delete dialog (S14.6).
 	ObsInstanceDeleteConfirm = "InstanceDelete.Confirm"
 	// ObsSidebarConnLive is the pulse on a link carrying frames (S14.7–9).
@@ -414,6 +428,19 @@ const (
 	ObsViewSegmentSelected = "ViewSegment.Selected"
 	// ObsSidebarSplit is the sidebar's width as dragged (S14.12/13).
 	ObsSidebarSplit = "Sidebar.Split"
+	// ObsSidebarRowFold is a station's twist, the control that folds its link
+	// subtree (S14.19/20). It rides the button's description, so a step reads
+	// the expanded state of the control that toggles it.
+	ObsSidebarRowFold = "SidebarRow.Fold"
+	// ObsSidebarEmpty is the rail's empty state (S14.21).
+	ObsSidebarEmpty = "Sidebar.Empty"
+	// ObsSidebarRowFocus and ObsSidebarRowReveal name the rail's behaviour
+	// (S14.18, S14.22) rather than a widget: the keyboard focus on a row, and
+	// the selected row scrolled into view. The window has no control that draws
+	// them — the access tree and the scroll extent do — so the step watches the
+	// ids and the test reads those, as S14.12/13 read the width signal.
+	ObsSidebarRowFocus  = "SidebarRow.Focus"
+	ObsSidebarRowReveal = "SidebarRow.Reveal"
 	// ObsToolbarOverflow is the toolbar's overflow button (S14.14).
 	ObsToolbarOverflow = "Toolbar.Overflow"
 	// ObsCommandSend is the send button's four states (S14.15–17).
@@ -423,7 +450,9 @@ const (
 
 	// ObsSettingsFoot and ObsSettingsDiscard are the settings window's two
 	// foot buttons (F1.4: applied on commit, so 保存 and 取消 are what the
-	// window is for).
+	// window is for). Both are read by accessible name: the button's Label is
+	// its Name, and neither carries a Description — an id written over the
+	// drawing is an id an operator reads as words.
 	ObsSettingsFoot    = "Settings.Foot"
 	ObsSettingsDiscard = "Settings.Discard"
 )
@@ -441,6 +470,71 @@ const (
 	ObsBlockRange = "DatasetEditor.BlockRange"
 	// ObsBlockRule is one block's own batch button (S16.3).
 	ObsBlockRule = "DatasetEditor.BlockRule"
+)
+
+// The frame's own entries and its read-only bar (S31). Each is a widget id
+// rather than a text one: what a step watches is whether the control is there,
+// which way the theme stands, or whether the bar took the focus — none of them
+// is a sentence the screen draws. The ids ride Description, never the drawing:
+// an id printed on screen is an id an operator reads as words.
+const (
+	// ObsAppTheme is the topbar's theme button (S31.1): it carries the mode it
+	// is in as its accessible value.
+	ObsAppTheme = "App.Theme"
+	// ObsAppHelp is the topbar's help button (S31.2, S31.6) — the one that says
+	// the manual is not written rather than opening nothing.
+	ObsAppHelp = "App.Help"
+	// ObsAppSettings is the topbar's settings button (S31.8, S32.1): the door to
+	// the child window.
+	ObsAppSettings = "App.Settings"
+	// ObsAppNotice is the line a notice lands on (S31.2): the help button's
+	// sentence is drawn there, in the status bar of the screen that said it.
+	ObsAppNotice = "App.Notice"
+	// ObsAppBreadcrumbTail is the breadcrumb's second segment (S31.4): the
+	// connection the window is on, after the instance's own name.
+	ObsAppBreadcrumbTail = "App.Breadcrumb.Tail"
+	// ObsInstancesHeader is the instance list screen's own header (S31.3): the
+	// screen the breadcrumb's first segment returns to.
+	ObsInstancesHeader = "Instances.Header"
+	// ObsStatusBar is the read-only bottom line (S31.5): a bar that takes no
+	// focus and holds no button.
+	ObsStatusBar = "Status.Bar"
+	// ObsToolbarMore is the toolbar's more-panes trigger (S31.7).
+	ObsToolbarMore = "Toolbar.More"
+	// ObsSidebarConnMenu is a connection row's menu (S14.36): the same popup a
+	// right click opens, reached by the row's 更多.
+	ObsSidebarConnMenu = "SidebarConn.Menu"
+)
+
+// The settings window's own parts (S32). The window is a child of its own, so
+// its states are watched on the window rather than on the main frame.
+const (
+	// ObsSettingsWindow is the window itself (S32.1, S32.7): shown when it was
+	// opened, gone when Esc or 取消 threw the draft away.
+	ObsSettingsWindow = "Settings.Window"
+	// ObsSettingsPage is the content column (S32.4): its value is the page key
+	// the navigation put it on.
+	ObsSettingsPage = "Settings.Page"
+	// ObsSettingsPageTitle is the page's own heading and one-line why (S32.3) —
+	// difference 7-1: the content column used to start at a group card.
+	ObsSettingsPageTitle = "Settings.Page.Title"
+	// ObsSettingsMasterCeiling is the ceiling stepper (S32.5): its value is the
+	// number the control holds, 1–64 being the control's own bounds.
+	ObsSettingsMasterCeiling = "Settings.MasterCeiling"
+	// ObsSettingsFooterError is the refusal the footer draws beside the buttons
+	// that caused it (S32.10): a failed write keeps the window open and says so
+	// in place.
+	ObsSettingsFooterError = "Settings.Footer.Error"
+	// ObsSettingsTheme is the window's palette (S32.12): the same source as the
+	// main window's, read on the window rather than on a control inside it.
+	ObsSettingsTheme = "Settings.Theme"
+	// The five navigation entries (S32.2, S32.4): each carries its selected
+	// state, so a step reads which page the window is on by the row it chose.
+	ObsSettingsNavNetwork    = "Settings.Nav.Network"
+	ObsSettingsNavData       = "Settings.Nav.Data"
+	ObsSettingsNavRecords    = "Settings.Nav.Records"
+	ObsSettingsNavAppearance = "Settings.Nav.Appearance"
+	ObsSettingsNavAgent      = "Settings.Nav.Agent"
 )
 
 // The ids the remaining flows watch (S20–S30 and the ones added after S16).

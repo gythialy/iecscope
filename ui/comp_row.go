@@ -135,29 +135,34 @@ func navGroupText(p palette, label string, layout ...s.Attr) u.Element {
 
 // navItem is one entry of a navigation column: the settings window's page list,
 // at contract settingsNavRow, with the field radius, the 8px inset and the 8px
-// gap between glyph and word, left-aligned, and the selection tint while it is
-// the page that is open (canvas .navitem). Align(Start) is the layout: centring
-// the glyph and the word in the 176px column is what the board does not draw.
-func navItem[V u.StringValue](p palette, label V, chosen bool, layout ...s.Attr) u.Element {
+// gap between glyph and word, left-aligned (canvas .navitem). Align(Start) is
+// the layout: centring the glyph and the word in the 176px column is what the
+// board does not draw.
+//
+// The row has no ground of its own, chosen or not: Alma's settings navigation
+// draws no secondary-container block under the selected entry, so the state is
+// the accent ink and the 500 weight the caller paints inside (difference 7-4,
+// alma-parity-interactions §3 row 3-3). A tinted block here read as a second,
+// competing selection while the words were already in the accent.
+func navItem[V u.StringValue](p palette, label V, layout ...s.Attr) u.Element {
 	attrs := []s.Attr{
 		s.Width(s.Percent(100)), s.Height(settingsNavRow), s.Radius(fieldRadius),
 		s.Padding(0, 8), s.Gap(8), s.Align(s.Start), s.Justify(s.Start),
-	}
-	if chosen {
-		// The chosen page takes the selection tint. Panel-on-Sunken is below
-		// 1.05:1 and invisible on a projector, which is how the first version
-		// of this navigation looked selected on one screen only.
-		attrs = append(attrs, s.Background(p.Selection))
 	}
 	return u.ButtonBase().Label(label).Style(append(attrs, layout...)...)
 }
 
 // numberField is the canvas's stepped number: the settings window's ceiling and
 // its backoff are the two it draws. A stepped number rather than free text (E1)
-// — the range is the control's own bounds — at the field height.
+// — the range is the control's own bounds — at contract fieldHeight (difference
+// 7-6: its shell is the field's 30 like every other control on the row, not the
+// 28 an input used to be). NumberInput draws the − / value / + order itself;
+// the unit beside it is the caller's, because 个 and 秒 are different readings.
+// Since v1.0.0-beta.16 NumberInput returns a *u.NumberInputElement whose Style
+// keeps that type, so the row it makes is reached through its embedded Element.
 func numberField(cell *u.Signal[float64], lo, hi, step float64, layout ...s.Attr) u.Element {
 	return u.NumberInput(cell, lo, hi, step).Style(
-		append([]s.Attr{s.Height(inputHeight)}, layout...)...)
+		append([]s.Attr{s.Height(fieldHeight)}, layout...)...).Element
 }
 
 // captionHeight is the height of a one-line caption: the heading above a block
@@ -374,4 +379,40 @@ func cardInput(p palette, cell *u.Signal[string], layout ...s.Attr) *u.TextInput
 		s.Height(fieldHeight), s.TextColor(p.Text), s.Background(p.Sunken),
 	}, layout...)...)
 	return t
+}
+
+// twistWidth is the box a tree row's twist is clickable in. The glyph is 9px;
+// the box is the 14 a pointer can hit without the name beside it moving more
+// than the row's own 6px gap.
+const twistWidth = 14
+
+// sideTwist is a tree row's disclosure control: the twist a station folds its
+// link subtree with (S14.19/20, canvas .side-item > .twist). A button rather
+// than a glyph, because it is a control — a press on it toggles the subtree and
+// never opens the instance the row is about. The caller states the glyph and
+// the accessible name; the box, its centring and its staying put are the
+// component's.
+func sideTwist(layout ...s.Attr) u.Element {
+	return u.ButtonBase().Style(append([]s.Attr{
+		s.Width(twistWidth), s.NoShrink(true),
+		s.Justify(s.Center), s.Align(s.Center),
+	}, layout...)...)
+}
+
+// sideRenameRow is the sidebar row while its name is edited in place (S14.23):
+// the field sits where the name was, inset like the row it replaces, and the
+// refusal line (S14.29) is laid under it rather than beside it, so a name the
+// manager refuses is answered where it was typed.
+func sideRenameRow(layout ...s.Attr) u.Element {
+	return u.Column().Style(append([]s.Attr{
+		s.Width(s.Percent(100)), s.NoShrink(true), s.Padding(0, 8), s.Gap(2),
+	}, layout...)...)
+}
+
+// sideRenameError is that refusal line: one caption-high line under the field,
+// full width, in the ink the caller chooses.
+func sideRenameError(layout ...s.Attr) u.Element {
+	return u.Row().Style(append([]s.Attr{
+		s.Height(captionHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+	}, layout...)...)
 }

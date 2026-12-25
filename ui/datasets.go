@@ -351,7 +351,7 @@ func (a *App) datasetAddRow(p palette, l i18n.Lang) {
 		u.Text("–").Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		to := u.TextInput(a.textCell(&a.ds.to, "ds.to")).Style(s.Width(72), s.Height(28))
 		to.Label(observableText(l, ObsDatasetTo))
-		add := btn(i18n.T(l, i18n.ActionAddBlock)).Style(s.NoShrink(true)).
+		add := linkBtn(i18n.T(l, i18n.ActionAddBlock)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsDatasetAddBlock))
 		add.OnClick(func() { a.ds.addBlock() })
 	})
@@ -406,7 +406,7 @@ func (a *App) datasetBlocks(p palette, l i18n.Lang) {
 							a.ds.touch()
 						})
 					} else {
-						edit := btn(i18n.T(l, i18n.ActionEditRange)).Style(s.NoShrink(true))
+						edit := linkBtn(i18n.T(l, i18n.ActionEditRange)).Style(s.NoShrink(true))
 						edit.OnClick(func() {
 							a.ds.editingBlock = i
 							a.ds.from, a.ds.to = fmt.Sprint(b.From), fmt.Sprint(b.To)
@@ -423,7 +423,7 @@ func (a *App) datasetBlocks(p palette, l i18n.Lang) {
 						})
 						// F13.2: the block's own batch, narrower than the
 						// category-wide one the right column applies.
-						rule := btn(i18n.T(l, i18n.ActionBlockRule)).Style(s.NoShrink(true)).
+						rule := linkBtn(i18n.T(l, i18n.ActionBlockRule)).Style(s.NoShrink(true)).
 							Label(observableText(l, ObsBlockRule))
 						rule.OnClick(func() {
 							a.ds.setBlockRule(a.ds.cat, i,
@@ -492,8 +492,6 @@ func (a *App) datasetPointRow(p palette, l i18n.Lang, block int, pt dataset.Poin
 func (a *App) datasetRulePanel(p palette, l i18n.Lang) {
 	u.Text(i18n.T(l, i18n.DatasetRuleTitle)).Style(
 		s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-	u.Text(i18n.T(l, i18n.DatasetRuleHint)).Style(
-		s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 	// The digital pair is the one the contract names, and it is the one an
 	// operator reaches for: 2s 翻转 is how a DI point behaves in the field.

@@ -11,20 +11,32 @@
   /* 抽屉打开时，内容区只剩窗口宽度减 420，报文列按这个宽度排版 */
   .log-head b{font-size:var(--fs-sm);font-weight:700;}
   /* 表格样式见 BASE_CSS，此处不重复定义 */
+  /* 可点的胶囊在实现里是按钮（pillButton）：字形随应用 */
+  button.pill{font-family:inherit;cursor:default;}
+  /* 字段名随父级字形：下拉箭头与字段文字同字号同色 */
+  .field .chev .field-label{font:inherit;color:inherit;}
 </style>
 </head>
 <body class="light">
 <x-dc>
 <div class="app">
   <div class="shell">
-    <nav class="sidebar">
-      <div class="resizer" role="separator" aria-label="调节侧栏宽度" tabindex="0"></div>
-            <div class="side-top">
+    <!-- 主体框架 C 侧栏（骨架 §2 · 契约 chrome.sidebar）：自上而下 红绿灯行(WinBar 留白) →
+         「实例」行(标题+到顶说明+加号) → 树(list.instance) → 连接子行(list.connection) →
+         展开其余 N 行(list.connection.more) → 侧栏脚(list.assets，见下)。 -->
+    <nav class="sidebar" data-slot="sidebar">
+      <!-- 拖拽手柄：契约 Sidebar.Split（S14.12 拖拽 200–400 / S14.13 双击复位 240） -->
+      <div class="resizer" role="separator" aria-label="调节侧栏宽度" tabindex="0"
+           data-el="sidebar.resizer" data-kind="control" data-bind="Sidebar.Split"></div>
+            <!-- 红绿灯留白 + 品牌（app.brand）：整行可拖窗，DragWindow -->
+            <div class="side-top" data-el="app.brand" data-kind="content-static">
               <div class="lights"><i></i><i></i><i></i></div>
               <div class="brand"><b>is</b><span>iecscope</span></div>
             </div>
-            <div class="side-head"><span>实例</span><span class="grow"></span>
-              <button class="add" aria-label="新建实例"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></button></div>
+            <div class="side-head" data-el="list.root" data-kind="content-static"><span>实例</span><span class="grow"></span>
+              <!-- list.new：22 见方（button.row，geometry.rowActionSize）；S14.33 开向导 / S14.34 到顶禁用 -->
+              <button class="add" aria-label="新建实例"
+                      data-el="list.new" data-kind="control" data-bind="ActionNewInstance"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></button></div>
             <div data-component="row.list" class="side-item parent-open" role="option" tabindex="0">
               <span class="twist">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
@@ -58,7 +70,7 @@
             <button class="fold" data-slot="list.connection.more" data-when="masters>3">展开其余 5 个连接…</button>
             <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
-              <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
               <span class="row-act">
                 <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
@@ -83,29 +95,45 @@
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
+            <!-- list.assets（骨架 §2 / §5.4）：资产库的入口。它不是实例，所以落在树的下边、
+                 侧栏的脚上，用 margin-top:auto 顶到底。文案是 i18n 的 page.assets
+                 （资产库 / Assets），不另造词；role=button 因为它不切换工作区视图，
+                 而是把窗口换到资产库那一屏。 -->
+            <div data-component="row.side" class="side-item" role="button" tabindex="0"
+                 data-slot="list.assets" data-el="list.assets" data-kind="row.side" data-bind="ActionAssets"
+                 aria-label="资产库" style="margin-top:auto"
+                 title="资产库 · 数据集与点表的库">
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name" style="font-weight:500;color:var(--text-2)">资产库</span></span>
+            </div>
     </nav>
     <div class="main">
-      <header class="headrow">
-        <nav class="crumb">
-          <a href="#">RTU-2</a><span class="sep">/</span><span class="cur">主站-1</span>
+      <!-- 主体框架 A 顶栏 44（骨架 §2 · chrome.topbar）：共享区，全宽。红绿灯留白属系统，应用只留白不画。
+           左＝面包屑（实例名可点回列表 S31.3 + 连接段跟着选中的连接 S31.4）；右＝三枚 30 图标钮（button.icon）。
+           数据字典/状态栏/工具条的交互见契约 S31 与 S14。 -->
+      <header class="headrow" data-slot="topbar">
+        <nav class="crumb" data-el="app.breadcrumb" data-kind="content-static">
+          <a href="#" data-el="app.breadcrumb.instance" data-kind="control" data-bind="screenInstances">RTU-2</a><span class="sep">/</span><span class="cur" data-el="app.breadcrumb.tail">主站-1</span>
         </nav>
-        <div class="tb-right"><button data-component="button.icon" class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
-          <button data-component="button.icon" class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
-          <button data-component="button.icon" class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
+        <div class="tb-right"><button data-component="button.icon" class="icon" aria-label="切换主题" data-el="app.theme" data-kind="control" data-bind="toggleTheme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
+          <button data-component="button.icon" class="icon" aria-label="帮助" data-el="app.help" data-kind="control" data-bind="notice(help.pending)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
+          <button data-component="button.icon" class="icon" aria-label="设置" data-el="app.settings" data-kind="control" data-bind="openSettingsWindow"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
       </header>
-      <div class="toolbar">
-        <div class="seg-wrap">
-          <button data-component="seg.view" class="seg">概览</button>
-          <button data-component="seg.view" class="seg">报文</button>
-          <button data-component="seg.view" class="seg">对象</button>
-          <button data-component="seg.view" class="seg on">命令</button>
-          <button data-component="seg.view" class="seg">文件</button>
+      <!-- 主体框架 B 工具条 40（chrome.toolbar）：左半＝view.switch 五段（seg.view 28）+ 段选旁的
+           「更多」面板入口（S31.7）；右半＝当前连接的四动作（文本按钮 30，宽 <1180 收进 toolbar.overflow，S14.14） -->
+      <div class="toolbar" data-slot="toolbar">
+        <div class="seg-wrap" data-el="view.switch" data-kind="list" data-bind="ViewSegment">
+          <button data-component="seg.view" class="seg" data-el="view.overviews" data-kind="control" data-bind="SelectView(0)">概览</button>
+          <button data-component="seg.view" class="seg" data-el="view.telegrams" data-kind="control" data-bind="SelectView(1)">报文</button>
+          <button data-component="seg.view" class="seg" data-el="view.objects" data-kind="control" data-bind="SelectView(2)">对象</button>
+          <button data-component="seg.view" class="seg on" data-el="view.commands" data-kind="control" data-bind="SelectView(3)" data-state="selected">命令</button>
+          <button data-component="seg.view" class="seg" data-el="view.files" data-kind="control" data-bind="SelectView(4)">文件</button>
         </div>
         <button data-component="button.icon" class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
         <span class="tb-sp"></span>
-        <button data-component="button.primary" class="btn">总召</button>
-        <button data-component="button.primary" class="btn">时钟同步</button>
-        <button data-component="button.primary" class="btn">录制</button>
+        <button data-component="button.primary" class="btn" data-el="action.interrogate" data-kind="control" data-bind="interrogateAction">总召</button>
+        <button data-component="button.primary" class="btn" data-el="action.clockSync" data-kind="control" data-bind="clockAction">时钟同步</button>
+        <button data-component="button.primary" class="btn" data-el="action.record" data-kind="control" data-bind="recordAction">录制</button>
         <!-- 这个窗口打开的是从站（侧栏 RTU-2 · 104 从站），从站不拨号，
              没有可断开的链路：按实现，它这一格是禁用的「连接」加一句说明。
              画成「断开」会要求实现去断一条不存在的链路。 -->
@@ -138,7 +166,7 @@
               </div>
             </div>
             <div class="two">
-              <div class="f"><span class="field-label">限定词 QU</span><div class="field"><span class="v">0 · 短脉冲</span><span class="chev">▾</span></div></div>
+              <div class="f"><span class="field-label">限定词 QU</span><div class="field"><span class="v">0 · 短脉冲</span><span class="chev"><span class="field-label">▾</span></span></div></div>
               <div class="f"><span class="field-label">超时 T1</span><div class="field"><span class="v mono">15 s</span></div></div>
             </div>
             <div class="f">
@@ -148,14 +176,18 @@
                 <div><b>执行</b>68 0E 02 00 02 00 2D 01 06 00 01 00 89 13 00 01</div>
               </div>
             </div>
-            <div class="sbe-row"><span class="field-label">选中—执行</span> <span data-component="chip.status" class="pill">开（先选后执）</span> <span class="sbe-hint">关掉即直接执行</span></div>
+            <div class="sbe-row"><span class="field-label">选中—执行</span> <button data-component="chip.status" class="pill">开（先选后执）</button> <span class="sbe-hint">关掉即直接执行</span></div>
           </div>
           <div class="sendrow">
-            <span data-component="chip.status" class="pill">选择</span>
+            <button data-component="chip.status" class="pill">选择</button>
             <button data-component="button.primary" class="btn" disabled>执行</button>
           </div>
-          <div class="to mono">发送到 主站-1</div>
+          <div class="to mono"><span class="field-label">发送到</span> 主站-1</div>
           <div class="hist-line mono">执行确认 ACT_CON · 10:24:38 · IOA 5001 合</div>
+          <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+            <button data-component="button.icon" class="icon" aria-label="计数器" style="min-width:44px;height:22px"><span class="chev">▾</span></button>
+            <span class="field-label">计数器</span><span style="font-size:var(--fs-sm);color:var(--text-2)">· 参数</span>
+          </div>
         </section>
 
         <section class="log">
@@ -271,7 +303,9 @@
       </main>
     </div>
   </div>
-    <footer class="status">
+    <!-- 主体框架 D 状态栏 28（chrome.statusbar）：只读一行，不放按钮、Tab 不停（S31.5）。
+         状态胶囊的语义归 S10.4（ConnectionBar.State），这里不重复标注。 -->
+    <footer class="status" data-slot="statusbar" data-el="status.bar" data-kind="content-static">
       <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>

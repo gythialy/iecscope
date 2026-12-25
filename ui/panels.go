@@ -582,7 +582,9 @@ func (a *App) objectsTable(p palette) {
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Grow(1), s.Basis(0))
 			searchIn := compactInput(a.textCell(&a.objSearch, "obj.search"), s.Width(140))
-			searchIn.Label("objSearch")
+			// The accessible name is the field the operator sees; the internal
+			// key was read aloud verbatim by screen readers.
+			searchIn.Label(i18n.T(l, i18n.ObjectsSearch))
 			searchIn.Placeholder(i18n.T(l, i18n.ObjectsSearch))
 		})
 		// What the last export did: the lines it wrote, or why it could not.
@@ -622,8 +624,6 @@ func (a *App) objectsTable(p palette) {
 				u.Column().Style(s.Grow(1), s.Basis(0)).Children(func() {
 					u.Text(i18n.T(l, i18n.EmptyObjects)).Style(
 						s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-					u.Text(i18n.T(l, i18n.EmptyObjectsHint)).Style(
-						s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 				})
 			})
 			return
@@ -657,9 +657,6 @@ func (a *App) objectsTable(p palette) {
 						u.Text(i18n.Tf(l, i18n.PointsUnknownGroup, unknown)).Style(
 							s.FontSize(typeHint), s.FontWeight(s.Bold), s.TextColor(p.WarnInk),
 							s.NoShrink(true))
-						u.Text(i18n.T(l, i18n.PointsUnknownHint)).Style(
-							s.FontSize(typeHint), s.TextColor(p.TextMuted),
-							s.SingleLine(true), s.Ellipsis("…"))
 					})
 				}
 			})
@@ -893,22 +890,7 @@ func (a *App) pointColVisible(cols []pointCol, key i18n.Key) bool {
 func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 	names map[[2]uint32]string, o objects.Entry, cols []pointCol,
 ) {
-	stamp := "—"
-	if !o.Time.IsZero() {
-		stamp = o.Time.UTC().Format("15:04:05.000")
-	}
-	quality := o.QualityString()
-	qInk := p.TextMuted
-	if quality != "—" {
-		qInk = p.Warning
-	}
-	// A value an external master wrote outranks the session's own provenance:
-	// the operator asked "who changed this", and the station knows who (S4.3).
-	src := a.writeLabel(l, a.openID.Peek(), o.IOA)
-	if src == "" {
-		src = a.sourceLabel(l, sess.Source(o.IOA))
-	}
-
+	id := a.openID.Peek()
 	selectRow(p, a.pointSel == o.IOA, s.Width(s.Percent(100)),
 		s.Align(s.Center)).Children(func() {
 		rowBtn := rowButton(
@@ -926,66 +908,111 @@ func (a *App) objectRow(p palette, l i18n.Lang, sess *session.Session,
 			// inline expansion) follows the press on the next frame.
 			a.pointSel = o.IOA
 			a.bump()
-			a.openDrawer(pointRow{IOA: o.IOA, Type: o.Type, Value: o.Value})
+			// The value is read again here rather than taken from the row's
+			// build: the table is live, and a drawer opened on a value the
+			// station has left would name the wrong state.
+			e, ok := a.pointEntry(sess, id, o.IOA)
+			if !ok {
+				e = o
+			}
+			a.openDrawer(pointRow{IOA: o.IOA, Type: e.Type, Value: e.Value})
 		})
 		rowBtn.Children(func() {
-			// 名称列 (F5.1): the point table's label for this address. An address
-			// the table does not describe has none, and the cell says so with an em
-			// dash rather than shifting the columns after it.
-			name := names[[2]uint32{uint32(o.Type), o.IOA}]
-			if name == "" {
-				name = "—"
-			}
-			a.dataCell(p, name, colPointName)
-			a.dataCell(p, fmt.Sprint(o.IOA), colPointIOA)
-			a.dataCell(p, o.Type.String(), colPointType)
-			if a.cmd.open && a.cmd.ioa == fmt.Sprint(o.IOA) {
-				u.Text(o.Value).Style(
-					s.Width(colPointValue), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
-					s.FontSize(typeData), s.TextColor(p.Text)).
-					Label(observableText(l, ObsPointsDOValue))
-			} else {
-				a.cell(p, o.Value, colPointValue, false)
-			}
-			// The source cell carries its provenance id (Points.Source.*): the
-			// words are the catalogue's, the id is how a step finds this cell
-			// rather than any cell saying the same word.
-			u.Text(src).Description(a.pointsSourceID(l, a.openID.Peek(), o.IOA, sess)).Style(s.Width(colPointSource), s.NoShrink(true),
-				s.FontSize(typeData), s.TextColor(p.TextMuted))
-			u.Text(quality).Style(
-				s.Width(colPointQuality), s.NoShrink(true), s.Font("monospace"),
-				s.FontSize(typeData), s.TextColor(qInk))
-			if a.pointColVisible(cols, i18n.ColStamp) {
-				// Two-line stamp (B-3 glyph): "HH:MM:SS.mmm" (12 glyphs) does
-				// not fit the 88px column at typeData — it ellipsised to
-				// "HH:MM:SS.m…" — so the fraction drops to a second line.
-				// Split on the dot; "—" has no dot and stays one line.
-				main, frac, _ := strings.Cut(stamp, ".")
-				if frac != "" {
-					u.Column().Style(s.Width(colPointStamp), s.NoShrink(true), s.Gap(0)).Children(func() {
-						u.Text(main).Style(s.Width(colPointStamp), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
-							s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
-						u.Text("."+frac).Style(s.Width(colPointStamp), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
-							s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted))
-					})
-				} else {
-					a.dataCell(p, stamp, colPointStamp)
+			// The cells are a boundary of their own, keyed on the entry: the
+			// button above stays the node the press landed on while the value it
+			// shows moves, which is what makes a row pressable while the table
+			// is live (see paneBodyKey).
+			u.DynamicOn(func() string {
+				_ = a.tick.Get()
+				e, _ := a.pointEntry(sess, id, o.IOA)
+				return fmt.Sprint(e.IOA, "/", e.Updates, "/", e.Value, "/", e.COT,
+					"/", e.QualityString(), "/", e.Time.UTC().Format(time.RFC3339Nano),
+					"/", e.Changed, "/", a.writeLabel(l, id, e.IOA))
+			}, func(string) {
+				e, ok := a.pointEntry(sess, id, o.IOA)
+				if !ok {
+					e = o
 				}
-			}
-			a.dataCell(p, o.COT.String(), colPointCause)
-			// The updates count takes the slack, so the fixed columns before it keep
-			// their widths. It is the observable S30.2 watches, and it takes the
-			// accent when the newest observation changed the value: an identical
-			// repeat moves the number and not the colour.
-			updInk := p.TextMuted
-			if o.Changed {
-				updInk = p.Accent
-			}
-			u.Text(fmt.Sprint(o.Updates)).Style(
-				s.Font("monospace"), s.FontSize(typeData),
-				s.TextColor(updInk), s.Grow(1))
+				a.objectCells(p, l, sess, id, names, e, cols)
+			})
 		})
 	})
+}
+
+// objectCells is one point row's cells, drawn from the entry as it stands now.
+func (a *App) objectCells(p palette, l i18n.Lang, sess *session.Session, id string,
+	names map[[2]uint32]string, o objects.Entry, cols []pointCol,
+) {
+	stamp := "—"
+	if !o.Time.IsZero() {
+		stamp = o.Time.UTC().Format("15:04:05.000")
+	}
+	quality := o.QualityString()
+	qInk := p.TextMuted
+	if quality != "—" {
+		qInk = p.Warning
+	}
+	// A value an external master wrote outranks the session's own provenance:
+	// the operator asked "who changed this", and the station knows who (S4.3).
+	src := a.writeLabel(l, id, o.IOA)
+	if src == "" {
+		src = a.sourceLabel(l, sess.Source(o.IOA))
+	}
+	// 名称列 (F5.1): the point table's label for this address. An address
+	// the table does not describe has none, and the cell says so with an em
+	// dash rather than shifting the columns after it.
+	name := names[[2]uint32{uint32(o.Type), o.IOA}]
+	if name == "" {
+		name = "—"
+	}
+	a.dataCell(p, name, colPointName)
+	a.dataCell(p, fmt.Sprint(o.IOA), colPointIOA)
+	a.dataCell(p, o.Type.String(), colPointType)
+	if a.cmd.open && a.cmd.ioa == fmt.Sprint(o.IOA) {
+		u.Text(o.Value).Style(
+			s.Width(colPointValue), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+			s.FontSize(typeData), s.TextColor(p.Text)).
+			Label(observableText(l, ObsPointsDOValue))
+	} else {
+		a.cell(p, o.Value, colPointValue, false)
+	}
+	// The source cell carries its provenance id (Points.Source.*): the
+	// words are the catalogue's, the id is how a step finds this cell
+	// rather than any cell saying the same word.
+	u.Text(src).Description(a.pointsSourceID(l, id, o.IOA, sess)).Style(s.Width(colPointSource), s.NoShrink(true),
+		s.FontSize(typeData), s.TextColor(p.TextMuted))
+	u.Text(quality).Style(
+		s.Width(colPointQuality), s.NoShrink(true), s.Font("monospace"),
+		s.FontSize(typeData), s.TextColor(qInk))
+	if a.pointColVisible(cols, i18n.ColStamp) {
+		// Two-line stamp (B-3 glyph): "HH:MM:SS.mmm" (12 glyphs) does
+		// not fit the 88px column at typeData — it ellipsised to
+		// "HH:MM:SS.m…" — so the fraction drops to a second line.
+		// Split on the dot; "—" has no dot and stays one line.
+		main, frac, _ := strings.Cut(stamp, ".")
+		if frac != "" {
+			u.Column().Style(s.Width(colPointStamp), s.NoShrink(true), s.Gap(0)).Children(func() {
+				u.Text(main).Style(s.Width(colPointStamp), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+					s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
+				u.Text("."+frac).Style(s.Width(colPointStamp), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+					s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted))
+			})
+		} else {
+			a.dataCell(p, stamp, colPointStamp)
+		}
+	}
+	a.dataCell(p, o.COT.String(), colPointCause)
+	// The updates count takes the slack, so the fixed columns before it keep
+	// their widths. It is the observable S30.2 watches, and it takes the
+	// accent when the newest observation changed the value: an identical
+	// repeat moves the number and not the colour.
+	updInk := p.TextMuted
+	if o.Changed {
+		updInk = p.Accent
+	}
+	u.Text(fmt.Sprint(o.Updates)).Style(
+		s.Font("monospace"), s.FontSize(typeData),
+		s.TextColor(updInk), s.Grow(1))
 }
 
 // objectInspector is Objects-A's right column: the selected point's kv, the
@@ -1024,14 +1051,8 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 		})
 		return
 	}
-	src := a.writeLabel(l, a.openID.Peek(), sel.IOA)
-	if src == "" {
-		src = a.sourceLabel(l, sess.Source(sel.IOA))
-	}
-	if src == i18n.T(l, i18n.SourceUnknown) {
-		src = "—"
-	}
-	station := a.isStation(a.openID.Peek())
+	id := a.openID.Peek()
+	station := a.isStation(id)
 	shown := a.filteredRows()
 
 	paneCard(p, s.Width(inspectorWide), s.NoShrink(true),
@@ -1039,34 +1060,17 @@ func (a *App) objectInspector(p palette, l i18n.Lang, ioa uint32) {
 	).Children(func() {
 		u.Column().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8),
 			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
-			u.Text(i18n.Tf(l, i18n.InspectorSelectedPoint, sel.IOA, sel.Value)).Style(
-				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			inspectorReadout(p, l, i18n.ColValue, sel.Value, typeData, true)
-			inspectorReadout(p, l, i18n.ColSource, src, typeData, false)
-			inspectorReadout(p, l, i18n.ColQuality, sel.QualityString(), typeData, true)
-			inspectorReadout(p, l, i18n.ColCause, sel.COT.String(), typeData, true)
-			upd := "—"
-			if sel.Updates > 0 {
-				upd = i18n.Tf(l, i18n.InspectorUpdatesCount, sel.Updates)
-			}
-			inspectorReadout(p, l, i18n.ColUpdates, upd, typeData, true)
-			stamp := "—"
-			if !sel.Time.IsZero() {
-				stamp = sel.Time.UTC().Format("15:04:05.000") + " UTC"
-			}
-			inspectorReadout(p, l, i18n.ColStamp, stamp, typeData, true)
+			a.pointReadings(p, l, sess, id, sel)
 			if station {
 				u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
-					forced := a.instances.Forced(a.openID.Peek(), sel.IOA)
+					forced := a.instances.Forced(id, sel.IOA)
 					force := btn(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
 					force.Disabled(func() bool { return forced })
-					force.OnClick(func() { a.setForce(sel, true) })
+					force.OnClick(func() { a.setForce(a.livePoint(sess, id, sel), true) })
 					release := btn(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
 					release.Disabled(func() bool { return !forced })
-					release.OnClick(func() { a.setForce(sel, false) })
+					release.OnClick(func() { a.setForce(a.livePoint(sess, id, sel), false) })
 				})
-				u.Text(i18n.T(l, i18n.ForceHint)).Style(
-					s.FontSize(typeHint), s.TextColor(p.TextMuted))
 			}
 		})
 		u.Column().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Gap(8),
@@ -1111,57 +1115,104 @@ func (a *App) objectInspectorInlineIf(p palette, l i18n.Lang, ioa uint32) {
 // under its row instead of the 388 column (骨架 §4).
 func (a *App) objectInspectorInline(p palette, l i18n.Lang, ioa uint32) {
 	sess := a.link()
-	var sel objects.Entry
-	found := false
-	for _, o := range a.pointRows(sess) {
-		if o.IOA == ioa {
-			sel, found = o, true
-			break
-		}
-	}
+	sel, found := a.pointEntry(sess, a.openID.Peek(), ioa)
 	if !found {
 		return
 	}
-	src := a.writeLabel(l, a.openID.Peek(), sel.IOA)
-	if src == "" {
-		src = a.sourceLabel(l, sess.Source(sel.IOA))
-	}
-	if src == i18n.T(l, i18n.SourceUnknown) {
-		src = "—"
-	}
+	id := a.openID.Peek()
 	sunkenCard(p, s.Width(s.Percent(100)), s.NoShrink(true),
 		s.Padding(10, 14), s.Gap(4),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
-		u.Text(i18n.Tf(l, i18n.InspectorSelectedPoint, sel.IOA, sel.Value)).Style(
-			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		stamp := "—"
-		if !sel.Time.IsZero() {
-			stamp = sel.Time.UTC().Format("15:04:05.000") + " UTC"
-		}
-		inspectorReadout(p, l, i18n.ColValue, sel.Value, typeData, true)
-		inspectorReadout(p, l, i18n.ColSource, src, typeData, false)
-		inspectorReadout(p, l, i18n.ColQuality, sel.QualityString(), typeData, true)
-		inspectorReadout(p, l, i18n.ColCause, sel.COT.String(), typeData, true)
-		upd := "—"
-		if sel.Updates > 0 {
-			upd = i18n.Tf(l, i18n.InspectorUpdatesCount, sel.Updates)
-		}
-		inspectorReadout(p, l, i18n.ColUpdates, upd, typeData, true)
-		inspectorReadout(p, l, i18n.ColStamp, stamp, typeData, true)
-		if a.isStation(a.openID.Peek()) {
+		a.pointReadings(p, l, sess, id, sel)
+		if a.isStation(id) {
 			u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
-				forced := a.instances.Forced(a.openID.Peek(), sel.IOA)
+				forced := a.instances.Forced(id, sel.IOA)
 				force := btn(i18n.T(l, i18n.ActionForcePoint)).Style(s.NoShrink(true))
 				force.Disabled(func() bool { return forced })
-				force.OnClick(func() { a.setForce(sel, true) })
+				force.OnClick(func() { a.setForce(a.livePoint(sess, id, sel), true) })
 				release := btn(i18n.T(l, i18n.ActionReleaseForce)).Style(s.NoShrink(true))
 				release.Disabled(func() bool { return !forced })
-				release.OnClick(func() { a.setForce(sel, false) })
+				release.OnClick(func() { a.setForce(a.livePoint(sess, id, sel), false) })
 			})
-			u.Text(i18n.T(l, i18n.ForceHint)).Style(
-				s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		}
 	})
+}
+
+// pointReadings draws the selected point's readings: its heading and the six
+// rows of value, source, quality, cause, updates and stamp.
+//
+// Each is a binding, read again on every frame, and the pane around them is not
+// remade to show a value that moved: a pane remade per frame replaces the node a
+// press landed on before the release, and the engine drops such a click (mygo
+// pointerUp: flagRemoved) — which is what the force pair beside these lines
+// suffered on the real machine (see paneBodyKey). fallback is the row that was
+// pressed, drawn when the table no longer holds its address.
+func (a *App) pointReadings(p palette, l i18n.Lang, sess *session.Session, id string, fallback objects.Entry) {
+	u.Text(func() string {
+		e := a.livePoint(sess, id, fallback)
+		return i18n.Tf(l, i18n.InspectorSelectedPoint, e.IOA, e.Value)
+	}).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
+	readoutAt(p, i18n.T(l, i18n.ColValue), func() string {
+		return a.livePoint(sess, id, fallback).Value
+	}, pointReadoutStyle(typeData, true))
+	readoutAt(p, i18n.T(l, i18n.ColSource), func() string {
+		return a.pointSourceWord(l, sess, id, fallback.IOA)
+	}, pointReadoutStyle(typeData, false))
+	readoutAt(p, i18n.T(l, i18n.ColQuality), func() string {
+		return a.livePoint(sess, id, fallback).QualityString()
+	}, pointReadoutStyle(typeData, true))
+	readoutAt(p, i18n.T(l, i18n.ColCause), func() string {
+		return a.livePoint(sess, id, fallback).COT.String()
+	}, pointReadoutStyle(typeData, true))
+	readoutAt(p, i18n.T(l, i18n.ColUpdates), func() string {
+		e := a.livePoint(sess, id, fallback)
+		if e.Updates <= 0 {
+			return "—"
+		}
+		return i18n.Tf(l, i18n.InspectorUpdatesCount, e.Updates)
+	}, pointReadoutStyle(typeData, true))
+	readoutAt(p, i18n.T(l, i18n.ColStamp), func() string {
+		e := a.livePoint(sess, id, fallback)
+		if e.Time.IsZero() {
+			return "—"
+		}
+		return e.Time.UTC().Format("15:04:05.000") + " UTC"
+	}, pointReadoutStyle(typeData, true))
+}
+
+// livePoint is one point as it stands now, on the frame being drawn, falling
+// back to the row that was pressed when the table no longer holds its address.
+// The frame counter is read so the binding around it runs again: the entry is a
+// plain value read from the station or the session, not a signal.
+func (a *App) livePoint(sess *session.Session, id string, fallback objects.Entry) objects.Entry {
+	_ = a.tick.Get()
+	if e, ok := a.pointEntry(sess, id, fallback.IOA); ok {
+		return e
+	}
+	return fallback
+}
+
+// pointSourceWord is the inspector's source reading for one point: the master
+// that wrote it, the rule that moves it, or the em dash the board draws for a
+// source this window cannot name.
+func (a *App) pointSourceWord(l i18n.Lang, sess *session.Session, id string, ioa uint32) string {
+	src := a.writeLabel(l, id, ioa)
+	if src == "" {
+		src = a.sourceLabel(l, sess.Source(ioa))
+	}
+	if src == i18n.T(l, i18n.SourceUnknown) {
+		return "—"
+	}
+	return src
+}
+
+// pointReadoutStyle is the inspector's reading row: the label column the board
+// draws for a point's kv, and the value beside it.
+func pointReadoutStyle(size float32, mono bool) readoutStyle {
+	return readoutStyle{
+		LabelWidth: 58, Gap: 8, LabelSize: typeHint, ValueSize: size,
+		Mono: mono, Fill: true,
+	}
 }
 
 // filteredRows is pointRows under the pane's category and IOA filter: the one
@@ -1220,13 +1271,6 @@ func (a *App) blockHeader(p palette, l i18n.Lang, b pointBlock, unknown int) {
 		u.Text(line).Style(
 			s.Font("monospace"), s.FontSize(typeLabel), s.FontWeight(s.Bold),
 			s.TextColor(p.TextMuted)).Tooltip(observableText(l, id))
-		// The board's second line: why the block exists at all. Only on the
-		// unknown block, because a normal type block is explained by its range.
-		if b.Unknown {
-			u.Text(i18n.T(l, i18n.PointsUnknownHint)).Style(
-				s.FontSize(typeHint), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
-		}
 	})
 }
 

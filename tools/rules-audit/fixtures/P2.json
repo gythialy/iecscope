@@ -1,0 +1,14 @@
+{
+  "name": "P2: compliant tier B rule",
+  "expect": { "exit": 0, "ruleId": 908 },
+  "rules": [
+    {
+      "id": 908,
+      "tier": "B",
+      "runner": "macos",
+      "slice": "slice-01",
+      "fail-sample": null,
+      "unblock": { "channel": "implTree", "owner": "developer", "to-a": "gate-real tree export" }
+    }
+  ]
+}

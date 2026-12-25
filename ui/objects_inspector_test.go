@@ -33,7 +33,6 @@ func TestObjectInspectorForces(t *testing.T) {
 	for _, want := range []string{
 		i18n.T(i18n.Default, i18n.ActionForcePoint),
 		i18n.T(i18n.Default, i18n.ActionReleaseForce),
-		i18n.T(i18n.Default, i18n.ForceHint),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("the inspector does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))

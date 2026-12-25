@@ -1,21 +1,38 @@
 package ui
 
-// Type scale from the canvas: a notebook-density engineering tool. The values
-// are the project's own (docs/design/contract.json), not a platform default.
+// Type scale from the canvas: a notebook-density engineering tool. The eight
+// steps are contract.json's typography table, one constant each, and the boards
+// are what draws them: pageTitle 17 / title 15 / name 14 / body 14 / data 12 /
+// caption 12.5 / hint 11 / label 11.
+//
+// Eleven is the floor (V2 measures contrast at 11px): the 10.5 / 10 / 9.5 marks
+// left on the annotation boards are legacy and are read as label rather than
+// added as a step (contract typographyRule.floor). A view names a role and never
+// types a number (规矩 15/32), so every size here moves or stays in one place;
+// TestScaleMatchesTheCanvas pins the ones the canvas fixes.
 const (
-	typeTitle   = 15   // window title, panel heading
-	typeName    = 14   // sidebar instance name (--fs 600, board .side-item .name)
-	typeBody    = 13   // rows, buttons, body copy
-	typeData    = 12   // telegram cells
-	typeCaption = 12.5 // a form row's title
-	typeHint    = 11.5 // the line under it
-	typeLabel   = 11   // column headers, counters
+	typePageTitle = 17   // a settings page's own heading (ui.css .pane-h)
+	typeTitle     = 15   // window title, panel heading
+	typeName      = 14   // sidebar instance name (--fs 600, board .side-item .name)
+	typeBody      = 14   // rows, buttons, body copy (body{font-size:var(--fs)})
+	typeData      = 12   // telegram cells
+	typeCaption   = 12.5 // a form row's title
+	typeHint      = 11   // the line under it
+	typeLabel     = 11   // column headers, counters
 )
 
 // Layout, in px where MyGo takes px and in the theme's 4px spacing unit where it
 // takes Space(). The boards are drawn at these exact heights.
 const (
 	topbarHeight = 44
+	// The overview's key/value card (contract geometry kvRowHeight /
+	// kvLabelWidth, difference 2-4). One reading is 40 high: the board's .kv is
+	// padding 11 16 plus the 1px hairline under it (≈41), and 40 puts an
+	// eight-row card on 320 — on the 4px grid. The label column is the board's
+	// 150 (Overview-A .kv grid-template-columns:150px 1fr auto). The separator
+	// is that hairline, not a sunken fill and not a card edge.
+	kvRowHeight  = 40
+	kvLabelWidth = 150
 	// InstanceSettingsDrawerWidth 与骨架 §5.2 的 480 一致（契约 instanceDrawerWidth）。
 	InstanceSettingsDrawerWidth = 480
 	stripHeight                 = 40
@@ -42,10 +59,22 @@ const (
 	btnPadX         = 12
 	btnRadius       = 6
 	fieldRadius     = 8
-	railWidth       = 72
-	inspectorWide   = 388 // 对象视图右侧详情条
-	residentWide    = 388 // 命令视图常驻报文区（同值，但是两个东西）
-	tabHeight       = 30
+
+	// The three button tiers the contract's geometry names (2026-12-25, D):
+	// 30 is btnHeight above — every text button and every chrome icon button;
+	// 26 is the compact tier a panel head, a disclosure line and an inline text
+	// link are drawn at (Alma's mgIconBtn 26 / mgBtn 26 small); 22 is
+	// sidebarActionSize in parts.go — a sidebar row's own actions and the list's
+	// plus. One number, one name, one place: a view never types a button height.
+	// iconBtnHeight is the .tb / .fold half of the compact tier and linkBtnHeight
+	// its .linkbtn half (parts.go#linkBtn, contract button.text) — both 26, named
+	// apart because they are two component entries.
+	iconBtnHeight = 26
+	linkBtnHeight = 26
+	railWidth     = 72
+	inspectorWide = 388 // 对象视图右侧详情条
+	residentWide  = 388 // 命令视图常驻报文区（同值，但是两个东西）
+	tabHeight     = 30
 
 	// Selection marks. The tints they sit on are 1.2–1.4:1 against their panel,
 	// so the bar and the ink carry the state, not the fill.

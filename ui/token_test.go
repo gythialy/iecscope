@@ -220,7 +220,12 @@ func TestScaleMatchesTheCanvas(t *testing.T) {
 		{"status", statusHeight, "状态栏 28", 28},
 		{"row", rowHeight, "列表行 30", 30},
 		{"tableRow", tableRowHeight, "表格行 24", 24},
-		{"body", typeBody, "正文 13", 13},
+		// The scale's three steps the canvas fixes by name: a settings page's
+		// heading (ui.css .pane-h 17), body copy (body{font-size:var(--fs)} 14)
+		// and the hint under a field (11, which is also the floor).
+		{"pageTitle", typePageTitle, "页标题 17 (.pane-h)", 17},
+		{"body", typeBody, "正文 14 (--fs)", 14},
+		{"hint", typeHint, "提示 11", 11},
 	}
 	for _, c := range cases {
 		if c.got != c.expected {

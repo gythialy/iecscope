@@ -125,7 +125,11 @@ func (a *App) sidebarConnRow(p palette, l i18n.Lang, inst *instance.Instance, c 
 	row := sideRow(p, c.Name, chosen,
 		s.Width(s.Percent(100)), s.Position(s.Relative),
 	)
-	row = row.Role(u.RoleGroup).Group().Focusable().AccessSelected(chosen)
+	// SidebarConn.Row (S14.37) is this row: the step asks whether it is the
+	// chosen link, which AccessSelected already carries — the id is what lets
+	// the step find the row it asks about.
+	row = row.Role(u.RoleGroup).Group().Focusable().AccessSelected(chosen).
+		Description(ObsSidebarConnActions)
 	row.OnKey(func(ev u.KeyEvent) bool {
 		if ev.Key != u.KeyEnter && ev.Key != u.KeySpace {
 			return false
@@ -148,6 +152,10 @@ func (a *App) sidebarConnRow(p palette, l i18n.Lang, inst *instance.Instance, c 
 
 	parts := u.ContextMenuBase(row, a.sidebarMenu(connMenuKey(inst.ID, c.Name)))
 	parts.Popup(func(panel u.Element) {
+		// SidebarConn.Menu (S14.36) is this popup — the same panel the row's
+		// right click opens and its 更多 presses, named the way the instance
+		// row's own popup is (SidebarRow.ContextMenu).
+		panel.Label(ObsSidebarConnMenu)
 		panel.Style(menuPanelStyle(p)...)
 		a.connMenuItems(p, l, parts, inst.ID, c, index)
 	})

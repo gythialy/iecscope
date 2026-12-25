@@ -264,7 +264,7 @@
   .send4{width:96px !important;flex:0 0 96px;}
   /* 行内文字按钮：用于「选择…／重新导入／在文件管理器中显示」这类附属动作 */
   .linkbtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;
-           height:24px;padding:0 8px;border:0;border-radius:var(--r-sm);
+           height:26px;padding:0 8px;border:0;border-radius:var(--r-sm);
            background:transparent;color:var(--accent-text);font:inherit;
            font-size:10.5px;font-weight:600;white-space:nowrap;cursor:default;
            box-sizing:border-box;}
@@ -380,9 +380,9 @@
           font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:20px;text-align:right;}
 /* 类别面板的分组标题与侧栏同高同字 */
 .catpane{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;}
-.catpane .t{display:flex;align-items:center;height:34px;padding:0 8px;
-            font-size:10.5px;font-weight:700;letter-spacing:.06em;
-            text-transform:uppercase;color:var(--text-2);flex:0 0 auto;}
+.catpane .cap{display:flex;align-items:center;height:34px;padding:0 8px;
+             font-size:10.5px;font-weight:700;letter-spacing:.06em;
+             text-transform:uppercase;color:var(--text-2);flex:0 0 auto;}
 
 /* ---------- 通用提示条：用于「说明/约束」这类静态文字 ---------- */
 .hint-line{font-size:10.5px;color:var(--text-2);line-height:1.65;

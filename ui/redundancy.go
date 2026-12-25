@@ -66,8 +66,6 @@ func (a *App) redundancyPanel(p palette) {
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.RedTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.RedHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 			redField(p, i18n.T(l, i18n.FieldPrimary), a.textCell(&a.red.primary, "red.primary"))
 			redField(p, i18n.T(l, i18n.FieldSecondary), a.textCell(&a.red.secondary, "red.secondary"))
@@ -127,9 +125,6 @@ func (a *App) redundancyPanel(p palette) {
 					go a.closeDual()
 				})
 			})
-			u.Text(i18n.T(l, i18n.RedWarmNote)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
 		})
 
 		u.Row().Style(s.Width(16), s.NoShrink(true))
@@ -175,8 +170,6 @@ func (a *App) redundancyStatus(p palette) {
 			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 16)).Children(func() {
 				u.Text(i18n.T(l, i18n.RedEmpty)).Style(
 					s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(l, i18n.RedEmptyHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 			return
 		}
@@ -193,8 +186,6 @@ func (a *App) redundancyStatus(p palette) {
 
 		log := a.dual.Switches()
 		if len(log) == 0 {
-			u.Text(i18n.T(l, i18n.RedNoSwitches)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			return
 		}
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {

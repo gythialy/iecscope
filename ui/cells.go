@@ -243,12 +243,13 @@ func (a *App) flushCellFieldsLocked() {
 			*fn = cell.Peek()
 		}
 	}
-	for name, cell := range a.numCells {
-		if fn, ok := a.numSet[name]; ok {
-			a.numWrites[name]++
-			fn(cell.Peek())
-		}
-	}
+	// numCells are not copied back here. A stepped field's cell has a watch of
+	// its own (numCell), which writes the field on the step that moved it — the
+	// one writer that knows the change came from the control. A copy every
+	// frame made the cell the truth: the draft a stepper never touched (an
+	// open window's copy, a draft written by anything else) was overwritten
+	// with the value the control opened on, so a switch of page or a 保存 read
+	// the value the window was opened with instead of the one it holds.
 }
 
 // segCell is the cell one segmented control is bound to, keyed by its name. The

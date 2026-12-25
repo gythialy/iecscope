@@ -37,8 +37,6 @@ func (a *App) inspectorSized(p palette, rows []ledger.Row, width float32) {
 					u.Column().Style(s.Padding(14, 14), s.Gap(4)).Children(func() {
 						u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(
 							s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-						u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(
-							s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 					})
 					return
 				}
@@ -134,9 +132,6 @@ func (a *App) inspectorResults(p palette) {
 		if len(results) == 0 {
 			u.Text(i18n.T(l, i18n.EmptyResults)).Style(
 				s.FontSize(typeHint), s.TextColor(p.TextMuted))
-			u.Text(i18n.T(l, i18n.EmptyResultsHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
 			return
 		}
 		for _, r := range results {

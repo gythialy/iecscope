@@ -137,6 +137,27 @@ func (a *App) pointRows(sess *session.Session) []objects.Entry {
 	return sess.Objects().Snapshot()
 }
 
+// pointEntry is pointRows' single row, read as it stands now. A row that kept
+// the value it was built with froze while the station answered, and the pane
+// cannot be remade every frame to keep it live: a pane remade per frame is a
+// pane no press inside reaches (see paneBodyKey). So the row reads its own
+// entry, and only the row is remade when that entry moves.
+func (a *App) pointEntry(sess *session.Session, id string, ioa uint32) (objects.Entry, bool) {
+	if a.isStation(id) {
+		if p, ok := a.instances.StationPoint(id, ioa); ok {
+			return objects.Entry{
+				IOA:   p.IOA,
+				Type:  monitorType(p.Kind),
+				Value: sim.ValueString(p.Value),
+			}, true
+		}
+	}
+	if sess == nil {
+		return objects.Entry{}, false
+	}
+	return sess.Objects().Get(ioa)
+}
+
 // monitorType is the monitored type a station answers a point as. The mapping is
 // the protocol's: a point's kind is what the wire calls its type.
 func monitorType(kind gstation.ValueKind) iec.TypeID {

@@ -511,21 +511,29 @@ func (a *App) saveSettingsWindow() {
 	}
 	l := a.language()
 
+	// A refusal says why in the footer beside the buttons, so it redraws the
+	// window that drew those buttons: the same bump the failed write below
+	// takes. A refusal that only set the field would leave a window that
+	// answered the press with nothing.
+	refuse := func(err i18n.Key) {
+		a.settings.err = i18n.T(l, err)
+		a.bump()
+	}
 	switch {
 	case d.MasterCeiling < 1 || d.MasterCeiling > 64:
-		a.settings.err = i18n.T(l, i18n.ErrMasterCeiling)
+		refuse(i18n.ErrMasterCeiling)
 		return
 	case d.Backoff < time.Second:
-		a.settings.err = i18n.T(l, i18n.ErrBackoff)
+		refuse(i18n.ErrBackoff)
 		return
 	case d.LedgerCap < 1000:
-		a.settings.err = i18n.T(l, i18n.ErrLedgerCap)
+		refuse(i18n.ErrLedgerCap)
 		return
 	case d.FileCap < 1:
-		a.settings.err = i18n.T(l, i18n.ErrFileCap)
+		refuse(i18n.ErrFileCap)
 		return
 	case strings.TrimSpace(d.DataRoot) == "":
-		a.settings.err = i18n.T(l, i18n.ErrDataRoot)
+		refuse(i18n.ErrDataRoot)
 		return
 	}
 

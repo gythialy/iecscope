@@ -15,7 +15,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 页面底 | `bg` | `#f4f7f9` | `#0d1215` | `palette.Surface` | V1 + V2 |
 | 面板/表格面 | `surface` | `#ffffff` | `#141a1e` | `palette.Panel` + 1px `Hairline` 边 | V1 + V2 |
-| 下沉区 | `surface-2` | `#eef2f5` | `#1b2226` | `palette.Sunken`（连接条/表头/状态栏） | V1 + V2 |
+| 下沉区 | `surface-2` | `#eef2f5` | `#1b2226` | `palette.Sunken`（表头 / 状态栏 / 过滤条 / 分段轨道）——**不含工具条**：工具条是 `surface`（2026-12-26 定，差异 2-1） | V1 + V2 |
 | 按压态 | `surface-3` | `#e3eaee` | `#232b31` | `palette.Pressed`（E-1 暂未使用） | V1 |
 | 发丝分隔线 | `hair` | `#dbe3e8` | `#2b353b` | `palette.Hairline` | V1 |
 | 控件边界 | `outline` | `#6a757b` | `#88939a` | `palette.Field`；`theme.Border` | V1 + V2 |
@@ -122,7 +122,7 @@ token，它们不进 `ui`。
 | 设置标签列 | `settingsLabelWidth` | 210 | `settingsLabelWidth` | V3 + V9 |
 | 侧栏断点 | `asideMinWidth` | 1280 | `asideMinWidth`：窗口 < 1280 收起信息列 | V9 |
 
-导航栏 72、表格行 30、正文 13 / 数据 12、无 FAB 是项目密度决定，不是对任何规范的例外；
+导航栏 72、表格行 30、正文 14 / 数据 12、无 FAB 是项目密度决定，不是对任何规范的例外；
 它们的理由在 `DIRECTION.md` 的「密度与取舍」里，值以上表为准。
 
 ## 2.2 本片新增几何（2026-12-02）
@@ -155,14 +155,25 @@ emit 成 `ui` 包常量，而窗口尺寸在 `main`），值写在契约的 `win
 
 ## 3. 字号
 
-| 角色 | token | 值 | 平台表达 | 验证 |
-| --- | --- | --- | --- | --- |
-| 标题 | `title` | 15 / 650 | `typeTitle` | V5 |
-| 正文 | `body` | 13 / 400 | `typeBody` | V5 |
-| 数据 | `data` | 12 / 400 | `typeData` + `.Font("monospace")` | V5 |
-| 行标题 | `caption` | 12.5 / 600 | `typeCaption` | V5 |
-| 行说明 | `hint` | 11.5 / 400 | `typeHint` | V5 |
-| 标签 | `label` | 11 / 600 | `typeLabel` | V5 |
+**唯一真源 = `contract.json` 的 `typography`（2026-12-26 Designer 对账，差异 0-6）。**
+八档逐一取自画布实际画出的壳层字号（依据记在契约每档的 `canvas` 字段），Go 常量名逐档写死。
+上一版这里记的 15/13/12/12.5/11.5/11 与 `ui/type.go` 一致、与契约不一致，这一版把三方拉成一条线。
+
+| 角色 | token | 值（size / weight / lineHeight） | 平台表达 | 画布依据 | 验证 |
+| --- | --- | --- | --- | --- | --- |
+| 页标题 | `pageTitle` | 17 / 700 / 24 | `typePageTitle`（新增） | `ui.css .pane-h` 17/700；Instances-A `h2`、Overview-A `.ov-h h2`、Assets-A 17/700 | V5 |
+| 标题 | `title` | 15 / 700 / 20 | `typeTitle` | `ui.css .cmd-h h2`、`.wiz-h` 15/700；`board.css .dialog-h` 15/650 | V5 |
+| 名称 | `name` | 14 / 600 / 18 | `typeName` | `ui.css .side-item .name` 14/600、`.cat .cnm`、`.navitem` | V5 |
+| 正文 | `body` | 14 / 400 / 20 | `typeBody` | `ui.css body{font-size:var(--fs)}` = 14 | V5 |
+| 数据 | `data` | 12 / 400 / 18 | `typeData` + `.Font("monospace")` | `board.css table.ledger/grid/dissect td` 12 | V5 |
+| 行标题 | `caption` | 12.5 / 600 / 17 | `typeCaption` | `ui.css --fs-sm` 12.5：`.field-label` / `.seg` / `.crumb` / `.step`；`.kv-row > dt,dd` 12.5 | V5 |
+| 行说明 | `hint` | 11 / 400 / 16 | `typeHint` | `ui.css .kvrow` / `.hex` / `.sbe-hint` 11；`board.css .form-row .hint` 11 | V5 |
+| 标签 | `label` | 11 / 600 / 14 | `typeLabel` | `ui.css .side-head span` / `.grp-h` / `.sec-t` 10.5/700、`thead th` 9.5/600 —— 低于 11 的注释板档按 **最小字号 11** 收口 | V5 |
+
+- **底线 11**：V2 的对比度按 11px 算，所以画布上 10.5 / 10 / 9.5 的档（`.side-item .meta`、`.grp-h`、`table thead th`、`.pill`、`.chip`、`.rtag`）一律按 `label` 11 落实现，不再新增低于 11 的档；徽标里的 9.5 / 9（`.brand b`、`.twist`）是图标级标记，不进阶梯。
+- **相对上一版的改动**：`title` 16→15（画布没有 16 的壳层标题）、新增 `pageTitle` 17、新增 `name` 14、`data` 13→12、`caption` 13→12.5、`hint` 12.5→11、`label` 12→11。
+- **对实现的指令（Developer）**：`typeBody` 13→14、`typeHint` 11.5→11、新增 `typePageTitle = 17`（`ui/type.go`），并把 `ui/token_test.go#TestScaleMatchesTheCanvas` 里那条「正文 13」改成「正文 14」。其余四档与实现现值一致，不动。
+- **画布侧的欠账**：`ui.css` 的 `table`（10.5）与 `thead th`（9.5）、`.side-item .meta`（10.5）、`.grp-h`（10.5）仍是注释板字号；本轮不动画布 CSS（60 块板的渲染会整体位移），下一轮画布整理时统一升到 12 / 11。
 
 ## 4. 对比度
 
@@ -270,3 +281,20 @@ V1/V1'/V2/V3/V11 都读契约或画布文件本身，不是复制的常量表，
 3. 新增角色 → 先加画布 token（亮暗各一条），再进契约，再进 `palette`。
 4. 暗色只从 `.dark` 取，不许从亮色推导。
 5. 例外只在本表写正文；`contract.json` 的 `exceptions` 只存 ID，两边对不上就是漂移。
+
+## 8. 按钮档位（2026-12-25 · 三档 30 / 26 / 22）
+
+颜色之外，按钮的**尺寸**也只有一处置放：`contract.components` 的 `button.*` + `geometry` 的 `btnHeight / iconBtnHeight / rowActionSize / linkBtnHeight`。本表只记这一档背后的依据。
+
+| 档 | 高 | 谁 | 契约 | Alma 依据 |
+| --- | --- | --- | --- | --- |
+| T1 标准 | 30 | 文本按钮（实底/描边/危险）、chrome 图标钮 `.icon`/`.more` | `button.primary`、`button.danger`、`button.icon` | `mg_tokens.go#mgRowH = 30`；`settings_kit.go#mgBtn`「THE text button：27 high，一个高度」 |
+| T2 紧凑 | 26 | 面板头图标钮 `.tb`、抽屉与对话框关闭、展开行 `.fold`、行内文字链 `.linkbtn` | `button.icon`(.tb 变体)、`button.fold`、`button.text` | `mg_tokens.go#mgIconBtn = 26`；`mgNavSubH = 28`（`.nav-sub > button` 本体 26） |
+| T3 行内 | 22 | 行的动作 `.ra`（断开/停止/删除/更多）、实例行加号 `.add` | `button.row` | `sidebar.go#deleteButton` 的 `Height(22)` |
+| 另算 | 28 | 段选段 `.seg` / `.segbtn` | `seg.view`、`button.seg` | `mg_tokens.go#mgTextMenu 12.5` + 轨距 3/2/10 |
+
+三条规则：**文本按钮只有 30 与 26 两档**（28 的 `compactBtn` / `dangerBtn` 归 30）；**图标钮按上下文 30 / 26 / 22，不写「豁免」**；**一行里只放一档**（`sidebarNewButton` 的 20 → 22，与画布 `.add` 一致）。
+
+`iconBtnHeight` / `linkBtnHeight` 两个 Go 常量**已在 `ui/type.go:60-61` 声明**（2026-12-26 核过），契约这两条 `geometry` 的 `go` 字段已补、`contract.mjs emit` 已同步，生成物 `ui/contract_gen_test.go` 的 `TestContractGeometry` 逐值断言 26。`linkBtnHeight` 目前零调用 —— 它的调用点是 `button.text` 的 impl `ui/parts.go#linkBtn`（Developer 在 05 新建；见 `implementation-map.md` 末节清单第 1 条）。
+
+细则与依据见 `docs/design/alma-parity-interactions.md` §4。

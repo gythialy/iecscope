@@ -19,31 +19,45 @@
 //   meta:   the few words the workspace itself shares with the frame (a card
 //           caption that repeats the view's own name).
 //
+// Scope: the dump is scanned in full first (its panel name is the board id), and
+// the slice scope (docs/slices/slice-01/scope.json#boards) only partitions the
+// result. The panels that may exist are named by two lists, never by a complement:
+// the scope boards, and the frozen off-scope list
+// (docs/slices/slice-01/field-parity-deferred.json). A panel in neither is
+// `panel-unclassified` and fails — a new panel
+// cannot pass by falling off the scope. A scope board with no panel is
+// `scope-uncovered` and fails; a missing field or contract drift on the scope
+// fails too. Off-scope panels contribute their failing rows (missing/drift) to
+// build/canvas/parity-debt.json as deferred[]: recorded, not capped, no effect
+// on the exit code. A missing board file, an empty board, and a missing or
+// unfrozen scope or off-scope list, fail closed.
+//
 // Usage:
 //   node tools/canvas-audit/field_parity.mjs            # report, exit 1 on a gap
 //   node tools/canvas-audit/field_parity.mjs --json     # machine-readable
-//   node tools/canvas-audit/field_parity.mjs --screen overview
+//   node tools/canvas-audit/field_parity.mjs --screen objectsa
+//   node tools/canvas-audit/field_parity.mjs --scope <scope.json>
+//   node tools/canvas-audit/field_parity.mjs --deferred <field-parity-deferred.json>
 //
 // It reads files only: no browser, no server, no build. That is what lets it run
 // on every commit rather than going stale like the screenshot folder.
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');
-const canvasDir = join(repo, 'artifacts', 'iecscope-mvp-桌面界面', 'project');
-const structurePath = join(repo, 'build', 'canvas', 'structure.json');
-const contractPath = join(repo, 'docs', 'design', 'contract.json');
-
-// screen: the dump's panel name → the board it was designed on.
-const SCREENS = {
-  overview: 'Overview-A.dc.html',
-  ledger: 'Telegrams-A.dc.html',
-  objects: 'Objects-A.dc.html',
-  commands: 'Workspace-A.dc.html',
-  files: 'Files-A.dc.html',
+// Defaults. --canvas / --structure / --contract / --scope / --debt point a fixture
+// run at its own inputs: a fixture that reads the repo's files pins today's
+// readings instead of the rule.
+const defaults = {
+  canvas: join(repo, 'artifacts', 'iecscope-mvp-桌面界面', 'project'),
+  structure: join(repo, 'build', 'canvas', 'structure.json'),
+  contract: join(repo, 'docs', 'design', 'contract.json'),
+  scope: join(repo, 'docs', 'slices', 'slice-01', 'scope.json'),
+  deferred: join(repo, 'docs', 'slices', 'slice-01', 'field-parity-deferred.json'),
+  debt: join(repo, 'build', 'canvas', 'parity-debt.json'),
 };
 
 // meta are the words the chrome says on every screen. A board draws the sidebar
@@ -157,7 +171,7 @@ const strip = (s) =>
 
 // boardFields reads the field names an artboard draws: definition-list terms,
 // table headers, and the caption above a card.
-function boardFields(file) {
+function boardFields(file, canvasDir) {
   const path = join(canvasDir, file);
   if (!existsSync(path)) return null;
   const html = readFileSync(path, 'utf8');
@@ -247,11 +261,63 @@ function checkContract(c, board, want) {
   );
 }
 
+// boardId turns a board file into the id scope.json uses: Objects-A.dc.html → objectsa.
+const boardId = (file) => file.replace(/\.dc\.html$/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+
+// loadScope reads the frozen slice scope. Its boards are the only ones this gate
+// judges; a missing or unfrozen scope fails closed rather than judging everything.
+function loadScope(path) {
+  if (!existsSync(path)) return { error: `scope file missing: ${path}` };
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
+  if (raw.state !== 'frozen') {
+    return { error: `scope-unfrozen: state is ${JSON.stringify(raw.state)}, not "frozen"` };
+  }
+  const boards = new Set();
+  for (const list of Object.values(raw.boards || {})) {
+    for (const b of list) boards.add(String(b).toLowerCase());
+  }
+  return { boards, screens: raw.screens || [], slice: raw.slice || null };
+}
+
+// boardFiles indexes the canvas by board id: the dump's panel name is the board
+// id, so the board a panel was designed on is a lookup, not a second table.
+function boardFiles(canvasDir) {
+  const idx = new Map();
+  for (const f of readdirSync(canvasDir)) {
+    if (/\.dc\.html$/i.test(f)) idx.set(boardId(f), f);
+  }
+  return idx;
+}
+
+// loadDeferred reads the frozen off-scope board list. It is a file, never a
+// runtime difference (boardFiles − scope.boards, or contract artboards −
+// scope.boards): a derived list absorbs a new board into "off scope" the day
+// someone adds one. Missing or unfrozen fails closed, same as the scope.
+function loadDeferred(path) {
+  if (!existsSync(path)) return { error: `deferred list missing: ${path}` };
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
+  if (raw.state !== 'frozen') {
+    return { error: `deferred-unfrozen: state is ${JSON.stringify(raw.state)}, not "frozen"` };
+  }
+  const boards = new Set((raw.boards || []).map((b) => String(b).toLowerCase()));
+  if (boards.size === 0) return { error: 'deferred list is empty' };
+  return { boards };
+}
+
 function main() {
   const argv = process.argv.slice(2);
+  const flag = (name, dflt) => {
+    const i = argv.indexOf(name);
+    return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt;
+  };
   const asJson = argv.includes('--json');
-  const onlyIdx = argv.indexOf('--screen');
-  const only = onlyIdx >= 0 ? argv[onlyIdx + 1] : null;
+  const only = flag('--screen', null);
+  const scopeFile = flag('--scope', defaults.scope);
+  const deferredFile = flag('--deferred', defaults.deferred);
+  const structurePath = flag('--structure', defaults.structure);
+  const contractPath = flag('--contract', defaults.contract);
+  const canvasDir = flag('--canvas', defaults.canvas);
+  const debtPath = flag('--debt', defaults.debt);
 
   if (!existsSync(structurePath)) {
     console.error(
@@ -260,31 +326,79 @@ function main() {
     );
     process.exit(1);
   }
+  const scope = loadScope(scopeFile);
+  if (scope.error) {
+    console.error(`✗ field parity: ${scope.error}\n  Not verified is not passed.`);
+    process.exit(1);
+  }
+  const deferredList = loadDeferred(deferredFile);
+  if (deferredList.error) {
+    console.error(`✗ field parity: ${deferredList.error}\n  Not verified is not passed.`);
+    process.exit(1);
+  }
   const dump = JSON.parse(readFileSync(structurePath, 'utf8'));
   const screens = Array.isArray(dump) ? dump : dump.screens || [];
   const byPanel = new Map(screens.map((s) => [s.panel, s]));
+  const boards = boardFiles(canvasDir);
 
   // --write copies the boards' fields into the contract. It runs before the
   // comparison, because filling the snapshot is not a comparison: it is the step
   // a designer takes after editing a board.
   const writeFields = argv.includes('--write');
   const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
+  const offScope = deferredList.boards;
 
   const report = [];
   let failed = 0;
+  const deferred = [];
 
-  for (const [panel, board] of Object.entries(SCREENS)) {
+  // Every panel the dump carries is scanned first; the scope only says which side
+  // of the partition a panel lands on. A scope board with no panel is uncovered —
+  // it fails, because "not checked" has been reading as "passed".
+  const uncovered = [...scope.boards].filter((b) => !byPanel.has(b));
+  if (only) {
+    // --screen is a debugging view: one panel, no verdict on the rest.
+  } else if (uncovered.length) {
+    failed += uncovered.length;
+    for (const b of uncovered) {
+      report.push({ panel: b, board: boards.get(b) || null, inScope: true, error: 'scope-uncovered' });
+    }
+  }
+
+  for (const got of screens) {
+    const panel = got.panel;
     if (only && panel !== only) continue;
-    const want = boardFields(board);
-    if (!want) {
-      report.push({ panel, board, error: 'board file missing' });
+    // Exact string equality: the panel name is the board id, and a near miss
+    // (instances vs instancesa) must not count as coverage.
+    const inScope = scope.boards.has(panel);
+    // A panel is either in the scope or on the named off-scope list. Anything
+    // else is a panel this gate has no verdict vocabulary for, and reporting it
+    // as "out of scope" is how a new screen went unexplained and green.
+    if (!inScope && !offScope.has(panel)) {
       failed++;
+      report.push({ panel, board: boards.get(panel) || null, inScope: false, error: 'panel-unclassified' });
       continue;
     }
-    const got = byPanel.get(panel);
-    if (!got) {
-      report.push({ panel, board, error: 'screen missing from the dump' });
+    const board = boards.get(panel) || null;
+    // A missing board file is an error on either side: the off-scope list names a
+    // board, and a name with no file behind it is not a deferrable gap.
+    if (!board) {
       failed++;
+      report.push({ panel, board: null, inScope, error: 'board file missing' });
+      continue;
+    }
+    const want = boardFields(board, canvasDir);
+    if (!want) {
+      failed++;
+      report.push({ panel, board, inScope, error: 'board file missing' });
+      continue;
+    }
+    // A board that yields no field at all cannot be compared: comparing an empty
+    // set against the dump would report every rendered line as extra and call the
+    // panel clean. That is a broken board parser or an empty board, not a pass.
+    if (want.size === 0) {
+      failed++;
+      report.push({ panel, board, inScope, error: 'board fields empty' });
       continue;
     }
 
@@ -314,47 +428,83 @@ function main() {
     );
 
     const drift = writeFields ? null : checkContract(contract, board, want);
+    const failing = !writeFields && (missing.length > 0 || !!drift);
     if (writeFields) {
       // The snapshot is the board's own field list, in the board's order: it is
       // copied, never invented.
       const a = contract.artboards.find((x) => x.file === board);
       if (a) a.fields = [...want].map((label) => ({ label, source: 'board' }));
-    } else if (missing.length || drift) {
+    } else if (failing) {
       // Extra is a warning, not a failure (2026-12-09): the board cannot draw
       // every part of the feature spec, and the project's rule is that code
       // implements the spec even where the canvas is thinner. A board that is
       // missing a section is canvas debt; the code carrying it is not a defect.
-      failed++;
+      if (inScope) failed++;
+      else {
+        for (const f of missing) deferred.push({ panel, board, kind: 'missing', field: f });
+        if (drift) deferred.push({ panel, board, kind: 'drift', detail: drift });
+      }
     }
-    report.push({ panel, board, boardFields: want.size, rendered: rendered.size, missing, extra, drift });
+    report.push({
+      panel,
+      board,
+      inScope,
+      boardFields: want.size,
+      rendered: rendered.size,
+      missing,
+      extra,
+      drift,
+      deferred: failing && !inScope,
+    });
   }
+
+  // The deferred list is written whether or not anything is on it: the file is what
+  // an evaluator reads to see the out-of-scope gaps, not stdout.
+  mkdirSync(dirname(debtPath), { recursive: true });
+  writeFileSync(
+    debtPath,
+    JSON.stringify({ slice: scope.slice, generatedFrom: structurePath, deferred }, null, 2) + '\n',
+  );
 
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     for (const r of report) {
       if (r.error) {
-        console.log(`✗ ${r.panel.padEnd(9)} ${r.board}: ${r.error}`);
+        console.log(`✗ ${r.panel.padEnd(11)} ${r.board || '—'}: ${r.error}`);
         continue;
       }
-      if (!r.missing.length && !r.extra.length) {
-        console.log(`✓ ${r.panel.padEnd(9)} ${r.board} — ${r.boardFields} field(s) agree`);
+      const failing = r.missing.length || r.drift;
+      if (!failing && !r.extra.length) {
+        console.log(
+          `✓ ${r.panel.padEnd(11)} ${r.board} — ${r.boardFields} field(s) agree${r.inScope ? '' : '（scope 外）'}`,
+        );
         continue;
       }
-      const mark = r.missing.length || r.drift ? '✗' : '·';
-      console.log(`${mark} ${r.panel.padEnd(9)} ${r.board} — board ${r.boardFields} / code ${r.rendered}`);
+      const mark = failing ? (r.inScope ? '✗' : '·') : '·';
+      const tag = r.inScope ? '' : '（scope 外）';
+      console.log(`${mark} ${r.panel.padEnd(11)} ${r.board} — board ${r.boardFields} / code ${r.rendered}${tag}`);
       if (r.drift) console.log(`    契约漂移: ${r.drift}`);
       if (r.missing.length) {
         console.log(`    画板有、代码无 (${r.missing.length}): ${r.missing.join(' · ')}`);
       }
       if (r.extra.length) {
-        console.log(`    代码有、画板无 (${r.extra.length}，画布欠账，不算红): ${r.extra.slice(0, 14).join(' · ')}`);
+        console.log(`    代码有、画板无 (${r.extra.length}): ${r.extra.slice(0, 14).join(' · ')}`);
       }
     }
+    const inScopeReport = report.filter((r) => r.inScope);
+    const unclassified = report.filter((r) => r.error === 'panel-unclassified').map((r) => r.panel);
+    const outOfScope = report.filter((r) => !r.inScope && !r.error).map((r) => r.panel);
+    const erred = inScopeReport.filter((r) => r.error).length;
+    const bad = inScopeReport.filter((r) => r.missing && (r.missing.length || r.drift)).length;
     console.log(
-      failed === 0
-        ? `\nfield parity: ${report.length} screen(s) agree with their board`
-        : `\nfield parity: ${failed} of ${report.length} screen(s) disagree with their board`,
+      `\nfield parity: 扫描 ${screens.length} 个 panel（本片 ${inScopeReport.length} / 片外 ${outOfScope.length}`
+        + `${unclassified.length ? ` / 未归类 ${unclassified.length}: ${unclassified.join(' · ')}` : ''}），`
+        + `本片 ${scope.boards.size} 块板 / ${inScopeReport.length} 行`
+        + `${uncovered.length ? `，缺对照行 ${uncovered.length}: ${uncovered.join(' · ')}` : ''}`
+        + `${bad ? `，不一致 ${bad}` : ''}`
+        + `${!uncovered.length && !bad && !erred && !unclassified.length ? '，全部一致' : ''}`
+        + `；片外 deferred ${deferred.length} 条（写入 ${debtPath.replace(repo + '/', '')}）`,
     );
   }
   if (writeFields) {

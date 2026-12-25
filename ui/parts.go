@@ -40,6 +40,25 @@ func btn[V u.StringValue](label V) u.Element {
 		s.NoShrink(true))
 }
 
+// linkBtnPadX is the compact tier's inset: contract button.text.padX and
+// button.fold.padX are both 8 — the two entries that take a text line rather
+// than a field's worth of words. It is a constant for the same reason the
+// heights are: a button states its geometry here, not in the page that places
+// it (规矩 32).
+const linkBtnPadX = 8
+
+// linkBtn is the inline text link: contract button.text — the compact tier's 26
+// with an 8px inset and the button radius (canvas .linkbtn). It is the button
+// that grows in a line of body text (重新导入 / 改块 / 加块), so it is not the
+// 30 of button.primary: a 30px box inside a 40px line reads as a form control
+// dropped into prose. linkBtnHeight is the contract's geometry entry for it, and
+// this helper is its one call site.
+func linkBtn[V u.StringValue](label V) u.Element {
+	return u.Button(label).Style(
+		s.Height(linkBtnHeight), s.PaddingX(linkBtnPadX), s.Radius(btnRadius),
+		s.NoShrink(true))
+}
+
 func primaryBtn[V u.StringValue](label V) u.Element {
 	return u.PrimaryButton(label).Style(
 		s.Height(btnHeight), s.PaddingX(btnPadX), s.Radius(btnRadius),
@@ -53,25 +72,26 @@ func sendButton[V u.StringValue](p palette, label V) u.Element {
 	return btn(label).Style(s.TextColor(p.OnAccent), s.Background(p.Accent))
 }
 
-// closeButton is the sheet's 关闭 control: contract button.icon's .tb variant
-// (26px), the one place the canvas draws a text × as small as a toolbar glyph.
+// closeButton is the sheet's 关闭 control: the compact tier (26, contract
+// geometry.iconBtnHeight), the same tier as a panel head's .tb icon button — a
+// text × is drawn as small as the glyph beside it, not at the text button's 30.
 func closeButton[V u.StringValue](label V) u.Element {
-	return btn(label).Style(s.Width(26), s.Height(26), s.NoShrink(true))
+	return btn(label).Style(s.Width(iconBtnHeight), s.Height(iconBtnHeight), s.NoShrink(true))
 }
 
-// dangerBtn is the destructive text button: the 28px height of a dialog's own
-// row, outlined and inked in the error colour, which is how the canvas draws
-// 删除 beside 取消 (the instance settings drawer).
+// dangerBtnPadX is the destructive button's inset: contract button.danger.padX
+// is 16 rather than the text tier's 12, so the word sits clear of the error
+// outline that frames it.
+const dangerBtnPadX = 16
+
+// dangerBtn is the destructive text button: the standard tier (30 — contract
+// button.danger), outlined and inked in the error colour, which is how the canvas
+// draws 删除 beside 取消 (the instance settings drawer). It is 30 like the 取消 it
+// stands beside: a dialog whose two buttons differ by two pixels reads as an
+// accident, and Alma's mgBtn has one height for both.
 func dangerBtn[V u.StringValue](p palette, label V) u.Element {
-	return btn(label).Style(s.Padding(0, 16), s.Height(28), s.NoShrink(true),
+	return btn(label).Style(s.Padding(0, dangerBtnPadX), s.NoShrink(true),
 		s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
-}
-
-// compactBtn is btn two pixels shorter: the 28px text button a toolbar holds
-// beside its select and its fields (the sets row's 另存为 / 删除) — the height
-// the row gives a button that is not the primary one.
-func compactBtn[V u.StringValue](label V) u.Element {
-	return btn(label).Style(s.Padding(0, 12), s.Height(28), s.NoShrink(true))
 }
 
 func pill(label string, st pillStyle) {
@@ -263,11 +283,12 @@ func toolbarButton(p palette, icon *u.SVG, name string) u.Element {
 }
 
 // toolbarButtonStyle is the 30px square the topbar's controls are drawn in
-// (contract button.icon): a fixed width, a fixed basis, and the 8px radius.
+// (contract button.icon): the standard tier's height, a fixed width, a fixed
+// basis, and the 8px radius.
 func toolbarButtonStyle() []s.Attr {
 	return []s.Attr{
-		s.Width(30), s.MinWidth(30), s.MaxWidth(30), s.Basis(30),
-		s.Height(30), s.NoShrink(true), s.Radius(8),
+		s.Width(btnHeight), s.MinWidth(btnHeight), s.MaxWidth(btnHeight), s.Basis(btnHeight),
+		s.Height(btnHeight), s.NoShrink(true), s.Radius(fieldRadius),
 		s.Justify(s.Center), s.Align(s.Center),
 	}
 }
@@ -291,12 +312,41 @@ func toolbarTrigger(p palette, trigger u.Element, icon *u.SVG) u.Element {
 	return trigger
 }
 
-// foldBtn is the disclosure control: the ▸/▾ a pane folds a block behind. The
-// canvas draws it at 22 high with an 8px inset; a caller that needs a floor
+// tbButton is the compact icon control: contract button.icon's .tb variant —
+// the 26px square a card head carries (导出 / 清空 on the files card, the
+// ledger's own pair on the boards). It is the same glyph-only control as
+// toolbarButton at the compact tier rather than the topbar's 30, with the
+// button radius and the pressed ground under the pointer; the name is both its
+// accessible name and its tooltip, because an icon says nothing on its own.
+func tbButton(p palette, icon *u.SVG, name string, layout ...s.Attr) u.Element {
+	b := u.ButtonBase().Label(name).Tooltip(name).Style(append([]s.Attr{
+		s.Width(iconBtnHeight), s.MinWidth(iconBtnHeight), s.MaxWidth(iconBtnHeight),
+		s.Basis(iconBtnHeight), s.Height(iconBtnHeight), s.NoShrink(true),
+		s.Radius(btnRadius), s.Justify(s.Center), s.Align(s.Center),
+		s.Hover(s.Background(p.Pressed)),
+	}, layout...)...)
+	b.Children(func() { tbGlyph(p, icon) })
+	return b
+}
+
+// tbGlyph is the .tb button's glyph: 13px, neither shrinking nor growing, so
+// the press target stays the button's 26 rather than the glyph's own width.
+func tbGlyph(p palette, icon *u.SVG) {
+	u.Icon(icon).Style(
+		s.Width(13), s.MinWidth(13), s.MaxWidth(13),
+		s.Height(13), s.MinHeight(13), s.MaxHeight(13),
+		s.NoShrink(true), s.FontSize(13), s.TextColor(p.TextMuted))
+}
+
+// foldBtn is the disclosure control: the ▸/▾ a pane folds a block behind, and
+// the 展开其余 N 个连接… line a station past connRowsShown draws (contract
+// button.fold). It is the compact tier — 26 with an 8px inset — not the 22 of a
+// row's inline action: the canvas draws .fold at 26, and 22 belongs to the
+// square an icon sits in, not to a whole row of text. A caller that needs a floor
 // (44 in a row of its own) passes MinWidth.
 func foldBtn[V u.StringValue](label V, layout ...s.Attr) u.Element {
 	return btn(label).Style(append([]s.Attr{
-		s.Height(22), s.PaddingX(8),
+		s.Height(iconBtnHeight), s.PaddingX(linkBtnPadX),
 	}, layout...)...)
 }
 
@@ -314,14 +364,30 @@ func crumbBtn[V u.StringValue](p palette, label V, layout ...s.Attr) u.Element {
 // buttons with a tooltip rather than two words (S14.1–3).
 const sidebarActionSize = 22
 
+// rowActionRadius is the row tier's rounding: contract button.row.radius is 4 —
+// a square small enough that the 8 of a field would leave no straight edge.
+const rowActionRadius = 4
+
 // squareButton is the icon-only button: a square target with a 4px rounding
-// that centres the one glyph inside it. The canvas draws it at two sizes — the
-// sidebar row's 22px action and the 20px plus beside 实例 — so the size is the
-// variant the caller names.
+// that centres the one glyph inside it. Every caller in the window names
+// sidebarActionSize — the row tier of contract button.row is the only square the
+// canvas draws — so the size argument is the tier's, not a free number.
 func squareButton(size float32, layout ...s.Attr) u.Element {
 	return u.ButtonBase().Style(append([]s.Attr{
-		s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(4),
+		s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(rowActionRadius),
 		s.Justify(s.Center), s.Align(s.Center),
+	}, layout...)...)
+}
+
+// railAddButton is the plus on the 实例 line: contract button.row's .add variant
+// — the row tier's 22px square in a 1px box on the panel fill, with the pressed
+// tint under the pointer. The box is the component's: a page that asked for the
+// square and painted the border and fill itself would be reaching past the
+// boundary that keeps one button height and one edge in one place.
+func railAddButton(p palette, layout ...s.Attr) u.Element {
+	return squareButton(sidebarActionSize, append([]s.Attr{
+		s.BorderWidth(1), s.BorderColor(p.Field), s.Background(p.Panel),
+		s.Hover(s.Background(p.Pressed)),
 	}, layout...)...)
 }
 

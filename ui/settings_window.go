@@ -29,17 +29,50 @@ const (
 )
 
 // settingsPages is the navigation, in order. icon is the board's .cic glyph
-// per page (Settings-A): globe, clock, record dot, theme half, terminal.
+// per page (Settings-A): globe, clock, record dot, theme half, terminal. key is
+// the page's title and hint the one-line why under it — difference 7-1 of
+// real-app-diff-2026-12-25: the content column used to start at a group card,
+// with no heading saying which page the operator is on. nav is the id the
+// contract watches on the entry (Settings.Nav.<page>).
 var settingsPages = []struct {
 	page settingsPage
 	key  i18n.Key
+	hint i18n.Key
 	icon func() *u.SVG
+	nav  string
 }{
-	{pageNetwork, i18n.SettingsTabNetwork, func() *u.SVG { return iconNavNetwork }},
-	{pageData, i18n.SettingsTabData, func() *u.SVG { return iconNavClock }},
-	{pageRecords, i18n.SettingsTabRecords, func() *u.SVG { return iconNavRecord }},
-	{pageAppearance, i18n.SettingsTabAppearance, func() *u.SVG { return iconTheme }},
-	{pageAgent, i18n.SettingsTabAgent, func() *u.SVG { return iconNavAgent }},
+	{pageNetwork, i18n.SettingsTabNetwork, i18n.SettingsHintNetwork, func() *u.SVG { return iconNavNetwork }, ObsSettingsNavNetwork},
+	{pageData, i18n.SettingsTabData, i18n.SettingsHintData, func() *u.SVG { return iconNavClock }, ObsSettingsNavData},
+	{pageRecords, i18n.SettingsTabRecords, i18n.SettingsHintRecords, func() *u.SVG { return iconNavRecord }, ObsSettingsNavRecords},
+	{pageAppearance, i18n.SettingsTabAppearance, i18n.SettingsHintAppearance, func() *u.SVG { return iconTheme }, ObsSettingsNavAppearance},
+	{pageAgent, i18n.SettingsTabAgent, i18n.SettingsHintAgent, func() *u.SVG { return iconNavAgent }, ObsSettingsNavAgent},
+}
+
+// settingsPageKey is the page's own name as the contract's Settings.Page value
+// reads it (S32.4: "appearance").
+func settingsPageKey(page settingsPage) string {
+	switch page {
+	case pageNetwork:
+		return "network"
+	case pageData:
+		return "data"
+	case pageRecords:
+		return "records"
+	case pageAppearance:
+		return "appearance"
+	default:
+		return "agent"
+	}
+}
+
+// settingsPageEntry is the table's row for one page: the heading and the why.
+func settingsPageEntry(page settingsPage) (title, hint i18n.Key) {
+	for _, entry := range settingsPages {
+		if entry.page == page {
+			return entry.key, entry.hint
+		}
+	}
+	return i18n.SettingsTabNetwork, i18n.SettingsHintNetwork
 }
 
 // settingsWindow is the Tester/headless mount: the same content as the real
@@ -64,9 +97,15 @@ func (a *App) settingsWindow(p palette) {
 	open := a.settingsOpenCell()
 
 	u.DialogBase(open, func(_, panel u.Element) {
-		windowPanel(p, panel, settingsWindowW, settingsWindowH).Children(func() {
-			a.settingsBody(p)
-		})
+		// Settings.Window (S32.1, S32.7) is the window itself, and
+		// Settings.Theme (S32.12) is the palette it draws in — the same source
+		// the main window reads, so the two cannot disagree.
+		windowPanel(p, panel, settingsWindowW, settingsWindowH).
+			Description(ObsSettingsWindow).
+			Value(func() string { return a.themeMode() }).
+			Children(func() {
+				a.settingsBody(p)
+			})
 	})
 }
 
@@ -90,8 +129,13 @@ func (a *App) settingsBody(p palette) {
 
 // settingsBodyNow draws one pass at the current page, language and palette.
 func (a *App) settingsBodyNow(p palette, l i18n.Lang) {
+	// Settings.Theme (S32.12) is what this window is drawn in: the same source
+	// the main window reads (themeMode), so a theme switch in one window moves
+	// the other's palette on the next frame.
 	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-		s.Width(s.Percent(100))).Children(func() {
+		s.Width(s.Percent(100))).
+		Description(ObsSettingsTheme).
+		Value(func() string { return a.themeMode() }).Children(func() {
 		a.settingsNav(p, l)
 		a.settingsContent(p, l)
 	})
@@ -160,7 +204,9 @@ func (a *App) SettingsView() {
 // composing=="" gate agree); 组字取消后再 Esc = 关窗丢草稿.
 func (a *App) settingsEscapeRoot(content func()) {
 	root := paneFill(s.Grow(1), s.Basis(0), s.MinHeight(0),
-		s.Width(s.Percent(100)))
+		s.Width(s.Percent(100))).
+		Description(ObsSettingsWindow).
+		Value(func() string { return a.themeMode() })
 	// TabStop(false) puts the root itself in the key chain (beta.9
 	// ui/focus.go: TabStop makes the element take the focus, and
 	// stop=false keeps Tab passing over it — tabindex="-1"), so Esc
@@ -232,20 +278,29 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 			// .navitem is left-aligned (icon + text from the row's left
 			// edge): Align(Start), never Center, which centered both icon
 			// and label in the 176 column (designer non-blocking item).
-			b := navItem(p, i18n.T(l, entry.key), chosen)
+			b := navItem(p, i18n.T(l, entry.key))
 			b = b.Role(u.RoleTab).AccessSelected(chosen)
+			// Settings.Nav.<page> (S32.2, S32.4): the entry carries the id, so
+			// a step reads which page the window is on by the row it selected.
+			b = b.Description(entry.nav)
 			b.OnClick(func() {
 				a.setSettingsPage(entry.page)
 				a.syncSettingsWinTitle()
 				a.bump()
 			})
 			b.Children(func() {
-				ink := p.TextMuted
+				// The chosen page is told apart by ink and weight, not by a
+				// block under it (difference 7-4): accent glyph, accent word,
+				// and the word one step heavier. The word is the body size
+				// (difference 7-5): the board's .navitem is --fs, and typeData
+				// is the telegram cell's 12 — a role the navigation never had.
+				ink, weight := p.TextMuted, s.Regular
 				if chosen {
-					ink = p.Accent
+					ink, weight = p.Accent, s.Medium
 				}
 				navIcon(entry.icon(), ink, s.NoShrink(true), s.FontSize(15))
-				u.Text(i18n.T(l, entry.key)).Style(s.FontSize(typeData), s.TextColor(ink), s.SingleLine(true))
+				u.Text(i18n.T(l, entry.key)).Style(s.FontSize(typeBody), s.TextColor(ink),
+					s.FontWeight(weight), s.SingleLine(true))
 			})
 		}
 	})
@@ -255,7 +310,13 @@ func (a *App) settingsNav(p palette, l i18n.Lang) {
 func (a *App) settingsContent(p palette, l i18n.Lang) {
 	paneFill(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
-			u.Column().Style(s.Width(s.Percent(100)), s.Padding(20), s.Gap(16)).Children(func() {
+			// Settings.Page (S32.4) is this column: its value is the page key
+			// the navigation put it on.
+			col := u.Column().Style(s.Width(s.Percent(100)), s.Padding(20), s.Gap(16)).
+				Description(ObsSettingsPage).
+				Value(func() string { return settingsPageKey(a.settingsPageNow()) })
+			col.Children(func() {
+				a.settingsPageHead(p, l)
 				// Show per page, like the wizard's steps: settings.page is a
 				// plain field read at build time, so a switch here baked the
 				// first page in forever and the rail could never change it.
@@ -269,6 +330,24 @@ func (a *App) settingsContent(p palette, l i18n.Lang) {
 	})
 }
 
+// settingsPageHead is the page's own heading and its one-line why — the board's
+// .pane-h / .pane-sub (Settings-A: 「网络」 + 「全局设置。「保存」后生效…」).
+// Difference 7-1 of real-app-diff-2026-12-25: the column started straight at a
+// group card, so nothing said which page was open. Settings.Page.Title (S32.3)
+// is this block.
+func (a *App) settingsPageHead(p palette, l i18n.Lang) {
+	title, hint := settingsPageEntry(a.settingsPageNow())
+	u.Column().Style(s.Width(s.Percent(100)), s.Gap(4)).Children(func() {
+		// The heading carries the id: a column of two texts says nothing to
+		// assistive technology — it is a box with no words of its own — while
+		// the title line is the block the step reads.
+		u.Text(i18n.T(l, title)).Description(ObsSettingsPageTitle).Style(
+			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		u.Text(i18n.T(l, hint)).Style(
+			s.FontSize(typeHint), s.TextColor(p.TextMuted))
+	})
+}
+
 // settingsFooter is the 52px bar: 取消 on the left, 保存 on the right. The changes
 // are applied on commit, which is what F1.4 asks for: nothing is written until
 // 保存, and 取消 throws the draft away. A refused save (validation or a failed
@@ -277,7 +356,9 @@ func (a *App) settingsFooter(p palette, l i18n.Lang) {
 	footerBand(s.Padding(0, 20), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
 		if a.settings.err != "" {
-			u.Text(a.settings.err).Style(
+			// Settings.Footer.Error (S32.10) is this line: a refused write keeps
+			// the window open and says why beside the buttons that caused it.
+			u.Text(a.settings.err).Description(ObsSettingsFooterError).Style(
 				s.FontSize(typeHint), s.TextColor(p.Danger),
 				s.SingleLine(true), s.Ellipsis("…"))
 		}
@@ -292,10 +373,21 @@ func (a *App) settingsFooter(p palette, l i18n.Lang) {
 }
 
 // settingsGroup is one titled group of settings: a caption and its rows.
+//
+// The group is an outlined card rather than a filled well (difference 7-3):
+// surfaceCard puts it on the panel fill inside a 1px hairline at the card
+// radius, and the caption band carries a hairline of its own, which is what
+// separates the title from its rows on the canvas (.grp + .grp-h). A sunken
+// fill read as a second surface inside a surface: two grounds of nearly the
+// same value, neither of them the card the settings page is made of.
 func settingsGroup(p palette, title i18n.Key, l i18n.Lang, rows func()) {
-	sunkenCard(p, s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(10)).Children(func() {
-		u.Text(i18n.T(l, title)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-		rows()
+	surfaceCard(p, s.Width(s.Percent(100))).Children(func() {
+		u.Column().Style(s.Width(s.Percent(100)), s.Padding(11, 16),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
+			u.Text(i18n.T(l, title)).Style(s.FontSize(typeLabel),
+				s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+		})
+		u.Column().Style(s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(10)).Children(rows)
 	})
 }
 
@@ -312,7 +404,19 @@ func (a *App) settingsNetwork(p palette, l i18n.Lang) {
 			num := a.numCell("set.ceiling",
 				func() float64 { return float64(a.settings.draft.MasterCeiling) },
 				func(v float64) { a.settings.draft.MasterCeiling = int(v) })
-			numberField(num, 1, 64, 1).Label(i18n.T(l, i18n.SettingsMasterCeiling))
+			// Settings.MasterCeiling (S32.5) is this stepper: its value is the
+			// number the control holds, 1–64 being the control's own bounds —
+			// the text the field shows, which the framework reads as the
+			// field's own value. A Value binding on the row beside it was a
+			// second answer to the same question, and a stale one: it read the
+			// draft once and shadowed the field that follows the cell.
+			numberField(num, 1, 64, 1).Label(i18n.T(l, i18n.SettingsMasterCeiling)).
+				Description(ObsSettingsMasterCeiling)
+			// The unit the board puts beside the stepper (7-6): − / value / +
+			// is the control's own order, and what the number counts — 个
+			// stations here, 秒 on the backoff row below — is the row's.
+			u.Text(i18n.T(l, i18n.UnitInstance)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
 			grow()
 			hint(p, "1–64")
 		})
@@ -327,6 +431,21 @@ func (a *App) settingsNetwork(p palette, l i18n.Lang) {
 		}
 	})
 	settingsGroup(p, i18n.SettingsGroupReconnect, l, func() {
+		// Difference 7-2 of real-app-diff-2026-12-25: the group drew only the
+		// backoff. The two switches the board draws — 掉线后自动重连 and
+		// 重连后重放初始化 — had catalogue entries and no control, so the two
+		// settings the reconnect backoff is read with could not be set at all.
+		settingsRow(p, i18n.T(l, i18n.SettingsAutoReconnect), i18n.T(l, i18n.SettingsAutoReconnectWhy), func() {
+			codes := []string{i18n.T(l, i18n.SwitchOn), i18n.T(l, i18n.SwitchOff)}
+			idx := 1
+			if a.settings.draft.Reconnect {
+				idx = 0
+			}
+			// Hook before segmentedKey, as on the appearance rows: the press
+			// writes the draft and nothing else.
+			a.onSegChoice("settings.reconnect", func(v int) { a.settings.draft.Reconnect = v == 0 })
+			a.segmentedKey(p, &idx, "settings.reconnect", i18n.T(l, i18n.SettingsAutoReconnect), codes...)
+		})
 		settingsRow(p, i18n.T(l, i18n.SettingsBackoff), "", func() {
 			// A stepped number of seconds (E2). The spec sets only the
 			// floor (≥1s); NumberInput requires a hi, so 3600 (one hour)
@@ -353,6 +472,15 @@ func (a *App) settingsNetwork(p palette, l i18n.Lang) {
 			u.Text(i18n.T(l, i18n.UnitSecond)).Style(
 				s.FontSize(typeHint), s.TextColor(p.TextMuted))
 			grow()
+		})
+		settingsRow(p, i18n.T(l, i18n.SettingsReplayInit), i18n.T(l, i18n.SettingsReplayInitWhy), func() {
+			codes := []string{i18n.T(l, i18n.SwitchReplay), i18n.T(l, i18n.SwitchSkip)}
+			idx := 1
+			if a.settings.draft.ReplayInit {
+				idx = 0
+			}
+			a.onSegChoice("settings.replay", func(v int) { a.settings.draft.ReplayInit = v == 0 })
+			a.segmentedKey(p, &idx, "settings.replay", i18n.T(l, i18n.SettingsReplayInit), codes...)
 		})
 	})
 }
@@ -441,7 +569,7 @@ func (a *App) settingsRecords(p palette, l i18n.Lang) {
 func (a *App) settingsAppearance(p palette, l i18n.Lang) {
 	d := &a.settings.draft
 	settingsGroup(p, i18n.SettingsGroupGeneral, l, func() {
-		settingsRow(p, i18n.T(l, i18n.FieldTheme), i18n.T(l, i18n.SettingsThemeWhy), func() {
+		settingsRow(p, i18n.T(l, i18n.FieldTheme), "", func() {
 			codes := []string{i18n.T(l, i18n.ThemeLight), i18n.T(l, i18n.ThemeDark), i18n.T(l, i18n.ThemeSystem)}
 			idx := 2
 			switch d.Theme {

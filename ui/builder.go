@@ -99,9 +99,6 @@ func (a *App) BuilderPane(p palette) {
 			case f.note != "":
 				u.Text(f.note).Style(s.FontSize(typeLabel), s.TextColor(p.Success),
 					s.SingleLine(true), s.Ellipsis("…"))
-			default:
-				u.Text(i18n.T(l, i18n.BuilderHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			}
 		})
 
@@ -139,18 +136,15 @@ func (a *App) builder() *builderForm {
 	return f.(*builderForm)
 }
 
-// builderHeading draws the heading every block of the pane shares. Both arguments
-// are keys rather than text: the heading and its hint are drawn from the catalogue
-// like every other label.
-func (a *App) builderHeading(p palette, title, hint i18n.Key) {
+// builderHeading draws the heading every block of the pane shares. The argument
+// is a key rather than text: the heading is drawn from the catalogue like every
+// other label.
+func (a *App) builderHeading(p palette, title i18n.Key) {
 	l := a.language()
 	spacerRow()
 	captionLine().Children(func() {
 		u.Text(i18n.T(l, title)).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text("  "+i18n.T(l, hint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 	})
 }
 
@@ -158,7 +152,7 @@ func (a *App) builderHeading(p palette, title, hint i18n.Key) {
 // exactly those bytes on the wire.
 func (a *App) hexSection(p palette, f *builderForm) {
 	l := a.language()
-	a.builderHeading(p, i18n.BuilderHex, i18n.BuilderHexHint)
+	a.builderHeading(p, i18n.BuilderHex)
 
 	u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		codeArea(u.TextArea(f.hex), hexAreaHeight)
@@ -204,8 +198,6 @@ func (a *App) hexSection(p palette, f *builderForm) {
 			a.setBusy(true)
 			go a.sendHex(f.hex.Get())
 		})
-		u.Text(i18n.T(l, i18n.BuilderSendHint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
 }
 
@@ -213,7 +205,7 @@ func (a *App) hexSection(p palette, f *builderForm) {
 // JSON and registered for the whole process.
 func (a *App) descriptorSection(p palette, f *builderForm) {
 	l := a.language()
-	a.builderHeading(p, i18n.BuilderDescriptor, i18n.BuilderDescHint)
+	a.builderHeading(p, i18n.BuilderDescriptor)
 
 	u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
 		codeArea(u.TextArea(f.desc), descriptorAreaHeight)
@@ -291,7 +283,7 @@ func (a *App) formatDescriptor(f *builderForm) {
 // makes this window the receiving end of a reverse session.
 func (a *App) monitorSection(p palette, f *builderForm) {
 	l := a.language()
-	a.builderHeading(p, i18n.BuilderMonitor, i18n.BuilderMonitorHint)
+	a.builderHeading(p, i18n.BuilderMonitor)
 
 	options := make([]string, 0, len(session.MonitoringTypes))
 	for _, t := range session.MonitoringTypes {
@@ -354,7 +346,7 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 
 	// The listening end. It is a receiving end, not a simulation: the point table
 	// stays empty and an incoming telegram is counted and shown, not answered.
-	a.builderHeading(p, i18n.BuilderReceiver, i18n.BuilderReceiverHint)
+	a.builderHeading(p, i18n.BuilderReceiver)
 	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(i18n.T(l, i18n.FieldListen)).Style(s.Width(34), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
@@ -378,11 +370,6 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 				s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 		}
 	})
-	if f.listener == nil {
-		u.Text(i18n.T(l, i18n.BuilderListenerLimit)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"))
-	}
 }
 
 // monitoringSpec turns the pane's text fields into the intent the session sends.

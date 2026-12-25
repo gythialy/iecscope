@@ -123,8 +123,6 @@ func (a *App) simulationPanel(p palette) {
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.SimTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.SimHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 			redField(p, i18n.T(l, i18n.FieldListenAddr), a.textCell(&a.simF.addr, "sim.addr"))
 			redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.simF.ca, "sim.ca"))
@@ -219,8 +217,6 @@ func (a *App) simTable(p palette) {
 	u.Text(i18n.Tf(l, i18n.SimCount, len(points))).Style(
 		s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 	if len(points) == 0 {
-		u.Text(i18n.T(l, i18n.SimEmpty)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
 	}
 	u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
@@ -268,8 +264,6 @@ func (a *App) patrolPanel(p palette) {
 	).Children(func() {
 		u.Text(i18n.T(l, i18n.PatrolTitle)).Style(
 			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text(i18n.T(l, i18n.PatrolHint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 		redField(p, i18n.T(l, i18n.FieldPatrolAddr), a.textCell(&a.patrol.addr, "patrol.addr"))
 		redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.patrol.ca, "patrol.ca"))
@@ -293,9 +287,6 @@ func (a *App) patrolPanel(p palette) {
 			u.Text(observableText(l, ObsPatrolState, a.patrol.cycle)).Description(ObsPatrolState).Style(
 				s.FontSize(typeLabel), s.TextColor(p.Warning))
 		})
-		u.Text(i18n.T(l, i18n.PatrolExpect)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"))
 
 		if msg := a.patrol.msg; msg != "" {
 			u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),

@@ -1,0 +1,23 @@
+{
+  "_note": "slice-01 分母 11 条的正例：取值按 A 仪表台（reference=a-instrument）token 算出的实得值，见 docs/slices/slice-01/s3-recheck.md。这是契约侧的达标值，不是真机测量记录；S6 的 realappPixel 证据另出。",
+  "captures": {
+    "cap-1440x900-2x": {
+      "viewport": "1440x900",
+      "scale": 2,
+      "png": { "width": 2880, "height": 1800 }
+    }
+  },
+  "measurements": {
+    "catalog#Slice01.Metric.Contrast.Text": { "value": 6.47, "source": "realappPixel" },
+    "catalog#Slice01.Metric.DeltaE.StrokeRole": { "value": 6.95, "source": "realappPixel" },
+    "catalog#Slice01.Metric.PointerTarget.Control": { "value": 28, "source": "realappPixel" },
+    "catalog#Slice01.Metric.PointerTarget.Row": { "value": 30, "source": "realappPixel" },
+    "catalog#Slice01.Compare.TopbarHeight": { "value": 44, "source": "realappPixel" },
+    "catalog#Slice01.Compare.BtnHeight": { "value": 30, "source": "realappPixel" },
+    "catalog#Slice01.Compare.TableRowHeight": { "value": 30, "source": "realappPixel" },
+    "catalog#Slice01.Derived.TypeSteps": { "values": [12, 11], "source": "realappPixel" },
+    "catalog#Slice01.Derived.SpacingSteps": { "values": [0, 8, 8], "source": "realappPixel" },
+    "catalog#Slice01.Derived.AlignLines": { "values": [464, 1040, 464], "source": "realappPixel" },
+    "catalog#Slice01.Metric.Registry.RowAndType": { "value": 0, "source": "realappPixel" }
+  }
+}

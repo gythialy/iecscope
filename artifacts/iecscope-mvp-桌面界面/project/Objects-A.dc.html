@@ -31,6 +31,8 @@
   .ins-sec:last-child{border-bottom:0;}
   .ins-t{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
          color:var(--text-2);margin-bottom:8px;}
+  /* 类别名与块数在板上是字段名，字形随父级（字段名由 .field-label 判定） */
+  .cat .cnm .field-label,.pthead .pill .field-label,.pthead .field .field-label{font:inherit;color:inherit;}
 </style>
 </head>
 <body class="light">
@@ -78,7 +80,7 @@
             <button class="fold">展开其余 5 个连接…</button>
             <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
-              <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
               <span class="row-act">
                 <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
@@ -126,25 +128,25 @@
       </div>
       <main class="obj">
         <aside class="catpane">
-          <div class="t">类别</div>
+          <div class="cap">类别</div>
           <button class="cat on">
             <span class="cic"><svg viewBox="0 0 24 24"><path d="M3.5 15.5 8 8.5l4 5 3.2-4 4.3 6.5"/></svg></span>
-            <span class="cnm">AI</span><span class="cdsc">模拟量输入</span>
+            <span class="cnm"><span class="field-label">AI</span></span><span class="cdsc">模拟量输入</span>
             <span class="cnt">6</span>
           </button>
           <button class="cat">
             <span class="cic"><svg viewBox="0 0 24 24"><rect x="4.5" y="9.5" width="5.5" height="5" rx="1"/><path d="M10 12h9"/></svg></span>
-            <span class="cnm">DI</span><span class="cdsc">数字量输入</span>
+            <span class="cnm"><span class="field-label">DI</span></span><span class="cdsc">数字量输入</span>
             <span class="cnt">18</span>
           </button>
           <button class="cat">
             <span class="cic"><svg viewBox="0 0 24 24"><path d="M4 15.5 9 9l4 4.5 3-3 4 5"/><path d="M4 19.5h16"/></svg></span>
-            <span class="cnm">AO</span><span class="cdsc">模拟量输出</span>
+            <span class="cnm"><span class="field-label">AO</span></span><span class="cdsc">模拟量输出</span>
             <span class="cnt">2</span>
           </button>
           <button class="cat">
             <span class="cic"><svg viewBox="0 0 24 24"><rect x="4.5" y="9.5" width="5.5" height="5" rx="1"/><circle cx="17" cy="12" r="2.6"/></svg></span>
-            <span class="cnm">DO</span><span class="cdsc">数字量输出</span>
+            <span class="cnm"><span class="field-label">DO</span></span><span class="cdsc">数字量输出</span>
             <span class="cnt">8</span>
           </button>
         </aside>
@@ -153,8 +155,8 @@
           <div class="pthead">
             <b>AI</b>
             <span data-component="chip.status" class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>2001–2014</span>
-            <span data-component="chip.status" class="pill">块 2001–2002 / 2003–2004 / 2005–2008</span>
-            <span style="flex:1 1 auto"></span><span class="field" style="width:140px;height:26px"><span class="v mono">搜 IOA</span></span>
+            <span data-component="chip.status" class="pill"><span class="field-label">块</span> 2001–2002 / 2003–2004 / 2005–2008</span>
+            <span style="flex:1 1 auto"></span><span class="field" style="width:140px;height:26px"><span class="v mono"><span class="field-label">搜 IOA</span></span></span>
             <span class="n mono">14 行</span>
           </div>
                     <div class="pts">
@@ -251,7 +253,7 @@
             </div>
           </div>
           <div class="ins-sec">
-            <div class="ins-t">本类别块</div>
+            <div class="dcard-t" style="margin-bottom:8px"><b>本类别块</b></div>
             <dl class="kv2">
               <dt>2001–2004</dt><dd class="mono">M_ME_NA_1 · 4 点</dd>
               <dt>2005–2010</dt><dd class="mono">M_ME_NC_1 · 6 点</dd>
@@ -259,7 +261,7 @@
             </dl>
           </div>
           <div class="ins-sec">
-            <div class="ins-t">导出</div>
+            <div class="dcard-t" style="margin-bottom:8px"><b>导出</b></div>
             <div class="ins-acts" style="grid-template-columns:1fr;">
               <button data-component="button.primary" class="btn">保存为点表…</button>
               <button data-component="button.primary" class="btn">导出 CSV</button>

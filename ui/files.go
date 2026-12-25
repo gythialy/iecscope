@@ -113,22 +113,60 @@ func (a *App) fileClient() *filetransfer.Client {
 	return a.files
 }
 
-// fileSection is the file-transfer page: the directory the station answers, the
-// file to move, and one result line per operation.
+// fileSection is the file-transfer page: the card's head, the transfer form,
+// the directory the station answered and one result line per operation.
+//
+// The whole column is one card (difference 6-1): the pane used to draw itself
+// as a bare paneBody on the page ground, which is not what the board draws —
+// Files-A is a card like the objects table's, so it takes the same shell
+// (paneCard) and the same titled band as its head.
 func (a *App) fileSection(p palette) {
 	l := a.language()
-	paneBody(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
-		s.Padding(12, 12), s.Gap(6),
-	).Children(func() {
-		u.Text(i18n.T(l, i18n.FilesTitle)).Style(
-			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text(i18n.T(l, i18n.FilesHint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+	paneCard(p, s.Grow(1), s.Basis(0), s.MinHeight(0), s.MinWidth(0)).Children(func() {
+		// 卡头: the transfer's name, its direction filter and the two actions
+		// that act on the whole history — 导出 and 清空 stay at the head's right
+		// edge as the compact .tb controls the boards draw them as.
+		paneTitleBand(p,
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline),
+			s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.FilesTitle)).Style(
+				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			// 全部方向 is a filter, so it is a chip rather than a button: the
+			// board draws it as the .pill every other filter criterion uses.
+			// One press cycles the four states — a dropdown this toolkit does
+			// not have would be three presses more for the same four.
+			chipInk := p.TextMuted
+			if a.fileDir != "" {
+				chipInk = p.Accent
+			}
+			dir := pillButton(p, fileDirLabel(l, a.fileDir), chipInk, s.NoShrink(true))
+			dir.OnClick(func() {
+				a.mu.Lock()
+				a.fileDir = nextFileDir(a.fileDir)
+				a.mu.Unlock()
+				a.redraw()
+			})
+			u.Row().Style(s.Grow(1), s.Basis(0))
+			exp := tbButton(p, iconExport, i18n.T(l, i18n.FilesExport))
+			exp.OnClick(func() { a.exportFileResults() })
+			clr := tbButton(p, iconTrash, i18n.T(l, i18n.ActionClear))
+			clr.OnClick(func() {
+				a.files.Clear()
+				a.redraw()
+			})
+		})
 
-		formRow(s.Width(s.Percent(100))).Children(func() {
-			u.Text("IOA").Style(s.Width(40), s.NoShrink(true),
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			fieldInput(a.textCell(&a.file.ioa, "file.ioa"), s.Width(110))
+		// 传输表单行: the three fields and the three verbs of one transfer on
+		// one line (difference 6-2). 列目录 / 下载 / 上传 belong to this row and
+		// stay on it: they are what the form does, not what the head does.
+		formRow(s.Width(s.Percent(100)), s.Padding(0, 12), s.Gap(8),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline)).Children(func() {
+			fileFormField(p, "IOA", a.textCell(&a.file.ioa, "file.ioa"), false)
+			fileFormField(p, i18n.T(l, i18n.FieldDirectory),
+				a.textCell(&a.file.dir, "file.dir"), true)
+			fileFormField(p, i18n.T(l, i18n.FieldFile),
+				a.textCell(&a.file.local, "file.local"), true)
 			list := btn(i18n.T(l, i18n.ActionListDir)).Style(s.NoShrink(true))
 			list.OnClick(func() {
 				if a.fileBusyNow() {
@@ -137,20 +175,6 @@ func (a *App) fileSection(p palette) {
 				a.setFileBusy(true)
 				go a.listFiles()
 			})
-		})
-		a.fileListing(p)
-
-		formRow(s.Width(s.Percent(100))).Children(func() {
-			u.Text(i18n.T(l, i18n.FieldDirectory)).Style(s.Width(40), s.NoShrink(true),
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			fieldInput(a.textCell(&a.file.dir, "file.dir"), s.Grow(1), s.Basis(0))
-		})
-		formRow(s.Width(s.Percent(100))).Children(func() {
-			u.Text(i18n.T(l, i18n.FieldFile)).Style(s.Width(40), s.NoShrink(true),
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			fieldInput(a.textCell(&a.file.local, "file.local"), s.Grow(1), s.Basis(0))
-		})
-		formRow(s.Width(s.Percent(100))).Children(func() {
 			down := btn(i18n.T(l, i18n.ActionDownload)).Style(s.NoShrink(true))
 			down.OnClick(func() {
 				if a.fileBusyNow() {
@@ -167,64 +191,67 @@ func (a *App) fileSection(p palette) {
 				a.setFileBusy(true)
 				go a.upload()
 			})
-			// 重试该段: the master API re-issues the whole last request, segment
-			// by segment, from the pane. The label is the board's (Files-A says
-			// 「可点该行重试，不必重传整个文件」); the granularity a segment could
-			// want is the library's, which retries the operation, not one frame.
-			retry := btn(i18n.T(l, i18n.FilesRetrySegment)).Style(s.NoShrink(true))
-			retry.OnClick(func() {
-				if a.fileBusyNow() {
-					return
-				}
-				a.setFileBusy(true)
-				go a.retryFile()
-			})
-			exp := btn(i18n.T(l, i18n.FilesExport)).Style(s.NoShrink(true))
-			exp.OnClick(func() { a.exportFileResults() })
-			// The board's direction filter and its 清空. One button cycles the
-			// four states rather than a dropdown this toolkit does not have; the
-			// resting label is the board's 全部方向.
-			dir := btn(fileDirLabel(l, a.fileDir)).Style(s.NoShrink(true))
-			dir.OnClick(func() {
-				a.mu.Lock()
-				a.fileDir = nextFileDir(a.fileDir)
-				a.mu.Unlock()
-				a.redraw()
-			})
-			clr := btn(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
-			clr.OnClick(func() {
-				a.files.Clear()
-				a.redraw()
-			})
 		})
-		u.Text(i18n.T(l, i18n.FilesUsage)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"))
 
-		if msg := a.fileMsgNow(); msg != "" {
-			u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
-				s.SingleLine(true), s.Ellipsis("…"))
-		}
+		u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+			s.Width(s.Percent(100)), s.Padding(12), s.Gap(6)).Children(func() {
+			u.Text(i18n.T(l, i18n.FilesHint)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-		progress := a.files.Progress()
-		meterLine().Children(func() {
-			u.Text(transferPhase(l, progress.Phase)).Style(
-				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-			if progress.Total > 0 {
-				u.Text(" "+i18n.Tf(l, i18n.FilesBytes, progress.Bytes)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+			a.fileListing(p)
+
+			if msg := a.fileMsgNow(); msg != "" {
+				u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
+					s.SingleLine(true), s.Ellipsis("…"))
 			}
-			if progress.Path != "" {
-				u.Text(" · "+filepath.Base(progress.Path)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+
+			// The progress reads the transfer as it stands now, on the frame
+			// counter: keeping it in filesBodyKey remade the pane body on every
+			// chunk, which drops a press that lands between two of them.
+			meterLine().Children(func() {
+				u.Text(func() string {
+					_ = a.tick.Get()
+					return transferPhase(l, a.files.Progress().Phase)
+				}).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+				u.Text(func() string {
+					_ = a.tick.Get()
+					if p := a.files.Progress(); p.Total > 0 {
+						return " " + i18n.Tf(l, i18n.FilesBytes, p.Bytes)
+					}
+					return ""
+				}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+				u.Text(func() string {
+					_ = a.tick.Get()
+					if p := a.files.Progress(); p.Path != "" {
+						return " · " + filepath.Base(p.Path)
+					}
+					return ""
+				}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 					s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"))
-			}
-		})
-		u.Text(i18n.Tf(l, i18n.FilesNote, byteSize(l, a.files.Limit()))).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"))
+			})
 
-		a.fileResults(p)
+			a.fileResults(p)
+		})
+	})
+}
+
+// fileFormField is one labelled field of the transfer row: the label the board
+// writes inline in front of the input (.field-inline) and the field itself.
+// grow says which side of the pair takes the row's slack — a directory and a
+// file name are long and fill it, the address is short and keeps its width.
+func fileFormField(p palette, label string, cell *u.Signal[string], grow bool) {
+	rowAttrs := []s.Attr{s.Gap(6), s.Align(s.Center)}
+	inAttrs := []s.Attr{s.Width(110)}
+	if grow {
+		rowAttrs = append(rowAttrs, s.Grow(1), s.Basis(0), s.MinWidth(0))
+		inAttrs = []s.Attr{s.Grow(1), s.Basis(0), s.MinWidth(0)}
+	} else {
+		rowAttrs = append(rowAttrs, s.NoShrink(true))
+	}
+	u.Row().Style(rowAttrs...).Children(func() {
+		u.Text(label).Style(s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		fieldInput(cell, inAttrs...)
 	})
 }
 
@@ -234,15 +261,13 @@ func (a *App) fileListing(p palette) {
 	l := a.language()
 	entries := a.fileEntriesNow()
 	if len(entries) == 0 {
-		// Empty guidance, not a gate: with no master the listing cannot
-		// start, so the hint names the connection; once connected it names
-		// the IOA list action. Clicking List always records a result line.
-		msg := i18n.T(l, i18n.FilesEmptyDir)
+		// With no master the listing cannot start, so the line names the
+		// connection. An empty directory under a master needs no second word:
+		// the List action records its own result line.
 		if a.link().Master() == nil {
-			msg = i18n.T(l, i18n.ErrFileNoMaster)
+			u.Text(i18n.T(l, i18n.ErrFileNoMaster)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		}
-		u.Text(msg).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
 	}
 	listBox().Children(func() {
@@ -329,10 +354,6 @@ func (a *App) fileResults(p palette) {
 				s.FontSize(typeLabel), s.FontWeight(s.Bold),
 				s.TextColor(p.TextMuted), s.Grow(1), s.Basis(0), s.MinWidth(0))
 		})
-		if len(rows) == 0 {
-			u.Text(i18n.T(l, i18n.FilesEmptyRun)).Style(s.Padding(12, 8),
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		}
 		for _, r := range rows {
 			a.fileResultRow(p, l, r)
 		}
@@ -358,31 +379,28 @@ func (a *App) fileResults(p palette) {
 		u.Text(line).Style(s.Padding(6, 8), s.FontSize(typeLabel),
 			s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 	})
+}
 
-	// 当前失败: the board draws the one transfer that failed and why, with the
-	// advice that a segment can be retried. Drawn only when there was a failure:
-	// an always-on row would read 无 as if a transfer had run.
-	if last, ok := lastFailed(a.files.Results()); ok {
-		u.Column().Style(s.NoShrink(true), s.Gap(2), s.Padding(8, 8)).Children(func() {
-			u.Text(i18n.T(l, i18n.FilesCurrentFailure)).Style(
-				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Warning))
-			u.Text(last.Target+" · "+a.fileResultDetail(last.Detail)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
-			u.Text(i18n.T(l, i18n.FilesRetryAdvice)).Style(
-				s.FontSize(typeHint), s.TextColor(p.TextMuted))
-		})
-	}
-
-	// The board's 传输参数 block. The protocol exposes one number here, the file
-	// size limit, and that is what it shows: 块大小 and 校验 are the frame's own
-	// constants in g60870's file transfer, not values this window chose, so a card
-	// that printed them would be reciting the library rather than reporting a
-	// setting the operator can change. The card is drawn with the limit and says
-	// so, instead of inventing two rows to match the picture.
-	u.Column().Style(s.NoShrink(true), s.Gap(4), s.Padding(12, 8)).Children(func() {
-		u.Text(i18n.T(l, i18n.FilesParams)).Style(
+// fileCard is one card of the file screen's rail: a caption and the readings
+// under it (the boards' .sec / .sec-h). The three cards are the rail's whole
+// content, top to bottom: 传输参数, 当前失败, 回放.
+func fileCard(p palette, title string, rows func()) {
+	surfaceCard(p, s.Width(s.Percent(100)), s.NoShrink(true),
+		s.Padding(12), s.Gap(8)).Children(func() {
+		u.Text(title).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+		rows()
+	})
+}
+
+// fileParamsCard is the rail's 传输参数 card. The protocol exposes one number
+// here, the file size limit, and that is what it shows: 块大小 and 校验 are the
+// frame's own constants in g60870's file transfer, not values this window chose,
+// so a card that printed them would be reciting the library rather than
+// reporting a setting the operator can change. The card is drawn with the limit
+// and says so, instead of inventing two rows to match the picture.
+func (a *App) fileParamsCard(p palette, l i18n.Lang) {
+	fileCard(p, i18n.T(l, i18n.FilesParams), func() {
 		// 目录 is the one the operator set: in this window a transfer addresses a
 		// file by IOA, and the directory is where a download lands.
 		u.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
@@ -390,6 +408,7 @@ func (a *App) fileResults(p palette) {
 				s.Width(72), s.NoShrink(true),
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			u.Text(a.file.dir).Style(
+				s.Grow(1), s.Basis(0), s.MinWidth(0),
 				s.FontSize(typeData), s.TextColor(p.Text),
 				s.SingleLine(true), s.Ellipsis("…"))
 		})
@@ -400,6 +419,55 @@ func (a *App) fileResults(p palette) {
 			u.Text(byteSize(l, a.files.Limit())).Style(
 				s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
 		})
+	})
+}
+
+// fileFailureCard is the rail's 当前失败 card: the newest transfer that did not
+// succeed, why, and the one action that belongs to that row.
+//
+// 重试该段 lives here rather than on the form row (difference 6-1): it re-issues
+// the last request, so it is the failed row's verb, not the screen's. The card
+// is always drawn — the rail is three cards — and the action stands even when
+// there is nothing to retry, which is a refusal the client itself records
+// (ErrNothingToRetry) rather than a control that comes and goes.
+func (a *App) fileFailureCard(p palette, l i18n.Lang) {
+	fileCard(p, i18n.T(l, i18n.FilesCurrentFailure), func() {
+		if last, ok := lastFailed(a.files.Results()); ok {
+			u.Text(last.Target+" · "+a.fileResultDetail(last.Detail)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.Danger),
+				s.SingleLine(true), s.Ellipsis("…"))
+		}
+		// 重试该段: the master API re-issues the whole last request, segment
+		// by segment, from the pane. The label is the board's (Files-A says
+		// 「可点该行重试，不必重传整个文件」); the granularity a segment could
+		// want is the library's, which retries the operation, not one frame.
+		retry := btn(i18n.T(l, i18n.FilesRetrySegment)).Style(s.NoShrink(true))
+		retry.OnClick(func() {
+			if a.fileBusyNow() {
+				return
+			}
+			a.setFileBusy(true)
+			go a.retryFile()
+		})
+	})
+}
+
+// fileReplayCard is the rail's 回放 card: a recording, its speed, the control
+// that plays it and how many frames it replayed. Replay used to live on the
+// ledger's filter bar, which the canvas keeps for CA/IOA and the pause; it is
+// this card now.
+func (a *App) fileReplayCard(p palette, l i18n.Lang) {
+	fileCard(p, i18n.T(l, i18n.ReplayTitle), func() {
+		a.replayControls(p)
+		if a.replay.msg != "" {
+			u.Text(a.replay.msg).Style(s.FontSize(typeLabel),
+				s.TextColor(p.Warning), s.SingleLine(true), s.Ellipsis("…"))
+		}
+		if a.replay.done {
+			u.Text(observableText(l, ObsReplayFrameCount, a.replay.frames)).Description(ObsReplayFrameCount).Style(
+				s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+		}
 	})
 }
 
@@ -624,11 +692,10 @@ func (a *App) retryFile() {
 // directory and says where. The header is fixed so a column can be read by
 // name; the outcome is the client's own word for it.
 func (a *App) exportFileResults() {
-	l := a.language()
 	rows := a.files.Results()
 	if len(rows) == 0 {
-		a.fileNotice(i18n.T(l, i18n.FilesEmptyRun))
-		a.redraw()
+		// An empty history writes no file: the results table already counts the
+		// zero, so a second line would only repeat it.
 		return
 	}
 	home, err := os.UserHomeDir()
@@ -666,30 +733,23 @@ func (a *App) exportFileResults() {
 	a.redraw()
 }
 
-// filesPanel is the rail's file-transfer page: the section fills the pane, and
-// the replay controls sit beside it. Replay used to live on the ledger's filter
-// bar, which the canvas keeps for CA/IOA and the pause.
+// filesPanel is the rail's file-transfer page: the transfer card fills the
+// pane, and the three cards of the board's .fside stand beside it —
+// 传输参数, 当前失败, 回放. Replay used to live on the ledger's filter bar,
+// which the canvas keeps for CA/IOA and the pause.
 func (a *App) filesPanel(p palette) {
 	l := a.language()
 	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-		s.Width(s.Percent(100))).Children(func() {
+		s.Width(s.Percent(100)), s.Padding(12), s.Gap(12)).Children(func() {
 		a.fileSection(p)
-		paneBody(p, s.Width(inspectorWide), s.NoShrink(true),
-			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
-			s.Padding(12, 12), s.Gap(8),
-		).Children(func() {
-			u.Text(i18n.T(l, i18n.ReplayTitle)).Style(
-				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			a.replayControls(p)
-			if a.replay.msg != "" {
-				u.Text(a.replay.msg).Style(s.FontSize(typeLabel),
-					s.TextColor(p.Warning), s.SingleLine(true), s.Ellipsis("…"))
-			}
-			if a.replay.done {
-				u.Text(observableText(l, ObsReplayFrameCount, a.replay.frames)).Description(ObsReplayFrameCount).Style(
-					s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
-					s.SingleLine(true), s.Ellipsis("…"))
-			}
+		// The rail keeps no fill of its own: the cards are the surface, and the
+		// page ground shows between them (paneFill lets the surface behind it
+		// through).
+		paneFill(s.Width(inspectorWide), s.NoShrink(true), s.MinHeight(0),
+			s.Gap(12)).Children(func() {
+			a.fileParamsCard(p, l)
+			a.fileFailureCard(p, l)
+			a.fileReplayCard(p, l)
 		})
 	})
 }

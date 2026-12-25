@@ -32,7 +32,7 @@ const structurePath = join(repo, 'build', 'canvas', 'structure.json');
 // The board that draws the frame: Workspace-A is the command view, which is the
 // window's default, and it carries all four regions.
 const FRAME_BOARD = 'Workspace-A.dc.html';
-const SCREEN_BOARD = 'overview'; // the structure dump's panel key for that window
+const SCREEN_BOARD = 'overviewa'; // the structure dump's panel key for that window
 
 // REGIONS says where each region sits in the board's HTML and which entries it is
 // declared to own (contract chrome[].owns). `selectors` are the board's own

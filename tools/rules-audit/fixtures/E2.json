@@ -1,0 +1,12 @@
+{
+  "name": "E2: tier A fail-sample returns 0",
+  "expect": { "exit": 1, "ruleId": 902, "reason": "fail-sample-not-failing" },
+  "rules": [
+    {
+      "id": 902,
+      "tier": "A",
+      "runner": "ubuntu",
+      "fail-sample": "true"
+    }
+  ]
+}

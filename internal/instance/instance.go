@@ -637,6 +637,20 @@ func (m *Manager) StationPoints(id string) []sim.Point {
 	return rt.sim.Points()
 }
 
+// StationPoint is one point of a running station, by address. The points pane
+// reads one row per frame to keep its values live, and a whole-table copy per
+// row would be the table's size against itself; the second return is false when
+// the instance is not a running station or holds no such address.
+func (m *Manager) StationPoint(id string, ioa uint32) (sim.Point, bool) {
+	m.mu.Lock()
+	rt := m.run[id]
+	m.mu.Unlock()
+	if rt == nil || rt.sim == nil {
+		return sim.Point{}, false
+	}
+	return rt.sim.Point(ioa)
+}
+
 // observeFn binds the manager's observer to one instance, so the window receives
 // events already tagged with the row they belong to.
 //

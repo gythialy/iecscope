@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 
@@ -113,26 +114,33 @@ func (a *App) refreshInstances() {
 func (a *App) instancesTopbar(p palette, l i18n.Lang) {
 	// No lights' room and no mark: the sidebar beside this bar holds both, as
 	// the board draws it (Instances-A: .side-top in the rail, a crumb here).
+	//
+	// Instances.Header (S31.3) is this bar: the breadcrumb's first segment says
+	// the name of the screen it returns to, and this is the screen it returns to.
 	u.Row().Style(
 		s.Height(topbarHeight), s.NoShrink(true),
 		s.Width(s.Percent(100)), s.Background(p.Panel),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(16), s.Align(s.Center),
-	).DragWindow().Children(func() {
+	).Role(u.RoleBanner).Description(ObsInstancesHeader).DragWindow().Children(func() {
 		u.Text(i18n.T(l, i18n.InstancesTitle)).Style(
 			s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
-		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() { a.toggleTheme() })
+		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), ObsAppTheme, func() { a.toggleTheme() }).
+			Value(func() string { return a.themeMode() })
 		// 骨架 §2: help belongs to the topbar on every screen (B-5). The
 		// instances board draws the same three buttons; omitting help here
 		// left the list screen with no way to say the manual is pending.
-		a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), func() {
+		a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), ObsAppHelp, func() {
 			a.notice = i18n.T(a.language(), i18n.HelpPending)
+			// The notice lands in the footer below, which was built before the
+			// press: the bump is what draws the line the button just wrote.
+			a.bump()
 		})
 		// The gear opens the global settings window directly (I5), exactly
 		// like the workspace topbar — not the workspace's connect panel.
 		// Per-instance settings stay on the card's own gear (openSettings).
-		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
+		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), ObsAppSettings, func() {
 			a.openSettingsWindow()
 		})
 	})
@@ -221,25 +229,19 @@ func (a *App) instanceCard(p palette, l i18n.Lang, inst *instance.Instance) {
 		a.instanceState(p, l, cur)
 		u.Row().Style(s.NoShrink(true), s.Gap(4), s.Align(s.Center)).Children(func() {
 			if cur.State.Running() {
-				pwr := u.ButtonBase().Label(i18n.T(l, i18n.ActionStop)).Style(
-					s.Width(24), s.Height(24), s.NoShrink(true), s.Radius(btnRadius),
-					s.Justify(s.Center), s.Align(s.Center), s.Hover(s.Background(p.Pressed)))
+				pwr := sideAction(p).Label(i18n.T(l, i18n.ActionStop))
 				pwr.OnClick(func() { a.stopInstance(cur.ID) })
 				pwr.Children(func() {
 					u.Icon(iconPower).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
 				})
 			} else {
-				pwr := u.ButtonBase().Label(i18n.T(l, i18n.ActionStartInstance)).Style(
-					s.Width(24), s.Height(24), s.NoShrink(true), s.Radius(btnRadius),
-					s.Justify(s.Center), s.Align(s.Center), s.Hover(s.Background(p.Pressed)))
+				pwr := sideAction(p).Label(i18n.T(l, i18n.ActionStartInstance))
 				pwr.OnClick(func() { a.startInstance(cur.ID) })
 				pwr.Children(func() {
 					u.Icon(iconPower).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
 				})
 			}
-			gear := u.ButtonBase().Label(settingsEntryLabel(l, cur.Spec.Name)).Style(
-				s.Width(24), s.Height(24), s.NoShrink(true), s.Radius(btnRadius),
-				s.Justify(s.Center), s.Align(s.Center), s.Hover(s.Background(p.Pressed)))
+			gear := sideAction(p).Label(settingsEntryLabel(l, cur.Spec.Name))
 			gear.OnClick(func() { a.openSettings(cur.ID) })
 			gear.Children(func() {
 				u.Icon(iconGear).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
@@ -345,8 +347,6 @@ func (a *App) instancesEmpty(p palette, l i18n.Lang) {
 		u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 24), s.Gap(4)).Children(func() {
 			u.Text(i18n.T(l, i18n.InstancesEmpty)).Style(
 				s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.InstancesEmptyHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		})
 	})
 }
@@ -400,16 +400,22 @@ func (a *App) instancesStatus(p palette, l i18n.Lang) {
 		}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 			s.SingleLine(true))
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+		// App.Notice (S31.2) is this line: the help button's sentence lands
+		// here, and the id rides the text so the step can ask whether it showed.
 		if a.notice != "" {
-			u.Text(a.notice).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
+			u.Text(a.notice).Description(ObsAppNotice).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
 				s.SingleLine(true), s.Ellipsis("…"))
 		}
 		u.Text(i18n.Tf(l, i18n.InstancesRoot, root)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
 		a.statusSep(p)
-		u.Text(i18n.T(l, i18n.StatusUTC)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		// The list screen's status line prints the clock too (2-7): the same
+		// cell the workspace's bar draws, from the same helper.
+		u.Text(func() string {
+			_ = a.tick.Get()
+			return statusStamp(l, time.Now())
+		}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
 }
 

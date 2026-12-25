@@ -144,10 +144,10 @@ func TestPointsColumnsFit1440Card(t *testing.T) {
 }
 
 // geomBox is one node's laid-out (unclipped) box in window DIPs, read off
-// Tester.Access(): Bounds there is the node's shownBox before scroll
-// clipping, which is what an overflow past a card edge looks like. The
-// clipped Accessibility copy (AccessAll) would hide exactly that: a cell
-// drawn past the card but clipped by the ScrollView reads as fitting.
+// Tester.AccessAll(): UnclippedBounds there is the node's shownBox before
+// scroll clipping, which is what an overflow past a card edge looks like. The
+// clipped Bounds of the same node would hide exactly that: a cell drawn past
+// the card but clipped by the ScrollView reads as fitting.
 type geomBox struct {
 	label string
 	box   u.Rect
@@ -158,12 +158,12 @@ func geomRight(b u.Rect) float32 { return b.X + b.W }
 
 // geomNodes returns every tree node's box in tree order.
 func geomNodes(tt *u.Tester) []geomBox {
-	nodes := tt.Access().Nodes
+	nodes := tt.AccessAll()
 	out := make([]geomBox, 0, len(nodes))
 	for i, n := range nodes {
 		out = append(out, geomBox{
-			label: n.Label,
-			box:   u.Rect{X: float32(n.Bounds.X), Y: float32(n.Bounds.Y), W: float32(n.Bounds.W), H: float32(n.Bounds.H)},
+			label: n.Name,
+			box:   n.UnclippedBounds,
 			index: i,
 		})
 	}

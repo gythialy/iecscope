@@ -59,7 +59,7 @@
             <button class="fold">展开其余 5 个连接…</button>
             <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
-              <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
               <span class="row-act">
                 <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
@@ -115,32 +115,10 @@
                 <span class="inp-hint">1–65535</span></div>
             </div>
 
-            <div>
-              <div class="field-label" style="margin-bottom:8px">参数字段长度</div>
-              <div class="two">
-                <div class="f"><span class="field-label">K · 未确认帧上限</span>
-                  <div class="field"><span class="v mono">12</span></div>
-                  <span class="inp-hint">1–32767</span></div>
-                <div class="f"><span class="field-label">W · 确认窗口</span>
-                  <div class="field"><span class="v mono">8</span></div>
-                  <span class="inp-hint">1–32767</span></div>
-              </div>
-            </div>
-
-            <div>
-              <div class="field-label" style="margin-bottom:8px">超时</div>
-              <div class="two">
-                <div class="f"><span class="field-label">T0 · 建链</span>
-                  <div class="field"><span class="v mono">30 s</span></div></div>
-                <div class="f"><span class="field-label">T1 · 发送或测试</span>
-                  <div class="field"><span class="v mono">15 s</span></div></div>
-              </div>
-            </div>
-
             <div class="f">
-              <span class="field-label">传输层安全</span>
-              <span class="segs-pair hug">
-                <button class="segbtn on">关</button><button class="segbtn">TLS</button></span>
+              <span class="field-label">接受参数</span>
+              <div class="field"><span class="v mono">K 12 · W 8 · T0 30s · T1 15s · T2 10s · T3 20s</span></div>
+              <span class="inp-hint">按 IEC 104 默认值应答</span>
             </div>
           </div>
           <div class="wiz-foot">

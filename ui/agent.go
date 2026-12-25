@@ -252,28 +252,21 @@ func (a *App) agentSection(p palette) {
 		// handler starts or stops the endpoint, so a press is one path.
 		sw := u.Switch(a.agent.on, i18n.T(l, i18n.AgentAccess))
 		sw.OnChange(func() { a.setAgentEnabled(a.agent.on.Peek()) })
-		// The word and the hint follow the switch: a Get in this body would be
-		// read once, as the page was made, and a press would change nothing on
-		// screen.
+		// The word follows the switch: a Get in this body would be read once,
+		// as the page was made, and a press would change nothing on screen.
 		u.Dynamic(func() {
 			on := a.agent.on.Get()
 			u.Text(switchWord(l, on)).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
 			grow()
-			word := i18n.AgentHintOff
-			if on {
-				word = i18n.AgentHintOn
-			}
-			hint(p, i18n.T(l, word))
 		})
 	})
 
-	// The row explains the endpoint itself; MCPAddrHint is the trailing line that
-	// only makes sense while it is listening and the field is read-only.
+	// The row explains the endpoint itself; while it is listening the field is
+	// read-only and the row shows the address it bound.
 	settingsRow(p, i18n.T(l, i18n.FieldMCPAddr), i18n.Tf(l, i18n.MCPEndpoint, a.agent.addr.Peek()), func() {
 		if a.agent.on.Peek() {
 			u.Text(a.boundAddr()).Style(s.FontSize(typeCaption), s.TextColor(p.Text))
 			grow()
-			hint(p, i18n.T(l, i18n.MCPAddrHint))
 			return
 		}
 		// OnSubmit and the field-level Esc dismissal return the input
@@ -337,7 +330,6 @@ func (a *App) agentTokenRow(p palette, l i18n.Lang) {
 			}
 		})
 		grow()
-		hint(p, i18n.T(l, i18n.MCPRegenHint))
 	})
 }
 

@@ -34,7 +34,7 @@ func TestSettingsSheetIsTheCanvasLayout(t *testing.T) {
 	tt := settle(t, app, settingsFrame(app))
 
 	for _, want := range []string{
-		"设置", "所有设置写入系统配置目录，重启后保持。",
+		"设置",
 		"同一分组的状态", "两条连接，互不影响", "只读与下发", "配置位置",
 	} {
 		if !tt.HasText(want) {

@@ -1,0 +1,13 @@
+{
+  "name": "E6: tier B fail-sample key omitted",
+  "expect": { "exit": 1, "ruleId": 906, "reason": "fail-sample-absent" },
+  "rules": [
+    {
+      "id": 906,
+      "tier": "B",
+      "runner": "macos",
+      "slice": "slice-01",
+      "unblock": { "channel": "implTree", "owner": "developer", "to-a": "gate-real tree export" }
+    }
+  ]
+}

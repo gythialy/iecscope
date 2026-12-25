@@ -115,7 +115,7 @@ func (a *App) cotQuickBar(p palette, l i18n.Lang) {
 		if label == "" {
 			label = i18n.T(l, chip.k)
 		}
-		b := btn(label).Style(s.NoShrink(true), s.Height(26), s.PaddingX(6)).Tooltip(i18n.T(l, chip.k))
+		b := linkBtn(label).Style(s.NoShrink(true)).Tooltip(i18n.T(l, chip.k))
 		if a.filter.COT == v {
 			b = b.Style(s.Background(p.Accent), s.TextColor(p.OnAccent))
 		}
@@ -295,20 +295,22 @@ func (a *App) clearFilter() {
 // replayControls are the ledger's own file controls: a recording path, the speed
 // factor and the button that plays it. Replay needs no connection — the frames
 // come from the file and reach the ledger through the session's tap.
+//
+// The row carries no title of its own: it is drawn inside the file screen's
+// 回放 card, which names it (fileReplayCard).
 func (a *App) replayControls(p palette) {
 	l := a.language()
-	u.Text(i18n.T(l, i18n.ReplayTitle)).Style(
-		s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-	pathIn := u.TextInput(a.textCell(&a.replay.path, "replay.path"))
-	pathIn.Placeholder(i18n.T(l, i18n.ReplayPath))
-	pathIn.Style(s.Width(140), s.Height(28))
-	speedIn := u.TextInput(a.textCell(&a.replay.speed, "replay.speed"))
-	speedIn.Placeholder("1×")
-	speedIn.Style(s.Width(40), s.Height(28))
-	// A button placed straight in this column takes the column's whole width,
-	// which turns a two-word control into a bar. The row is what keeps it a
-	// button.
-	u.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
+	// One line, as the board draws it: the recording at the row's start, the
+	// speed beside it, the control that plays it at the end. A button placed
+	// straight in a column takes the column's whole width, which turns a
+	// two-word control into a bar; the row is what keeps it a button.
+	u.Row().Style(s.NoShrink(true), s.Gap(6), s.Align(s.Center)).Children(func() {
+		pathIn := u.TextInput(a.textCell(&a.replay.path, "replay.path"))
+		pathIn.Placeholder(i18n.T(l, i18n.ReplayPath))
+		pathIn.Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(28))
+		speedIn := u.TextInput(a.textCell(&a.replay.speed, "replay.speed"))
+		speedIn.Placeholder("1×")
+		speedIn.Style(s.Width(44), s.Height(28))
 		u.Show(func() bool { return a.replay.running() }, func() {
 			stop := btn(i18n.T(l, i18n.ActionStop)).Style(s.NoShrink(true))
 			stop.OnClick(func() { a.stopReplay() })

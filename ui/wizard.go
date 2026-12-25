@@ -292,7 +292,8 @@ func (a *App) wizardHeader(p palette, l i18n.Lang) {
 			}
 			names := a.stepKeysAt()
 			return observableText(l, ObsWizardSubtitle, n, len(wizardSteps), i18n.T(l, names[n-1]))
-		}).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		}).Description(ObsWizardSubtitle).
+			Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 	})
 	u.Row().Style(s.Width(s.Percent(100)), s.Gap(8), s.Align(s.Center)).Children(func() {
 		for i, key := range steps {
@@ -363,13 +364,12 @@ func (a *App) wizardRole(p palette, l i18n.Lang) {
 			a.wi.proto = instance.Proto104
 		}
 	})
-	name, note := i18n.WizardProto104, i18n.WizardProto104Note
+	name := i18n.WizardProto104
 	if a.wi.proto == instance.Proto101 {
-		name, note = i18n.WizardProto101, i18n.WizardProto101Note
+		name = i18n.WizardProto101
 	}
 	u.Column().Style(s.Gap(2)).Children(func() {
 		u.Text(i18n.T(l, name)).Style(s.FontSize(typeCaption), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text(i18n.T(l, note)).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 	})
 
 	if a.wi.role == instance.Master {
@@ -442,8 +442,6 @@ func (a *App) wizardCarrier(p palette, l i18n.Lang) {
 				s.Padding(10, 0, 0, 0)).Children(func() {
 				u.Text(i18n.T(l, i18n.WizardAccept)).Style(
 					s.FontSize(typeCaption), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(l, i18n.WizardAcceptHint)).Style(
-					s.FontSize(typeHint), s.TextColor(p.TextMuted))
 				well(p, fieldRadius, u.Row().Style(s.Padding(8, 10))).Children(func() {
 					u.Textf("K %d · W %d · T0 %s · T1 %s · T2 %s · T3 %s",
 						prof.K, prof.W, duration(prof.T0), duration(prof.T1),
@@ -507,7 +505,6 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 				s.SingleLine(true), s.Ellipsis("…")).Tooltip(dir)
 		})
 	})
-	u.Text(i18n.T(l, i18n.WizardDatasetHint)).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 
 	// The CSV import (F5.5, S8.5). A refusal lands in the same place a wrong
 	// number does, and it names the line: an operator with a 300-row file needs

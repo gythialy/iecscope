@@ -464,11 +464,31 @@ type App struct {
 	// sidebarSig is the sidebar's width: the divider drags it and the layout
 	// file remembers it (shell.go).
 	sidebarSig *u.Signal[float32]
+	// collapsedSig is the set of stations whose link subtree is folded; the
+	// layout file remembers it too (shell.go, S14.19/20).
+	collapsedSig *u.Signal[map[string]bool]
+	// sidebarRows are the instance rows the last rebuild made: the handles the
+	// keyboard walks the list by (S14.18) and the one the open instance is
+	// scrolled to (S14.22). sidebarRevealed is the instance last scrolled to.
+	sidebarRows     map[string]u.Element
+	sidebarRevealed string
 	// reveal, when set, is how 查看数据目录 opens a folder in a test: the
 	// runtime's own way is the fallback (sidebar.go).
 	reveal func(string)
 	// sidebarMenus is one row menu's open state, keyed by row.
 	sidebarMenus map[string]*u.Signal[bool]
+	// renaming is the instance whose row is edited in place (S14.23), renameText
+	// what its field holds and renameErr the refusal under the field (S14.29).
+	// Signals, because the rail is drawn from them: the field appears on the
+	// row the id names, and the refusal line while it stands.
+	renaming   *u.Signal[string]
+	renameText *u.Signal[string]
+	renameErr  *u.Signal[string]
+	// renameRefused is the name the manager last refused, so the rebuild a
+	// refusal causes does not put the same refusal to it twice; renameFocus is
+	// the instance whose field still has to take the keyboard.
+	renameRefused string
+	renameFocus   string
 	// layoutRoot is where the layout file lives; layoutWatched keeps the
 	// width watcher single, and layoutCancel stops a pending save.
 	layoutRoot    string
@@ -514,8 +534,14 @@ func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *
 		pausedSig: u.NewSignal(false), ds: newEditorForm(),
 		// Every field's refusal, made up front: the inputs beside them follow
 		// these cells, and a binding must find one, not make one.
-		errCells:     newWizardErrCells(),
-		armCell:      u.NewSignal(false),
+		errCells: newWizardErrCells(),
+		armCell:  u.NewSignal(false),
+		// The rail's in-place rename (S14.23–S14.29), made with the window: the
+		// first frame's rows read these, and a Show that read a nil cell on it
+		// would subscribe to nothing.
+		renaming:     u.NewSignal(""),
+		renameText:   u.NewSignal(""),
+		renameErr:    u.NewSignal(""),
 		copiedSig:    u.NewSignal(""),
 		ledgerPicked: u.NewSet[uint64](),
 		// The instance drawer's cell, made with the window: a Show that read a nil
@@ -978,6 +1004,13 @@ func (a *App) currentPhaseGen() uint64 {
 // window there is no queue: the snapshot is dropped rather than written
 // off-thread, because the first frame has nothing to show for an answer
 // nobody asked on screen yet.
+//
+// The ctx parameter is the capture, not the pre-1.0 view context: `go tool
+// mygo migrate-ui` reads a *u.Context parameter as the old view context and
+// takes it away, leaving u.Current() to run in the goroutine — which panics
+// there (ui.Current: a goroutine takes the context before it starts). Keep the
+// parameter; interrogateOn (view.go) and its caller in redundancy.go are the
+// same shape.
 func (a *App) setPhaseOn(ctx *u.Context, gen uint64, phase session.Phase, count int) {
 	a.reachedMu.Lock()
 	if a.reached == nil {
@@ -1136,6 +1169,13 @@ func (a *App) view() {
 				}
 			}
 			a.tick.Update(func(n int) int { return n + 1 })
+			// The view switch follows the pane, not a signal of its own: a
+			// pane moved by anything but a segment press (the 更多 menu, a row
+			// opening its view, a screen change) is brought to the switch
+			// here, on the frame, where a write is the frame's own and not a
+			// painter's. The pane is the truth; the cell is only what the
+			// segmented control reads.
+			a.viewCellSync()
 			return true
 		})
 		a.cellLoop = loop
@@ -1299,37 +1339,7 @@ func (a *App) workspace() {
 					// Only the pane is remade: the chrome above is made once, so
 					// a toolbar segment and a pane button both keep the press
 					// that chose them.
-					u.DynamicOn(func() string {
-						// The pane is the first half of the key and the only thing
-						// that decides which body runs; the second half is how
-						// often that body is remade. The ledger follows its own
-						// frames, because a table rebuilt on a counter loses the
-						// focus its keys need. The Commands pane follows its own
-						// data too (a pane remade every frame replaces the node a
-						// press landed on before the release, and the engine drops
-						// a click whose node went — mygo pointerUp: flagRemoved),
-						// and the rest follow the frame counter, which is how a v1
-						// app redraws data that is not a signal.
-						//
-						// Get for the pane: this body has to run when the switch
-						// chooses another one. Peek would draw the pane once and
-						// never again. The frame counter is Peeked — it is not a
-						// dependency, it is the clock the body is remade against,
-						// and it reaches the key through the pane's own Get.
-						if a.panel.Get() == panelLedger {
-							return fmt.Sprint(int(panelLedger), "/", a.paneKey())
-						}
-						// The width bucket is part of the key: panes that fold
-						// columns/rails at 1280 (objects, commands resident)
-						// must remake when the window crosses the breakpoint,
-						// not only when the frame counter moves. Get subscribes
-						// the memo to size; the bucket keeps remakes at the
-						// crossing instead of per-pixel.
-						if a.panel.Get() == panelCommands {
-							return fmt.Sprint(int(panelCommands), "/", a.cmdPaneKey(), "/", sizeBucket1280())
-						}
-						return fmt.Sprint(int(a.panel.Get()), "/", a.tick.Get(), "/", sizeBucket1280())
-					}, func(key string) {
+					u.DynamicOn(a.paneBodyKey, func(key string) {
 						switch a.panel.Peek() {
 						case panelConnect:
 							// 连接参数（F1.4）不再是全局设置页：它属于实例。
@@ -1382,8 +1392,6 @@ func (a *App) narrowInspectorCards(p palette, rows []ledger.Row) {
 			u.Column().Style(s.Padding(14, 14), s.Gap(4)).Children(func() {
 				u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(
 					s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 			return
 		}
@@ -1491,19 +1499,23 @@ func (a *App) topbar(p palette) {
 		// there is no width at which this row hides it — all three buttons
 		// are NoShrink and the spacer is the only flexing element.
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
-		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() {
+		// App.Theme (S31.1) reads the mode the button just committed: the
+		// value is a binding, so a press moves it without a rebuild.
+		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), ObsAppTheme, func() {
 			a.toggleTheme()
-		})
+		}).Value(func() string { return a.themeMode() })
 		// 骨架 §2: A topbar owns app.help. It says the manual is not
 		// written yet rather than opening nothing: a button that does
 		// nothing is worse than one that says so.
 		//
 		// 骨架 §2: help is visible at every width; the topbar row flexes the
 		// breadcrumb spacer before it ever crowds the four icon buttons out.
-		a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), func() {
+		a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), ObsAppHelp, func() {
 			a.notice = i18n.T(a.language(), i18n.HelpPending)
+			// The status bar that draws the notice was built before this press.
+			a.bump()
 		})
-		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
+		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), ObsAppSettings, func() {
 			a.openSettingsWindow()
 		})
 	})
@@ -1532,12 +1544,19 @@ func (a *App) breadcrumb(p palette, l i18n.Lang) {
 		b := crumbBtn(p, inst.Spec.Name, s.NoShrink(true),
 			s.Padding(4, 2), s.MinHeight(20))
 		b.Tooltip(observableText(l, ObsWorkspaceTopbar))
+		// The id rides the description as well as the tooltip: a step looks
+		// the return control up by its id, not by the words it draws.
+		b.Description(ObsWorkspaceTopbar)
 		b.OnClick(func() { a.screen.Set(screenInstances) })
 		u.Text("/").Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		// A function value: the tail follows the chosen connection (S14.3),
 		// which is a signal the chrome above does not rebuild on.
+		//
+		// App.Breadcrumb.Tail (S31.4) is this segment: the step reads the words
+		// it says, so the id rides the description and the text stays the text.
 		u.Text(func() string { return a.breadcrumbTail(l, inst) }).Style(
-			s.FontSize(typeLabel), s.TextColor(p.Text))
+			s.FontSize(typeLabel), s.TextColor(p.Text)).
+			Description(ObsAppBreadcrumbTail)
 	})
 }
 
@@ -1621,10 +1640,17 @@ func (a *App) connectionChip(p palette, state func() session.State) {
 }
 
 // iconButton is the canvas's 30px topbar control. Label names it for assistive
-// technology and Tooltip says the same thing on hover.
-func (a *App) iconButton(p palette, icon *u.SVG, name string, fn func()) {
+// technology and Tooltip says the same thing on hover. id is the flow's own name
+// for the control (S31's three entries) — it goes on the description rather than
+// the label, so nothing draws an id on screen. The element comes back so a
+// caller can give it the state the step reads (App.Theme's light/dark).
+func (a *App) iconButton(p palette, icon *u.SVG, name, id string, fn func()) u.Element {
 	b := toolbarButton(p, icon, name)
+	if id != "" {
+		b = b.Description(id)
+	}
 	b.OnClick(fn)
+	return b
 }
 
 // moreMenu holds the screens the canvas does not draw yet: builder, redundancy
@@ -1638,8 +1664,11 @@ func (a *App) moreMenu(p palette) {
 	// helper as its neighbours, so its width is the width it asks for.
 	parts := u.MenuBase(a.moreOpenCell())
 	toolbarTrigger(p, parts.Trigger, iconMore)
+	// Toolbar.More (S31.7) is this trigger: the step asks whether its menu is
+	// open, and the id rides the description beside the word it draws.
 	parts.Trigger.Label(i18n.T(l, i18n.ActionMore)).
-		Tooltip(i18n.T(l, i18n.ActionMore))
+		Tooltip(i18n.T(l, i18n.ActionMore)).
+		Description(ObsToolbarMore)
 	parts.Popup(func(panel u.Element) {
 		panel.Style(menuPanelStyle(p)...)
 		// Each entry clears the switch: these panes have no segment, and a
@@ -2114,19 +2143,6 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 	// the build rather than the other way round.
 	a.ledgerSel = indexOfSeq(rows, a.selSeq)
 
-	// An empty ledger still draws its columns: the header is how an operator
-	// knows which columns exist before the first frame arrives, and a table that
-	// hid them would look like a different pane.
-	if len(rows) == 0 {
-		u.Row().Style(s.Grow(1), s.Basis(0), s.Align(s.Start)).Children(func() {
-			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 24),
-				s.Gap(4)).Children(func() {
-				u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-			})
-		})
-	}
-
 	// v1's table takes the rows and a key: the frame's sequence is its identity,
 	// which is what keeps the choice on a row when a filter drops others.
 	placeOf := make(map[uint64]int, len(rows))
@@ -2172,6 +2188,24 @@ func (a *App) telegrams(p palette, rows []ledger.Row) {
 	if a.ledgerSel >= 0 && a.ledgerSel < len(rows) && rows[a.ledgerSel].Seq != before {
 		a.selSeq = rows[a.ledgerSel].Seq
 		a.focusRow = false
+	}
+
+	// An empty ledger still draws its columns: the header is how an operator
+	// knows which columns exist before the first frame arrives, and a table that
+	// hid them would look like a different pane.
+	//
+	// The line under the header is built AFTER the table, and that order is the
+	// whole of difference 3-2: it grows to fill what the pane has left, so a
+	// row that came first took the space above the table and pushed the header
+	// — the one thing a zero-row ledger still shows — down to the bottom of the
+	// pane, away from the filter bar it belongs under.
+	if len(rows) == 0 {
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Start)).Children(func() {
+			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 24),
+				s.Gap(4)).Children(func() {
+				u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			})
+		})
 	}
 }
 
@@ -2290,6 +2324,14 @@ func (a *App) statusReadout(l i18n.Lang) string {
 		i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity))
 }
 
+// statusStamp is the status bar's clock cell: the catalogue's word for the field
+// and the value it holds. The board draws UTC hh:mm:ss; this bar used to print
+// the label alone, which is difference 2-7 of real-app-diff-2026-12-25 — a
+// time-stamp field with no time in it.
+func statusStamp(l i18n.Lang, now time.Time) string {
+	return fmt.Sprintf("%s %s", i18n.T(l, i18n.StatusUTC), now.UTC().Format("15:04:05"))
+}
+
 func (a *App) status(p palette) {
 	l := a.language()
 
@@ -2298,10 +2340,13 @@ func (a *App) status(p palette) {
 	// repeated the toolbar (the endpoint), the sidebar (the instance) and the
 	// table (the totals) — a status bar is the one line that says the window is
 	// alive, and the board keeps it to six things.
+	//
+	// Status.Bar (S31.5) is this row: a group, so a step can ask about it, and
+	// read-only — no button inside it and no tab stop on it (骨架 §2 D 区).
 	statusBandRow(p,
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(10), s.Align(s.Center),
-	).Children(func() {
+	).Role(u.RoleContentInfo).Description(ObsStatusBar).Children(func() {
 		// 1. state: the pause chip while paused, the connection chip otherwise
 		// (S10.4 — ConnectionBar.State is the chip).
 		// The reason a connect died (S23.1): a certificate refusal is named
@@ -2386,8 +2431,12 @@ func (a *App) status(p palette) {
 		})
 		a.statusSep(p)
 
-		// 6. the clock: a readout with no setting behind it.
-		u.Text(i18n.T(l, i18n.StatusUTC)).Style(
+		// 6. the clock: a readout with no setting behind it. It prints the time
+		//    it is (2-7), and reads it off the frame so the value moves.
+		u.Text(func() string {
+			_ = a.tick.Get()
+			return statusStamp(l, time.Now())
+		}).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
 }
@@ -2583,6 +2632,58 @@ func (a *App) selCell() *u.Signal[uint64] {
 	return a.selSig
 }
 
+// paneBodyKey is what the whole pane body is remade on: which pane it is, the
+// width bucket that folds its columns, and the data that pane draws that no
+// handler wrote. It is deliberately NOT the frame counter.
+//
+// A pane remade every frame replaces the node a press landed on before the
+// press is released, and the engine drops a click whose node went (mygo
+// pointerUp: flagRemoved). That is what the pane body's controls did on the
+// real machine: the toolbar, the sidebar and the view tabs — made once, outside
+// this boundary — answered a press, and nothing in the pane body did, while a
+// Tester's Click (down and up in one go, no frame between) passed. The frame
+// counter is still read, once, because a key function has to run again on every
+// frame to see a plain field move; a key read again that prints the same
+// remakes nothing.
+//
+// Each pane names the state it draws that moves without a bump: the ledger's
+// own frames, the Commands pane's send, the objects table's rows, the file
+// pane's transfers. What moves *into* a control — a point's value, a transfer's
+// progress — is read in place by that control instead (objectRow,
+// inspectorReadoutLive), so a value that ticks ten times a second does not
+// rebuild the buttons beside it.
+func (a *App) paneBodyKey() string {
+	// Read so this key is recomputed every frame, as paneKey does. Get for the
+	// pane: this body has to run when the switch chooses another one; Peek
+	// would draw the pane once and never again. The width bucket is part of the
+	// key: panes that fold columns or rails at 1280 must remake when the window
+	// crosses the breakpoint, not per pixel.
+	_ = a.tick.Get()
+	switch pane := a.panel.Get(); pane {
+	case panelLedger:
+		return fmt.Sprint(int(pane), "/", a.paneKey())
+	case panelCommands:
+		return fmt.Sprint(int(pane), "/", a.cmdPaneKey(), "/", sizeBucket1280())
+	case panelObjects:
+		return fmt.Sprint(int(pane), "/", a.objectsBodyKey(), "/", sizeBucket1280())
+	case panelFiles:
+		return fmt.Sprint(int(pane), "/", a.filesBodyKey())
+	case panelLogs:
+		return fmt.Sprint(int(pane), "/", a.logsBodyKey())
+	case panelOverview, panelConnect:
+		return fmt.Sprint(int(pane), "/", a.overviewBodyKey())
+	case panelDetail:
+		return fmt.Sprint(int(pane), "/", a.detailBodyKey())
+	case panelRedundancy:
+		return fmt.Sprint(int(pane), "/", a.redundancyBodyKey())
+	case panelSimulation:
+		return fmt.Sprint(int(pane), "/", a.simulationBodyKey())
+	case panelBuilder:
+		return fmt.Sprint(int(pane), "/", a.builderBodyKey(), "/", sizeBucket1280())
+	}
+	return fmt.Sprint(int(a.panel.Peek()), "/", sizeBucket1280())
+}
+
 // paneKey is what the open pane is remade on. A pane shows state the window does
 // not own as signals — a session's phase, the points a station answered, the
 // ledger as it fills — so the key folds that state into one string. It is NOT the
@@ -2607,9 +2708,8 @@ func (a *App) paneKey() string {
 // moves on its own, and NOT the frame counter. A pane remade every frame
 // replaces the node a press landed on before that press is released, and the
 // engine drops a click whose node went (mygo pointerUp: flagRemoved) — which
-// is what made the Counters fold button unclickable on the real machine.
-// Every other pane still follows the frame counter; that is the debt this
-// fixes one pane of, and the reason the fix is this narrow.
+// is what made the Counters fold button unclickable on the real machine. It is
+// one arm of paneBodyKey, which now gives every pane a key of its own.
 func (a *App) cmdPaneKey() string {
 	// Read so this key is recomputed every frame, as paneKey does: the
 	// session's state and the send's are plain fields, and only a re-read

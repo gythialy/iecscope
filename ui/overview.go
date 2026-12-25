@@ -38,16 +38,14 @@ func (a *App) overviewPanel(p palette) {
 		u.Row().Style(s.Width(s.Percent(100)), s.Align(s.Start), s.Gap(10)).
 			Children(func() {
 				u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(2)).Children(func() {
-					u.Text(fmt.Sprintf("%s · %s %s", inst.Spec.Name,
-						inst.Spec.Proto, a.roleWord(l, inst.Spec.Role))).Style(
+					u.Textf("%s · %s %s", inst.Spec.Name,
+						inst.Spec.Proto, a.roleWord(l, inst.Spec.Role)).Style(
 						s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 					u.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 						pill(i18n.T(l, i18n.OverviewReadOnly), pillStyle{
 							Ink: p.TextMuted, BG: p.Pressed, Height: 18, PadX: 6,
 							Radius: 4, Font: typeHint,
 						})
-						u.Text(i18n.T(l, i18n.OverviewReadOnlyHint)).Style(
-							s.FontSize(typeHint), s.TextColor(p.TextMuted))
 					})
 				})
 				edit := btn(i18n.T(l, i18n.ActionModify)).Style(s.NoShrink(true))
@@ -58,7 +56,7 @@ func (a *App) overviewPanel(p palette) {
 		// run: the board groups them that way, and a group caption on every
 		// three rows made the card look like three cards.
 		a.overviewCard(p, func() {
-			a.overviewRow(p, l, i18n.FieldRunState, a.runStateLine(l, inst))
+			a.runStateRow(p, l, inst)
 			a.overviewRowTrailing(p, l, i18n.FieldLinksOnline, a.linksLine(l, inst),
 				mastersLine(l, inst.Masters))
 			// The board's row is 监听端口 with the port alone; the full endpoint
@@ -106,11 +104,15 @@ func (a *App) roleWord(l i18n.Lang, role instance.Role) string {
 
 // overviewCard is one card of readings: no caption of its own, because the
 // board's card is one group and its captions are section titles outside it.
+//
+// The card has no padding of its own and no gap between rows (difference 2-4):
+// the board draws .kv as the card's own row — padding 11 16 and a 1px hairline
+// under it, edge to edge — so an eight-row card lands on 8 × 40 = 320. The
+// card is the same surface card as every other one in the window.
 func (a *App) overviewCard(p palette, rows func()) {
 	u.Column().Style(
-		s.Width(s.Percent(100)), s.Padding(14, 16), s.Gap(8),
-		s.Background(p.Panel), s.Radius(cardRadius),
-		s.BorderWidth(1), s.BorderColor(p.Hairline),
+		s.Width(s.Percent(100)), s.Background(p.Panel),
+		s.Radius(cardRadius), s.BorderWidth(1), s.BorderColor(p.Hairline),
 	).Children(rows)
 }
 
@@ -118,6 +120,17 @@ func (a *App) overviewCard(p palette, rows func()) {
 // line up down the card.
 func (a *App) overviewRow(p palette, l i18n.Lang, label i18n.Key, value string) {
 	a.overviewRowText(p, i18n.T(l, label), value)
+}
+
+// runStateRow is the 运行状态 row. Its duration ticks on its own, so the value is
+// a binding on the frame counter: keeping it in overviewBodyKey remade the pane
+// body every second, which replaces the node a press landed on and drops the
+// click (see overviewBodyKey).
+func (a *App) runStateRow(p palette, l i18n.Lang, inst *instance.Instance) {
+	a.overviewRowTrailingText(p, i18n.T(l, i18n.FieldRunState), func() string {
+		_ = a.tick.Get()
+		return a.runStateLine(l, inst)
+	}, "")
 }
 
 // overviewRowText is overviewRow for a label that is not in the catalogue.
@@ -131,16 +144,26 @@ func (a *App) overviewRowTrailing(p palette, l i18n.Lang, label i18n.Key, value,
 	a.overviewRowTrailingText(p, i18n.T(l, label), value, trailing)
 }
 
-func (a *App) overviewRowTrailingText(p palette, label, value, trailing string) {
-	u.Row().Style(s.Width(s.Percent(100)), s.Gap(16), s.Align(s.Center)).Children(func() {
+func (a *App) overviewRowTrailingText[V u.StringValue](p palette, label string, value V, trailing string) {
+	// The board's .kv: the label column is kvLabelWidth, the value takes the
+	// rest of the line — monospaced, so the readings line up down the card —
+	// and the second reading, when there is one, sits at the card's other edge.
+	// The 1px hairline under the row separates it from the next; it is a border
+	// on the row, never a sunken fill (difference 2-4).
+	u.Row().Style(
+		s.Width(s.Percent(100)), s.Height(kvRowHeight), s.NoShrink(true),
+		s.Padding(0, 16), s.Gap(14), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.Hairline),
+	).Children(func() {
 		u.Text(label).Style(
-			s.Width(overviewLabelW), s.NoShrink(true),
-			s.FontSize(typeData), s.TextColor(p.TextMuted))
+			s.Width(kvLabelWidth), s.NoShrink(true),
+			s.FontSize(typeData), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
 		u.Text(value).Style(
-			s.FontSize(typeData), s.TextColor(p.Text),
+			s.Grow(1), s.Basis(0), s.MinWidth(0),
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),
 			s.SingleLine(true), s.Ellipsis("…"))
 		if trailing != "" {
-			u.Row().Style(s.Grow(1), s.Basis(0))
 			u.Text(trailing).Style(
 				s.NoShrink(true), s.FontSize(typeData), s.TextColor(p.TextMuted))
 		}
@@ -194,10 +217,6 @@ func (a *App) instanceTraffic(id string) (tx, rx uint64, ok bool) {
 	}
 	return 0, 0, false
 }
-
-// overviewLabelW is the label column: wide enough for the longest field name at
-// the body size.
-const overviewLabelW = 140
 
 // The overview's twelve values.
 //

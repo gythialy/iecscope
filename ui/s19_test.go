@@ -346,6 +346,67 @@ func TestFilterByCaAndIoa(t *testing.T) {
 	}
 }
 
+// cscna1COT is cscna1 with the cause of transmission the caller asks for. The
+// shared helper's frame is an activation (6); the quick pick's 7 is a
+// confirmation, which is the byte the COT filter reads off the frame.
+func cscna1COT(ioa uint32, cot iec.COT) []byte {
+	pdu := cscna1(ioa)
+	pdu[8] = byte(cot)
+	return pdu
+}
+
+// TestCotQuickPickFiltersTheLedger is S19.7: the COT quick pick on the filter
+// bar is the same criterion the advanced dialog edits — one filter.COT, one
+// hit count — so a press on "7" narrows the ledger to the confirmations and
+// the count says how many passed, and "全部" puts the whole ledger back.
+func TestCotQuickPickFiltersTheLedger(t *testing.T) {
+	a, tt := ledgerApp(t, 64)
+	at := time.Date(2026, 12, 1, 10, 24, 30, 0, time.UTC)
+	for i := 1; i <= 10; i++ {
+		// Three of the ten answer a confirmation (COT 7), the other seven are
+		// activations (COT 6): the pick has to tell them apart.
+		cot := iec.COTActivation
+		if i <= 3 {
+			cot = iec.COTActivationConfirm
+		}
+		a.Rows.Append(ledger.Row{
+			Seq: uint64(i), At: at.Add(time.Duration(i) * time.Second),
+			Dir: ledger.Rx, Type: "C_SC_NA_1", CA: "1", IOA: "5001",
+			Length: 16, Summary: "合", Raw: cscna1COT(5001, cot),
+		})
+	}
+	tt.Frame()
+	if got := a.Rows.Visible(); got != 10 {
+		t.Fatalf("the ledger shows %d rows before the pick, want 10", got)
+	}
+
+	// The quick pick's own button, by the word it shows.
+	if err := tt.Click("7"); err != nil {
+		t.Fatalf("click the COT quick pick 7: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+	info, ok := accessByDescription(t, tt, ObsFilterHitCount)
+	if !ok {
+		t.Fatalf("no hit count announced %s:\n%s", ObsFilterHitCount, strings.Join(tt.Texts(), "\n"))
+	}
+	if want := i18n.Tf(i18n.Default, i18n.FilterHits, 3, 10); info.Name != want {
+		t.Fatalf("%s reads %q, want %q", ObsFilterHitCount, info.Name, want)
+	}
+
+	// 「全部」 is the resting pick: the same field, cleared, puts every row back.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.FilterAny)); err != nil {
+		t.Fatalf("click the COT quick pick 全部: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	tt.Frame()
+	info, ok = accessByDescription(t, tt, ObsFilterHitCount)
+	if !ok {
+		t.Fatalf("no hit count announced %s after 全部:\n%s", ObsFilterHitCount, strings.Join(tt.Texts(), "\n"))
+	}
+	if want := i18n.Tf(i18n.Default, i18n.FilterHits, 10, 10); info.Name != want {
+		t.Fatalf("%s reads %q after 全部, want %q", ObsFilterHitCount, info.Name, want)
+	}
+}
+
 // TestLedgerCeilingDropsOldest is S19.5: past the ceiling the oldest frames go,
 // the newest stay, and the dropped count is the difference.
 func TestLedgerCeilingDropsOldest(t *testing.T) {

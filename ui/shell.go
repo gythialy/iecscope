@@ -9,6 +9,7 @@ package ui
 // signal it moves is the value the layout file remembers (S14.12/13, F9.3).
 
 import (
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -50,18 +51,79 @@ func (a *App) sidebarWidthCell() *u.Signal[float32] {
 // sidebarActualWidth is the width the sidebar draws at.
 func (a *App) sidebarActualWidth() float32 { return a.sidebarWidthCell().Peek() }
 
-// loadLayout reads the remembered width, if the window has a configuration
-// directory. A missing or malformed file is the default (F9.3).
+// loadLayout reads the remembered width and folds, if the window has a
+// configuration directory. A missing or malformed file is the default (F9.3).
 func (a *App) loadLayout() {
 	if a.Sets == nil || a.Sets.Root() == "" {
 		return
 	}
 	a.layoutRoot = a.Sets.Root()
-	a.sidebarWidthCell().Set(config.LoadLayout(a.layoutRoot).SidebarWidth)
+	l := config.LoadLayout(a.layoutRoot)
+	a.sidebarWidthCell().Set(l.SidebarWidth)
+	folded := map[string]bool{}
+	for _, id := range l.CollapsedInstances {
+		folded[id] = true
+	}
+	a.collapsedCell().Set(folded)
 }
 
-// watchLayout writes the width down once it settles. It is made once, from the
-// view, because a Watch is an effect and a second one would write twice.
+// collapsedCell is the set of stations whose link subtree is folded: a signal
+// because the twist that folds one has to redraw the list, and because the
+// layout file remembers it (S14.19/20) — the rail opens the way it was left.
+func (a *App) collapsedCell() *u.Signal[map[string]bool] {
+	if a.collapsedSig == nil {
+		// A map is not comparable, so nil equality: every Set wakes it.
+		a.collapsedSig = u.NewSignalFunc(map[string]bool{}, nil)
+	}
+	return a.collapsedSig
+}
+
+// collapseInstance folds or unfolds one station's link subtree (S14.19/20).
+func (a *App) collapseInstance(id string) {
+	next := map[string]bool{}
+	for k, v := range a.collapsedCell().Peek() {
+		next[k] = v
+	}
+	if next[id] {
+		delete(next, id)
+	} else {
+		next[id] = true
+	}
+	a.collapsedCell().Set(next)
+}
+
+// collapsedKey is the folds as one comparable value, for the watcher that
+// writes them down: a Watch compares its value, and a map is not comparable.
+func (a *App) collapsedKey() string {
+	folded := a.collapsedCell().Get()
+	ids := make([]string, 0, len(folded))
+	for id, on := range folded {
+		if on {
+			ids = append(ids, id)
+		}
+	}
+	return strings.Join(config.NormalizedIDs(ids), ",")
+}
+
+// layout is what the window remembers: the rail's width and the folds it was
+// left in.
+func (a *App) layout() config.Layout {
+	folded := a.collapsedCell().Peek()
+	ids := make([]string, 0, len(folded))
+	for id, on := range folded {
+		if on {
+			ids = append(ids, id)
+		}
+	}
+	return config.Layout{
+		SidebarWidth:       a.sidebarActualWidth(),
+		CollapsedInstances: config.NormalizedIDs(ids),
+	}
+}
+
+// watchLayout writes the width and the folds down once they settle. It is made
+// once, from the view, because a Watch is an effect and a second one would
+// write twice.
 func (a *App) watchLayout() {
 	if a.layoutWatched || a.layoutRoot == "" {
 		return
@@ -70,14 +132,22 @@ func (a *App) watchLayout() {
 	u.Watch(func() float32 { return a.sidebarWidthCell().Get() },
 		func(w, prev float32) {
 			if w != prev {
-				a.saveLayoutLater(w)
+				a.saveLayoutLater()
+			}
+		})
+	// The folds are remembered the same way (S14.19): one watcher over the set
+	// as a written key, because the set itself cannot be compared.
+	u.Watch(func() string { return a.collapsedKey() },
+		func(key, prev string) {
+			if key != prev {
+				a.saveLayoutLater()
 			}
 		})
 }
 
-// saveLayoutLater writes the layout after the width has stayed put for
+// saveLayoutLater writes the layout after it has stayed put for
 // layoutSaveDelay, on the window's clock so a test can advance it.
-func (a *App) saveLayoutLater(w float32) {
+func (a *App) saveLayoutLater() {
 	c := u.Current()
 	if c == nil {
 		return
@@ -87,6 +157,6 @@ func (a *App) saveLayoutLater(w float32) {
 	}
 	a.layoutCancel = c.After(layoutSaveDelay, func() {
 		a.layoutCancel = nil
-		_ = config.SaveLayout(a.layoutRoot, config.Layout{SidebarWidth: w})
+		_ = config.SaveLayout(a.layoutRoot, a.layout())
 	})
 }

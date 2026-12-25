@@ -60,6 +60,7 @@ func TestContractGeometry(t *testing.T) {
 		{"statusHeight", statusHeight, 28},
 		{"rowHeight", rowHeight, 30},
 		{"headerHeight", headerHeight, 28},
+		{"paneTitleHeight", paneTitleHeight, 36},
 		{"rowBar", rowBar, 3},
 		{"tabHeight", tabHeight, 30},
 		{"segHeight", segHeight, 28},
@@ -70,6 +71,8 @@ func TestContractGeometry(t *testing.T) {
 		{"inspectorWide", inspectorWide, 388},
 		{"cardRadius", cardRadius, 12},
 		{"fieldRadius", fieldRadius, 8},
+		{"kvRowHeight", kvRowHeight, 40},
+		{"kvLabelWidth", kvLabelWidth, 150},
 		{"btnHeight", btnHeight, 30},
 		{"btnPadX", btnPadX, 12},
 		{"btnRadius", btnRadius, 6},
@@ -80,6 +83,7 @@ func TestContractGeometry(t *testing.T) {
 		{"tableRowHeight", tableRowHeight, 24},
 		{"sidebarMin", sidebarMin, 200},
 		{"sidebarMax", sidebarMax, 400},
+		{"connRowsShown", connRowsShown, 3},
 		{"residentWide", residentWide, 388},
 		{"settingsWindowW", settingsWindowW, 760},
 		{"winBarHeight", winBarHeight, 38},
@@ -90,6 +94,9 @@ func TestContractGeometry(t *testing.T) {
 		{"settingsWindowH", settingsWindowH, 700},
 		{"InstanceSettingsDrawerWidth", InstanceSettingsDrawerWidth, 480},
 		{"segMinWidth", segMinWidth, 64},
+		{"iconBtnHeight", iconBtnHeight, 26},
+		{"sidebarActionSize", sidebarActionSize, 22},
+		{"linkBtnHeight", linkBtnHeight, 26},
 	}
 	for _, c := range cases {
 		if c.got != c.want {

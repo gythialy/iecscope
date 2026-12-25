@@ -1,0 +1,14 @@
+{
+  "name": "E5: tier B fail-sample not null",
+  "expect": { "exit": 1, "ruleId": 905, "reason": "fail-sample-not-null" },
+  "rules": [
+    {
+      "id": 905,
+      "tier": "B",
+      "runner": "macos",
+      "slice": "slice-01",
+      "fail-sample": "node -e \"process.exit(1)\"",
+      "unblock": { "channel": "implTree", "owner": "developer", "to-a": "gate-real tree export" }
+    }
+  ]
+}

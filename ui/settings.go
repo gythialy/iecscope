@@ -42,7 +42,6 @@ func (a *App) settingsPane(p palette) {
 		u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100)), s.Gap(10),
 			s.Align(s.Baseline)).Children(func() {
 			u.Text(i18n.T(l, i18n.PageSettings)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.PageSettingsHint)).Style(s.FontSize(typeData), s.TextColor(p.TextMuted))
 		})
 
 		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
@@ -435,13 +434,13 @@ func asideCard(p palette, title string, body func()) {
 func (a *App) asideStatuses(p palette, l i18n.Lang) {
 	asideCard(p, i18n.T(l, i18n.AsideStatusTitle), func() {
 		statusRef(p, i18n.T(l, i18n.MCPListening), p.OkBG, p.OkInk, true,
-			i18n.T(l, i18n.AsideOkBody), i18n.T(l, i18n.AsideOkNote), false)
+			i18n.T(l, i18n.AsideOkBody), "", false)
 		statusRef(p, i18n.T(l, i18n.MCPPortTaken), p.ErrBG, p.ErrInk, false,
-			i18n.T(l, i18n.AsidePortBody), i18n.T(l, i18n.AsidePortNote), false)
+			i18n.T(l, i18n.AsidePortBody), "", false)
 		statusRef(p, i18n.T(l, i18n.MCPTokenBad), p.ErrBG, p.ErrInk, false,
-			i18n.T(l, i18n.AsideTokenBody), i18n.T(l, i18n.AsideTokenNote), false)
+			i18n.T(l, i18n.AsideTokenBody), "", false)
 		statusRef(p, i18n.T(l, i18n.MCPControlOn), p.WarnBG, p.WarnInk, false,
-			i18n.T(l, i18n.AsideCtrlBody), i18n.T(l, i18n.AsideCtrlNote), true)
+			i18n.T(l, i18n.AsideCtrlBody), "", true)
 	})
 }
 
@@ -456,7 +455,9 @@ func statusRef(p palette, chip string, bg, ink s.Color, dot bool, body, note str
 		statusChip(chip, bg, ink, dot)
 		u.Column().Style(s.Grow(1), s.Basis(0), s.Gap(2)).Children(func() {
 			u.Text(body).Style(s.FontSize(typeData), s.TextColor(p.Text))
-			u.Text(note).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
+			if note != "" {
+				u.Text(note).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
+			}
 		})
 	})
 }
@@ -465,8 +466,6 @@ func (a *App) asideLinks(p palette, l i18n.Lang) {
 	asideCard(p, i18n.T(l, i18n.AsideLinksTitle), func() {
 		kvAside(p, i18n.T(l, i18n.AsideWindowLink), i18n.T(l, i18n.AsideWindowBody))
 		kvAside(p, i18n.T(l, i18n.AsideAgentLink), i18n.T(l, i18n.AsideAgentBody))
-		u.Text(i18n.T(l, i18n.AsideLinksNote)).Style(
-			s.FontSize(typeHint), s.TextColor(p.TextMuted), s.Padding(4, 0))
 	})
 }
 
@@ -495,8 +494,6 @@ func (a *App) asideConfig(p palette, l i18n.Lang) {
 			u.Text(a.configDir()).Style(
 				s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		})
-		u.Text(i18n.T(l, i18n.AsideConfigNote)).Style(
-			s.FontSize(typeHint), s.TextColor(p.TextMuted), s.Padding(6, 0, 0, 0))
 	})
 }
 

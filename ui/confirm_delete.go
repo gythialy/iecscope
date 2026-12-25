@@ -85,8 +85,12 @@ func (a *App) deleteDialog(p palette) {
 	u.DialogBase(open, func(_, panel u.Element) {
 		dialogPanel(p, panel, s.Width(deleteDialogW),
 			s.Padding(20), s.Gap(14)).Children(func() {
+			// InstanceDelete.Confirm (S14.38) is this dialog's own title: the
+			// words are the accessible name and the id rides beside them, so a
+			// step asks whether the confirmation is up by the id it was given.
 			u.Text(i18n.T(l, i18n.DeleteConfirmTitle)).Style(s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text)).
-				Label(observableText(l, ObsInstanceDeleteConfirm))
+				Label(observableText(l, ObsInstanceDeleteConfirm)).
+				Description(ObsInstanceDeleteConfirm)
 			u.Text(body).Style(s.FontSize(typeData), s.TextColor(p.TextMuted))
 			u.Row().Style(s.Width(s.Percent(100)), s.Justify(s.End), s.Gap(8)).Children(func() {
 				// 取消 takes the initial focus: the safe answer is the one a

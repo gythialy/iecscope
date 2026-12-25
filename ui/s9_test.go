@@ -60,19 +60,11 @@ func TestCreateNotBlockedByCount(t *testing.T) {
 // a test about the manager's door has to say which one it means.
 func accessRightOf(t *testing.T, tt *u.Tester, name string, x float32) (accessInfo, bool) {
 	t.Helper()
-	for _, n := range tt.Access().Nodes {
-		if n.Label != name || float32(n.Bounds.X) <= x {
+	for _, n := range tt.AccessAll() {
+		if n.Name != name || n.UnclippedBounds.X <= x {
 			continue
 		}
-		return accessInfo{
-			Label: n.Label, Value: n.Value, Description: n.Description,
-			Bounds: u.Rect{
-				X: float32(n.Bounds.X), Y: float32(n.Bounds.Y),
-				W: float32(n.Bounds.W), H: float32(n.Bounds.H),
-			},
-			Disabled: uint32(n.States)&stateDisabled != 0,
-			Checked:  uint32(n.States)&stateChecked != 0,
-		}, true
+		return readAccess(n), true
 	}
 	return accessInfo{}, false
 }

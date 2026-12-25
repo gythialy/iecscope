@@ -1,0 +1,14 @@
+{
+  "name": "E3: tier B unblock missing one element",
+  "expect": { "exit": 1, "ruleId": 903, "reason": "unblock-incomplete" },
+  "rules": [
+    {
+      "id": 903,
+      "tier": "B",
+      "runner": "macos",
+      "slice": "slice-01",
+      "fail-sample": null,
+      "unblock": { "channel": "implTree", "owner": "developer" }
+    }
+  ]
+}

@@ -56,7 +56,6 @@ const (
 
 	// Agent access (F11.13).
 	AgentAccess    Key = "agent.access"
-	AgentHintOff   Key = "agent.hintOff"
 	AgentHintOn    Key = "agent.hintOn"
 	FieldMCPAddr   Key = "agent.addr"
 	FieldMCPToken  Key = "agent.token"
@@ -68,7 +67,6 @@ const (
 	TokenDesc      Key = "agent.tokenDesc"
 	ControlDesc    Key = "agent.controlDesc"
 	StatusDesc     Key = "agent.statusDesc"
-	MCPAddrHint    Key = "agent.addrHint"
 	MCPListening   Key = "agent.listening"
 	MCPClients     Key = "agent.clients"
 	MCPNoClients   Key = "agent.noClients"
@@ -193,8 +191,8 @@ const (
 
 	SettingsHintNetwork    Key = "settings.hint.network"
 	SettingsHintData       Key = "settings.hint.data"
-	SettingsHintRecords    Key = "settings.hint.records"
 	SettingsHintAppearance Key = "settings.hint.appearance"
+	SettingsHintRecords    Key = "settings.hint.records"
 	SettingsHintAgent      Key = "settings.hint.agent"
 
 	SettingsMasterCeiling    Key = "settings.masterCeiling"
@@ -213,7 +211,6 @@ const (
 	SettingsDataRoot        Key = "settings.dataRoot"
 	SettingsDataRootWhy     Key = "settings.dataRoot.why"
 	SettingsLedgerCap       Key = "settings.ledgerCap"
-	SettingsLedgerCapWhy    Key = "settings.ledgerCap.why"
 
 	SettingsAutoRecord    Key = "settings.autoRecord"
 	SettingsAutoRecordWhy Key = "settings.autoRecord.why"
@@ -222,10 +219,8 @@ const (
 	SettingsCSVBOM        Key = "settings.csvBOM"
 	SettingsCSVBOMWhy     Key = "settings.csvBOM.why"
 
-	SettingsTheme       Key = "settings.theme"
-	SettingsThemeWhy    Key = "settings.theme.why"
-	SettingsLanguage    Key = "settings.language"
-	SettingsLanguageWhy Key = "settings.language.why"
+	SettingsTheme    Key = "settings.theme"
+	SettingsLanguage Key = "settings.language"
 
 	// The app's own log (F9.8): the newest refusal and the rotation's state.
 	// The refusal's wording is the protocol's, so the same line is shown,
@@ -239,7 +234,6 @@ const (
 	SettingsAgentEndpoint    Key = "settings.agentEndpoint"
 	SettingsAgentEndpointWhy Key = "settings.agentEndpoint.why"
 	SettingsAgentToken       Key = "settings.agentToken"
-	SettingsAgentTokenWhy    Key = "settings.agentToken.why"
 	SettingsAgentCommands    Key = "settings.agentCommands"
 	SettingsAgentCommandsWhy Key = "settings.agentCommands.why"
 
@@ -271,6 +265,15 @@ const (
 	SidebarMasterRow  Key = "sidebar.masterRow"
 	SidebarMasterMore Key = "sidebar.masterMore"
 	SidebarMasterLess Key = "sidebar.masterLess"
+	// The row's twist: what a station folds its links with (S14.19/20). The
+	// words are the control's own name, so a screen reader says what the arrow
+	// does rather than reading a glyph.
+	SidebarMasterFold   Key = "sidebar.masterFold"
+	SidebarMasterUnfold Key = "sidebar.masterUnfold"
+	// SidebarRenameDuplicate is the line under the row's in-place rename field
+	// when the manager refuses the name as taken (S14.29, F12.1: refused in
+	// place, no automatic suffix).
+	SidebarRenameDuplicate Key = "sidebar.renameDuplicate"
 	// The sidebar's connection rows and their menu.
 	SidebarConnSwitch     Key = "sidebar.connSwitch"
 	SidebarConnDisconnect Key = "sidebar.connDisconnect"
@@ -338,7 +341,6 @@ const (
 	ActionModify         Key = "action.modify"
 	ActionForcePoint     Key = "action.forcePoint"
 	ActionReleaseForce   Key = "action.releaseForce"
-	ForceHint            Key = "action.forceHint"
 	ActionSending        Key = "action.sending"
 	ActionMoreActions    Key = "action.moreActions"
 	ActionSent           Key = "action.sent"
@@ -397,12 +399,9 @@ const (
 	StateDegraded   Key = "state.degraded"
 
 	// Empty states and the line under them.
-	EmptyLedger      Key = "empty.ledger"
-	EmptyObjects     Key = "empty.objects"
-	EmptyResults     Key = "empty.results"
-	EmptyLedgerHint  Key = "empty.ledgerHint"
-	EmptyObjectsHint Key = "empty.objectsHint"
-	EmptyResultsHint Key = "empty.resultsHint"
+	EmptyLedger  Key = "empty.ledger"
+	EmptyObjects Key = "empty.objects"
+	EmptyResults Key = "empty.results"
 
 	// Command outcomes.
 	ResultSucceeded Key = "result.succeeded"
@@ -467,7 +466,6 @@ const (
 	ComparePickOne   Key = "compare.pickOne"
 	ActionCompare    Key = "action.compare"
 	CompareTitle     Key = "compare.title"
-	DetailStampNote  Key = "detail.stampNote"
 
 	// The ledger's filter bar.
 	FilterTitle         Key = "filter.title"
@@ -573,7 +571,6 @@ const (
 	OverviewUptime       Key = "overview.uptime"
 	OverviewLastStart    Key = "overview.lastStart"
 	OverviewReadOnly     Key = "overview.readOnly"
-	OverviewReadOnlyHint Key = "overview.readOnlyHint"
 	OverviewTLSOff       Key = "overview.tlsOff"
 	OverviewTLSOn        Key = "overview.tlsOn"
 	OverviewPointsTotal  Key = "overview.pointsTotal"
@@ -675,50 +672,41 @@ const (
 	CmdQualifierShort Key = "cmd.qualifierShort"
 	CmdTimeoutT1      Key = "cmd.timeoutT1"
 	// CmdCopyFrame is the board's 复制报文.
-	CmdCopyFrame      Key = "cmd.copyFrame"
-	CmdSBEHint        Key = "cmd.sbeHint"
-	CmdSBEOn          Key = "cmd.sbeOn"
-	CmdSBEOff         Key = "cmd.sbeOff"
-	CounterTitle      Key = "counter.title"
-	CounterGroup      Key = "counter.group"
-	CounterGeneral    Key = "counter.general"
-	CounterFreeze     Key = "counter.freeze"
-	CounterReset      Key = "counter.reset"
-	CounterFreezeNote Key = "counter.freezeNote"
-	CounterMore       Key = "counter.more"
-	NoticeCounters    Key = "notice.counters"
-	ParamTitle        Key = "param.title"
-	ParamReadHint     Key = "param.readHint"
-	ParamNormalized   Key = "param.normalizedHint"
-	ParamFloat        Key = "param.float"
-	ResultsTitle      Key = "results.title"
-	ResultsCount      Key = "results.count"
-	ResultsNote       Key = "results.note"
-	NoticeRead        Key = "notice.read"
-	NoticeParam       Key = "notice.param"
-	ValueOn           Key = "value.on"
-	ValueOff          Key = "value.off"
+	CmdCopyFrame    Key = "cmd.copyFrame"
+	CmdSBEHint      Key = "cmd.sbeHint"
+	CmdSBEOn        Key = "cmd.sbeOn"
+	CmdSBEOff       Key = "cmd.sbeOff"
+	CounterTitle    Key = "counter.title"
+	CounterGroup    Key = "counter.group"
+	CounterGeneral  Key = "counter.general"
+	CounterFreeze   Key = "counter.freeze"
+	CounterReset    Key = "counter.reset"
+	CounterMore     Key = "counter.more"
+	NoticeCounters  Key = "notice.counters"
+	ParamTitle      Key = "param.title"
+	ParamNormalized Key = "param.normalizedHint"
+	ParamFloat      Key = "param.float"
+	ResultsTitle    Key = "results.title"
+	ResultsCount    Key = "results.count"
+	ResultsNote     Key = "results.note"
+	NoticeRead      Key = "notice.read"
+	NoticeParam     Key = "notice.param"
+	ValueOn         Key = "value.on"
+	ValueOff        Key = "value.off"
 
 	// The frame builder pane.
 	BuilderTitle         Key = "builder.title"
 	BuilderCount         Key = "builder.count"
-	BuilderHint          Key = "builder.hint"
 	BuilderHex           Key = "builder.hex"
-	BuilderHexHint       Key = "builder.hexHint"
 	BuilderPreview       Key = "builder.preview"
-	BuilderSendHint      Key = "builder.sendHint"
 	BuilderDescriptor    Key = "builder.descriptor"
-	BuilderDescHint      Key = "builder.descriptorHint"
 	BuilderTypeRow       Key = "builder.typeRow"
 	BuilderNoTypes       Key = "builder.noTypes"
 	NoticeTypeRegistered Key = "notice.typeRegistered"
 	NoticeJSONFormatted  Key = "notice.jsonFormatted"
 	BuilderMonitor       Key = "builder.monitor"
-	BuilderMonitorHint   Key = "builder.monitorHint"
 	BuilderReceiver      Key = "builder.receiver"
-	BuilderReceiverHint  Key = "builder.receiverHint"
 	BuilderListenerStats Key = "builder.listenerStats"
-	BuilderListenerLimit Key = "builder.listenerLimit"
 	NoticeListenStopped  Key = "notice.listenStopped"
 	NoticeListening      Key = "notice.listening"
 	NoticeSentBytes      Key = "notice.sentBytes"
@@ -740,16 +728,11 @@ const (
 	FilesRetryable      Key = "files.retryable"
 	FilesDirAll         Key = "files.dirAll"
 	FilesTransferring   Key = "files.transferring"
-	FilesRetryAdvice    Key = "files.retryAdvice"
 	FilesRetrySegment   Key = "files.retrySegment"
 	FilesTitle          Key = "files.title"
 	FilesHint           Key = "files.hint"
-	FilesUsage          Key = "files.usage"
 	FilesBytes          Key = "files.bytes"
 	FilesSize           Key = "files.size"
-	FilesNote           Key = "files.progressNote"
-	FilesEmptyDir       Key = "files.emptyDir"
-	FilesEmptyRun       Key = "files.emptyResults"
 	FilesCount          Key = "files.count"
 	FilesEmpty          Key = "files.emptySheet"
 	NoticeDownloaded    Key = "notice.downloaded"
@@ -758,16 +741,12 @@ const (
 
 	// The redundancy pane.
 	RedTitle         Key = "red.title"
-	RedHint          Key = "red.hint"
-	RedWarmNote      Key = "red.warmNote"
 	RedStatus        Key = "red.status"
 	RedNotOpen       Key = "red.notOpen"
 	RedCounters      Key = "red.counters"
 	RedWindow        Key = "red.window"
 	RedEmpty         Key = "red.empty"
-	RedEmptyHint     Key = "red.emptyHint"
 	RedLastSwitch    Key = "red.lastSwitch"
-	RedNoSwitches    Key = "red.noSwitches"
 	RedNoPlane       Key = "red.noPlane"
 	RedPlane         Key = "red.plane"
 	RedActiveLine    Key = "red.activeLine"
@@ -786,17 +765,13 @@ const (
 	SimNormalized    Key = "sim.normalized"
 	SimBits          Key = "sim.bits"
 	SimTitle         Key = "sim.title"
-	SimHint          Key = "sim.hint"
 	SimStats         Key = "sim.stats"
 	SimEditor        Key = "sim.editor"
 	SimEditorHint    Key = "sim.editorHint"
 	SimCount         Key = "sim.count"
-	SimEmpty         Key = "sim.empty"
 	NoticeSimStopped Key = "notice.simStopped"
 	PatrolTitle      Key = "patrol.title"
-	PatrolHint       Key = "patrol.hint"
 	PatrolRunning    Key = "patrol.running"
-	PatrolExpect     Key = "patrol.expectNote"
 	PatrolExitCode   Key = "patrol.exitCode"
 	PatrolMissing    Key = "patrol.missing"
 	PatrolCycle      Key = "patrol.cycle"
@@ -804,78 +779,68 @@ const (
 
 	// The settings sheet: its title, the second line of every row, and the
 	// trailing hints that explain the control instead of labelling it.
-	PageSettings     Key = "settings.title"
-	PageSettingsHint Key = "settings.hint"
-	DescProtocol     Key = "settings.protocolDesc"
-	DescCarrier      Key = "settings.carrierDesc"
-	DescAddr         Key = "settings.addrDesc"
-	HintPort         Key = "settings.portHint"
-	DescCA           Key = "settings.caDesc"
-	HintCA           Key = "settings.caHint"
-	FieldCommonAddr  Key = "field.commonAddr"
-	DescOA           Key = "settings.oaDesc"
-	DescWindow       Key = "settings.windowDesc"
-	HintWindow       Key = "settings.windowHint"
-	DescTimeouts     Key = "settings.timeoutsDesc"
-	DescSets         Key = "settings.setsDesc"
-	HintSets         Key = "settings.setsHint"
-	DescLanguage     Key = "settings.languageDesc"
-	HintLanguage     Key = "settings.languageHint"
-	DescDevice       Key = "settings.deviceDesc"
-	DescBaud         Key = "settings.baudDesc"
-	DescDataBits     Key = "settings.dataBitsDesc"
-	DescParity       Key = "settings.parityDesc"
-	DescStopBits     Key = "settings.stopBitsDesc"
-	DescLinkAddr     Key = "settings.linkAddrDesc"
-	DescMode         Key = "settings.modeDesc"
-	DescOwnAddr      Key = "settings.ownAddrDesc"
-	DescAddrLen      Key = "settings.addrLenDesc"
-	DescRetries      Key = "settings.retriesDesc"
-	DescT1           Key = "settings.t1Desc"
-	DescTLSName      Key = "settings.tlsNameDesc"
-	DescTLSCA        Key = "settings.tlsCADesc"
-	DescTLSCert      Key = "settings.tlsCertDesc"
-	DescTLSKey       Key = "settings.tlsKeyDesc"
-	DescVerify       Key = "settings.verifyDesc"
-	ActionSaveAs     Key = "action.saveAs"
-	SetSaveTitle     Key = "sets.saveTitle"
-	SetSaveHint      Key = "sets.saveHint"
-	SetSaveName      Key = "sets.saveName"
-	FieldAddr        Key = "field.addr"
-	FieldWindows     Key = "field.windows"
-	FieldTimeouts    Key = "field.timeouts"
-	MCPEndpoint      Key = "agent.endpoint"
-	MCPRegenHint     Key = "agent.regenHint"
-	MCPUptime        Key = "agent.uptime"
-	ActionViewAudit  Key = "action.viewAudit"
+	PageSettings    Key = "settings.title"
+	DescProtocol    Key = "settings.protocolDesc"
+	DescCarrier     Key = "settings.carrierDesc"
+	DescAddr        Key = "settings.addrDesc"
+	HintPort        Key = "settings.portHint"
+	DescCA          Key = "settings.caDesc"
+	HintCA          Key = "settings.caHint"
+	FieldCommonAddr Key = "field.commonAddr"
+	DescOA          Key = "settings.oaDesc"
+	DescWindow      Key = "settings.windowDesc"
+	HintWindow      Key = "settings.windowHint"
+	DescTimeouts    Key = "settings.timeoutsDesc"
+	DescSets        Key = "settings.setsDesc"
+	HintSets        Key = "settings.setsHint"
+	DescLanguage    Key = "settings.languageDesc"
+	HintLanguage    Key = "settings.languageHint"
+	DescDevice      Key = "settings.deviceDesc"
+	DescBaud        Key = "settings.baudDesc"
+	DescDataBits    Key = "settings.dataBitsDesc"
+	DescParity      Key = "settings.parityDesc"
+	DescStopBits    Key = "settings.stopBitsDesc"
+	DescLinkAddr    Key = "settings.linkAddrDesc"
+	DescMode        Key = "settings.modeDesc"
+	DescOwnAddr     Key = "settings.ownAddrDesc"
+	DescAddrLen     Key = "settings.addrLenDesc"
+	DescRetries     Key = "settings.retriesDesc"
+	DescT1          Key = "settings.t1Desc"
+	DescTLSName     Key = "settings.tlsNameDesc"
+	DescTLSCA       Key = "settings.tlsCADesc"
+	DescTLSCert     Key = "settings.tlsCertDesc"
+	DescTLSKey      Key = "settings.tlsKeyDesc"
+	DescVerify      Key = "settings.verifyDesc"
+	ActionSaveAs    Key = "action.saveAs"
+	SetSaveTitle    Key = "sets.saveTitle"
+	SetSaveName     Key = "sets.saveName"
+	FieldAddr       Key = "field.addr"
+	FieldWindows    Key = "field.windows"
+	FieldTimeouts   Key = "field.timeouts"
+	MCPEndpoint     Key = "agent.endpoint"
+	MCPUptime       Key = "agent.uptime"
+	ActionViewAudit Key = "action.viewAudit"
 
 	// The aside beside the sheet: reference, not controls.
 	AsideStatusTitle  Key = "aside.statusTitle"
 	AsideOkBody       Key = "aside.okBody"
-	AsideOkNote       Key = "aside.okNote"
 	AsidePortBody     Key = "aside.portBody"
-	AsidePortNote     Key = "aside.portNote"
 	AsideTokenBody    Key = "aside.tokenBody"
-	AsideTokenNote    Key = "aside.tokenNote"
 	AsideCtrlBody     Key = "aside.ctrlBody"
-	AsideCtrlNote     Key = "aside.ctrlNote"
 	AsideLinksTitle   Key = "aside.linksTitle"
 	AsideWindowLink   Key = "aside.windowLink"
 	AsideAgentLink    Key = "aside.agentLink"
 	AsideWindowBody   Key = "aside.windowBody"
 	AsideAgentBody    Key = "aside.agentBody"
-	AsideLinksNote    Key = "aside.linksNote"
 	AsideGateTitle    Key = "aside.gateTitle"
 	AsideGateReadOnly Key = "aside.gateReadOnly"
 	AsideGateReadBody Key = "aside.gateReadBody"
 	AsideGateControl  Key = "aside.gateControl"
 	AsideGateCtrlBody Key = "aside.gateCtrlBody"
 	AsideConfigTitle  Key = "aside.configTitle"
-	AsideConfigNote   Key = "aside.configNote"
 
 	// The audit trail pane.
 	PaneLogs       Key = "pane.logs"
-	LogsHint       Key = "logs.hint"
 	LogsEmpty      Key = "logs.empty"
 	LogsUnreadable Key = "logs.unreadable"
 	ColTool        Key = "col.tool"
@@ -896,7 +861,6 @@ const (
 
 	// No first-launch screen: cold start lands on the instance list (N2=C).
 	PaneGroup               Key = "pane.group"
-	InstancesEmptyHint      Key = "instances.emptyHint"
 	InstancesCount          Key = "instances.count"
 	InstancesColName        Key = "instances.colName"
 	InstancesColRole        Key = "instances.colRole"
@@ -938,7 +902,6 @@ const (
 	DatasetBlockRange    Key = "dataset.blockRange"
 	DatasetEmptyCategory Key = "dataset.emptyCategory"
 	DatasetRuleTitle     Key = "dataset.ruleTitle"
-	DatasetRuleHint      Key = "dataset.ruleHint"
 	DatasetRuleFlip2s    Key = "dataset.ruleFlip2s"
 	DatasetRuleFlip5s    Key = "dataset.ruleFlip5s"
 	DatasetRuleClear     Key = "dataset.ruleClear"
@@ -956,7 +919,6 @@ const (
 	DatasetContiguity Key = "dataset.contiguity"
 	// The points pane's type blocks (S8.1, S8.4).
 	PointsUnknownGroup    Key = "points.unknownGroup"
-	PointsUnknownHint     Key = "points.unknownHint"
 	PointsExportHint      Key = "points.exportHint"
 	PointsExportLines     Key = "points.exportLines"
 	PointsExportError     Key = "points.exportError"
@@ -1016,18 +978,14 @@ const (
 	WizardStep3         Key = "wizard.step3"
 	WizardRole          Key = "wizard.role"
 	WizardProto104      Key = "wizard.proto104"
-	WizardProto104Note  Key = "wizard.proto104Note"
 	WizardProto101      Key = "wizard.proto101"
-	WizardProto101Note  Key = "wizard.proto101Note"
 	WizardMaster        Key = "wizard.master"
 	WizardSlave         Key = "wizard.slave"
 	WizardListenPort    Key = "wizard.listenPort"
 	WizardAccept        Key = "wizard.accept"
-	WizardAcceptHint    Key = "wizard.acceptHint"
 	WizardPortFree      Key = "wizard.portFree"
 	WizardPortTaken     Key = "wizard.portTaken"
 	WizardDataset       Key = "wizard.dataset"
-	WizardDatasetHint   Key = "wizard.datasetHint"
 	WizardName          Key = "wizard.name"
 	WizardDataDir       Key = "wizard.dataDir"
 	WizardSummaryTitle  Key = "wizard.summaryTitle"
@@ -1084,7 +1042,6 @@ var catalog = map[Key]map[Lang]string{
 
 	// Agent access (F11.13).
 	AgentAccess:    {ZH: "Agent 访问", EN: "Agent access"},
-	AgentHintOff:   {ZH: "不监听端口", EN: "Not listening"},
 	AgentHintOn:    {ZH: "仅本机回环；非回环要显式允许", EN: "Loopback only; a remote bind takes an explicit flag"},
 	FieldMCPAddr:   {ZH: "监听地址", EN: "Listen address"},
 	FieldMCPToken:  {ZH: "访问令牌", EN: "Access token"},
@@ -1096,7 +1053,6 @@ var catalog = map[Key]map[Lang]string{
 	TokenDesc:      {ZH: "Bearer 令牌 · 权限 0600", EN: "Bearer token · mode 0600"},
 	ControlDesc:    {ZH: "打开前要过一次确认", EN: "One confirmation before it opens"},
 	StatusDesc:     {ZH: "监听与客户端数", EN: "Listening and the client count"},
-	MCPAddrHint:    {ZH: "监听中只读；关掉开关后可改", EN: "Read-only while listening; switch off to edit"},
 	MCPListening:   {ZH: "监听中", EN: "Listening"},
 	MCPClients:     {ZH: "%d 个客户端", EN: "%d clients"},
 	MCPNoClients:   {ZH: "无客户端", EN: "No clients"},
@@ -1206,8 +1162,8 @@ var catalog = map[Key]map[Lang]string{
 
 	SettingsHintNetwork:    {ZH: "全局设置。「保存」后生效，不需要重启；「取消」放弃本次改动。", EN: "Global settings. Applied on 保存, no restart; 取消 discards."},
 	SettingsHintData:       {ZH: "时标默认 UTC；切换只改显示，不改存下来的值。", EN: "Tags are UTC by default; switching changes only the display."},
-	SettingsHintRecords:    {ZH: "录制落每个实例自己的数据目录，按实例分开。", EN: "Recordings land in each instance's own directory."},
 	SettingsHintAppearance: {ZH: "主题跟随系统；语言首启动跟随系统，之后以这里为准。", EN: "Theme follows the system; language follows it once, then this wins."},
+	SettingsHintRecords:    {ZH: "录制跟着实例走；单文件到上限即轮转，不丢帧。", EN: "Recording follows the instance; files rotate at the ceiling without dropping frames."},
 	SettingsHintAgent:      {ZH: "允许 AI agent 通过 MCP 驱动本机实例。窗口自己的会话不受影响。", EN: "Let an agent drive instances over MCP; the window's own session is unaffected."},
 
 	SettingsMasterCeiling:    {ZH: "104 从站的主站上限", EN: "Masters per 104 outstation"},
@@ -1226,7 +1182,6 @@ var catalog = map[Key]map[Lang]string{
 	SettingsDataRoot:        {ZH: "数据根目录", EN: "Data root"},
 	SettingsDataRootWhy:     {ZH: "只影响之后新建的实例；已存在的实例保留自己的目录。", EN: "Affects new instances only; existing ones keep their own."},
 	SettingsLedgerCap:       {ZH: "单实例账本上限", EN: "Ledger ceiling per instance"},
-	SettingsLedgerCapWhy:    {ZH: "超出后丢弃最旧的帧，状态栏显示丢弃计数。", EN: "Past the ceiling the oldest frames drop; the status bar counts them."},
 
 	SettingsAutoRecord:    {ZH: "自动录制", EN: "Record automatically"},
 	SettingsAutoRecordWhy: {ZH: "实例启动即开始录，停止即结束；文件名含实例名与时间。", EN: "Recording starts and stops with the instance; the name carries both."},
@@ -1235,10 +1190,8 @@ var catalog = map[Key]map[Lang]string{
 	SettingsCSVBOM:        {ZH: "CSV 带 UTF-8 BOM", EN: "CSV with UTF-8 BOM"},
 	SettingsCSVBOMWhy:     {ZH: "带 BOM 时 Excel 双击不乱码；其余工具不需要。表头固定、时标固定 RFC 3339。", EN: "BOM keeps Excel from mangling it. Header and RFC 3339 tags are fixed."},
 
-	SettingsTheme:       {ZH: "亮 / 暗", EN: "Light / dark"},
-	SettingsThemeWhy:    {ZH: "选「跟随系统」时，系统切换主题会立即反映到窗口。", EN: "Following the system tracks its changes at once."},
-	SettingsLanguage:    {ZH: "界面语言", EN: "Interface language"},
-	SettingsLanguageWhy: {ZH: "切换后所有界面、错误与验收原因一并切换，不留混排。", EN: "Switching moves every string, errors included; nothing is left mixed."},
+	SettingsTheme:    {ZH: "亮 / 暗", EN: "Light / dark"},
+	SettingsLanguage: {ZH: "界面语言", EN: "Interface language"},
 
 	// The log's two lines keep the protocol's own words (COT, IOA, the file
 	// names) and translate only what surrounds them: an operator greps for
@@ -1252,7 +1205,6 @@ var catalog = map[Key]map[Lang]string{
 	SettingsAgentEndpoint:    {ZH: "监听端点", EN: "Endpoint"},
 	SettingsAgentEndpointWhy: {ZH: "stdio 走进程内；HTTP 供远端 agent 用。", EN: "stdio stays in-process; HTTP is for a remote agent."},
 	SettingsAgentToken:       {ZH: "访问令牌", EN: "Access token"},
-	SettingsAgentTokenWhy:    {ZH: "重置会断开当前客户端，需要用新令牌重连。", EN: "Resetting drops current clients; they reconnect with the new one."},
 	SettingsAgentCommands:    {ZH: "允许下发命令", EN: "Allow commands"},
 	SettingsAgentCommandsWhy: {ZH: "关闭后 agent 只能读（总召/读点/账本），不能写。", EN: "Off leaves the agent read-only: interrogation, reads, the ledger."},
 
@@ -1282,6 +1234,12 @@ var catalog = map[Key]map[Lang]string{
 	SidebarMasterRow:  {ZH: "主站 %d", EN: "Master %d"},
 	SidebarMasterMore: {ZH: "展开其余 %d 个连接…", EN: "%d more connections…"},
 	SidebarMasterLess: {ZH: "收起多余的连接", EN: "Show fewer connections"},
+	// The twist's own name: what the arrow does, said in words.
+	SidebarMasterFold:   {ZH: "折叠连接", EN: "Fold the connections"},
+	SidebarMasterUnfold: {ZH: "展开连接", EN: "Show the connections"},
+	// The rename field's refusal: the name the operator typed is another
+	// instance's, so the row says so where the typing is (S14.29).
+	SidebarRenameDuplicate: {ZH: "这个名字已被占用", EN: "That name is taken"},
 
 	SidebarConnSwitch:     {ZH: "切换到该连接", EN: "Switch to this connection"},
 	SidebarConnDisconnect: {ZH: "断开此连接", EN: "Disconnect this connection"},
@@ -1347,7 +1305,6 @@ var catalog = map[Key]map[Lang]string{
 	ActionModify:           {ZH: "修改", EN: "Modify"},
 	ActionForcePoint:       {ZH: "强制…", EN: "Force…"},
 	ActionReleaseForce:     {ZH: "取消强制", EN: "Release"},
-	ForceHint:              {ZH: "强制后该点值固定，它的规则暂停，其他点照常运行。", EN: "A forced point keeps its value and its rule pauses; the others keep running."},
 	ActionSending:          {ZH: "发送中", EN: "Sending"},
 	ActionMoreActions:      {ZH: "更多操作", EN: "More actions"},
 	ActionSent:             {ZH: "已发送", EN: "Sent"},
@@ -1400,12 +1357,9 @@ var catalog = map[Key]map[Lang]string{
 	StateUp:         {ZH: "就绪", EN: "Ready"},
 	StateDegraded:   {ZH: "降级", EN: "Degraded"},
 
-	EmptyLedger:      {ZH: "还没有报文", EN: "No frames yet"},
-	EmptyObjects:     {ZH: "还没有信息对象", EN: "No information objects yet"},
-	EmptyResults:     {ZH: "还没有命令", EN: "No commands yet"},
-	EmptyLedgerHint:  {ZH: "连接并总召一次，再回来看这一帧的逐字节解释。", EN: "Connect and interrogate once, then come back for this frame byte by byte."},
-	EmptyObjectsHint: {ZH: "总召一次会带回站端全部当前值。", EN: "One interrogation brings back every current value."},
-	EmptyResultsHint: {ZH: "总召一次就会有一条结果，可直接跳到账本里那帧。", EN: "One interrogation leaves a result; jump to its frame in the ledger."},
+	EmptyLedger:  {ZH: "还没有报文", EN: "No frames yet"},
+	EmptyObjects: {ZH: "还没有信息对象", EN: "No information objects yet"},
+	EmptyResults: {ZH: "还没有命令", EN: "No commands yet"},
 
 	ResultSucceeded:         {ZH: "成功", EN: "OK"},
 	ResultKindInterrogate:   {ZH: "总召", EN: "Interrogate"},
@@ -1459,7 +1413,6 @@ var catalog = map[Key]map[Lang]string{
 	ComparePickOne:   {ZH: "已选 %d 帧，再选一帧开始对比", EN: "%d frame(s) picked; pick one more to compare"},
 	ActionCompare:    {ZH: "对比…", EN: "Compare…"},
 	CompareTitle:     {ZH: "字段对比", EN: "Field comparison"},
-	DetailStampNote:  {ZH: "时标为 7 字节 CP56Time2a，含毫秒、分、时、日、月、年（低两位）。", EN: "The tag is a 7-byte CP56Time2a: milliseconds, minute, hour, day, month, year (two digits)."},
 
 	FilterTitle:         {ZH: "报文账本", EN: "Frame ledger"},
 	FilterCAHint:        {ZH: "1–65535，逗号分隔多个", EN: "1–65535, comma separated"},
@@ -1561,7 +1514,6 @@ var catalog = map[Key]map[Lang]string{
 	OverviewUptime:       {ZH: "已运行 %s", EN: "up %s"},
 	OverviewLastStart:    {ZH: "最近一次启动", EN: "Last start"},
 	OverviewReadOnly:     {ZH: "只读", EN: "read-only"},
-	OverviewReadOnlyHint: {ZH: "这里是查看态。要改任何一项，点右侧「修改」进入编辑。", EN: "A reading. To change anything, press 修改 on the right."},
 	OverviewTLSOff:       {ZH: "TLS 关", EN: "TLS off"},
 	OverviewTLSOn:        {ZH: "TLS 开", EN: "TLS on"},
 	OverviewPointsTotal:  {ZH: "%d 点", EN: "%d point(s)"},
@@ -1666,11 +1618,9 @@ var catalog = map[Key]map[Lang]string{
 	CounterGeneral:    {ZH: "总请求", EN: "General"},
 	CounterFreeze:     {ZH: "冻结", EN: "Freeze"},
 	CounterReset:      {ZH: "复位", EN: "Reset"},
-	CounterFreezeNote: {ZH: "冻结位会被 g60870 拒绝并写明原因", EN: "g60870 refuses the freeze bit and says why"},
 	CounterMore:       {ZH: "…共 %d 个计数", EN: "… %d counters in all"},
 	NoticeCounters:    {ZH: "计数 %s：%d 个", EN: "Counter %s: %d"},
 	ParamTitle:        {ZH: "参数", EN: "Parameters"},
-	ParamReadHint:     {ZH: "读回站端存的值，激活让站端生效", EN: "Reads the stored value back; activate makes it take effect"},
 	ParamNormalized:   {ZH: "-1..1，或整数 N", EN: "-1..1, or a whole number N"},
 	ParamFloat:        {ZH: "短浮点", EN: "Short float"},
 	ResultsTitle:      {ZH: "命令结果", EN: "Command results"},
@@ -1683,23 +1633,16 @@ var catalog = map[Key]map[Lang]string{
 
 	BuilderTitle:         {ZH: "构造器", EN: "Frame builder"},
 	BuilderCount:         {ZH: "%d 个自定义类型", EN: "%d custom types"},
-	BuilderHint:          {ZH: "先预览，再发送", EN: "Preview first, then send"},
 	BuilderHex:           {ZH: "十六进制", EN: "Hex"},
-	BuilderHexHint:       {ZH: "粘贴整帧或 ASDU；APCI 由链路层补齐", EN: "Paste a whole frame or an ASDU; the link layer fills in APCI"},
 	BuilderPreview:       {ZH: "%s · CA %d · %s · %d 字节 · %d 个对象", EN: "%s · CA %d · %s · %d bytes · %d objects"},
-	BuilderSendHint:      {ZH: "先看预览，再发送", EN: "Check the preview, then send"},
 	BuilderDescriptor:    {ZH: "自定义类型", EN: "Custom type"},
-	BuilderDescHint:      {ZH: "类型 128–255；注册后账本与详情都按它解码", EN: "Types 128–255; once registered the ledger and the detail decode with it"},
 	BuilderTypeRow:       {ZH: "类型 %d", EN: "Type %d"},
 	BuilderNoTypes:       {ZH: "还没有自定义类型", EN: "No custom types yet"},
 	NoticeTypeRegistered: {ZH: "类型 %d 已注册", EN: "Type %d registered"},
 	NoticeJSONFormatted:  {ZH: "JSON 已格式化", EN: "JSON formatted"},
 	BuilderMonitor:       {ZH: "反向监视", EN: "Reverse monitoring"},
-	BuilderMonitorHint:   {ZH: "本端为源，站端为宿", EN: "This side is the source, the station the sink"},
 	BuilderReceiver:      {ZH: "作为接收端", EN: "As the receiving end"},
-	BuilderReceiverHint:  {ZH: "站端主动拨入；报文进同一本账本", EN: "The station dials in; frames land in the same ledger"},
 	BuilderListenerStats: {ZH: "%s · %d 条连接 · 收 %d 帧 · 未处理 %d", EN: "%s · %d connections · %d frames in · %d unhandled"},
-	BuilderListenerLimit: {ZH: "限制：只接收与计数，不回命令、不建点表——那是模拟模式（F10）。", EN: "Limit: it receives and counts, answering no command and building no point table — that is simulation mode (F10)."},
 	NoticeListenStopped:  {ZH: "反向监视已停止", EN: "Reverse monitoring stopped"},
 	NoticeListening:      {ZH: "正在监听 %s", EN: "Listening on %s"},
 	NoticeSentBytes:      {ZH: "已发送 %s · %d 字节", EN: "Sent %s · %d bytes"},
@@ -1719,16 +1662,11 @@ var catalog = map[Key]map[Lang]string{
 	FilesRetryable:      {ZH: "（可续传）", EN: " (resumable)"},
 	FilesDirAll:         {ZH: "全部方向", EN: "All directions"},
 	FilesTransferring:   {ZH: " · 传输中 %d", EN: " · %d in flight"},
-	FilesRetryAdvice:    {ZH: "可点该行重试，不必重传整个文件。", EN: "Retry that row; the whole file need not be sent again."},
 	FilesRetrySegment:   {ZH: "重试该段", EN: "Retry segment"},
 	FilesTitle:          {ZH: "文件传输", EN: "File transfer"},
 	FilesHint:           {ZH: "F_SC / F_SR / F_LS_NA_1", EN: "F_SC / F_SR / F_LS_NA_1"},
-	FilesUsage:          {ZH: "下载把「文件」当文件名，留空按 IOA 和时间生成；上传把「文件」当完整路径。", EN: "A download reads File as a name, and builds one from the IOA and the time when it is empty; an upload reads it as a full path."},
 	FilesBytes:          {ZH: "· %d 字节", EN: "· %d bytes"},
 	FilesSize:           {ZH: "%d 字节", EN: "%d bytes"},
-	FilesNote:           {ZH: "上传按已发/总长的比例显示；下载的站端不报总长，只显示已收字节。单文件上限 %s。", EN: "An upload is shown as sent over total; a station announces no total for a download, so only the bytes received are shown. One file is capped at %s."},
-	FilesEmptyDir:       {ZH: "还没有目录：先按 IOA 列一次。", EN: "No directory yet: list one by IOA first."},
-	FilesEmptyRun:       {ZH: "还没有传输：一次目录、下载或上传各留一条结果。", EN: "No transfers yet: a listing, a download or an upload leaves one result line."},
 	FilesCount:          {ZH: "%d 个文件", EN: "%d files"},
 	FilesEmpty:          {ZH: "目录是空的：站端答了 NO_DATA", EN: "The directory is empty: the station answered NO_DATA"},
 	NoticeDownloaded:    {ZH: "已下载 %d 字节 → %s", EN: "Downloaded %d bytes → %s"},
@@ -1736,16 +1674,12 @@ var catalog = map[Key]map[Lang]string{
 	NoticeRetried:       {ZH: "重试完成", EN: "Retry done"},
 
 	RedTitle:         {ZH: "双链路冗余", EN: "Dual-link redundancy"},
-	RedHint:          {ZH: "两条 104 链路，一条在运，一条备用", EN: "Two 104 links, one live, one standby"},
-	RedWarmNote:      {ZH: "热备需要两端都保持链路建立；冷备只在切换时才启动备用链路。", EN: "Warm standby keeps both links up; cold standby opens the standby link only when switching."},
 	RedStatus:        {ZH: "链路状态", EN: "Link status"},
 	RedNotOpen:       {ZH: "未打开", EN: "Not opened"},
 	RedCounters:      {ZH: "切换 %d · 抑制 %d · 超窗 %d", EN: "Switches %d · suppressed %d · late %d"},
 	RedWindow:        {ZH: "窗口 %s", EN: "Window %s"},
 	RedEmpty:         {ZH: "还没有双链路会话", EN: "No dual-link session yet"},
-	RedEmptyHint:     {ZH: "填两个地址并打开，切换与抑制会逐条记在这里；账本同时标出每帧走的是哪条链路。", EN: "Fill in two addresses and open it: every switch and suppression is logged here, and the ledger marks which link each frame took."},
 	RedLastSwitch:    {ZH: "最后切换 %s · %d 次初始化", EN: "Last switch %s · %d initialisations"},
-	RedNoSwitches:    {ZH: "还没有切换：切换、抑制与失败会逐条记在这里。", EN: "No switches yet: each switch, suppression and failure is logged here."},
 	RedNoPlane:       {ZH: "无在运链路", EN: "No live link"},
 	RedPlane:         {ZH: "链路 %s", EN: "Link %s"},
 	RedActiveLine:    {ZH: "备用链路 %s 在运 · %s · %s", EN: "standby · active plane %s · %s"},
@@ -1763,95 +1697,81 @@ var catalog = map[Key]map[Lang]string{
 	SimNormalized:    {ZH: "归一化 M_ME_NA", EN: "Normalised M_ME_NA"},
 	SimBits:          {ZH: "位串 M_BO", EN: "Bit string M_BO"},
 	SimTitle:         {ZH: "站端模拟", EN: "Station simulation"},
-	SimHint:          {ZH: "本进程内的受控站，主站可直接总召", EN: "A controlled station in this process the master can interrogate"},
 	SimStats:         {ZH: "会话 %d · 共接入 %d · 收 %d 帧 / 发 %d 帧 · 变化 %d", EN: "Sessions %d · %d served · %d frames in / %d out · %d changes"},
 	SimEditor:        {ZH: "点表编辑", EN: "Point editor"},
 	SimEditorHint:    {ZH: "地址 / 类型 / 值 / 组", EN: "Address / type / value / group"},
 	SimCount:         {ZH: "点表 %d 个", EN: "%d points"},
-	SimEmpty:         {ZH: "还没有点：填一行再添加，主站总召会按地址顺序拿到它们。", EN: "No points yet: fill in a row and add it; an interrogation returns them in address order."},
 	NoticeSimStopped: {ZH: "模拟已停止", EN: "Station stopped"},
 	PatrolTitle:      {ZH: "无人巡检", EN: "Unattended patrol"},
-	PatrolHint:       {ZH: "连接、总召、观察，写日志", EN: "Connect, interrogate, watch, write a log"},
 	PatrolRunning:    {ZH: "正在巡检…", EN: "Patrolling…"},
-	PatrolExpect:     {ZH: "期望 IOA 留空只检查总召完成；填了就逐个核对总召答了什么。", EN: "Leave Expected IOA empty to only check the interrogation finished; fill it in to verify what each address answered."},
 	PatrolExitCode:   {ZH: "退出码 %d：0 干净 · 1 链路未建立 · 2 总召缺点", EN: "Exit code %d: 0 clean · 1 the link never came up · 2 points missing"},
 	PatrolMissing:    {ZH: "缺 %s", EN: "Missing %s"},
 	PatrolCycle:      {ZH: "运行中 · 第 %d 轮", EN: "running · cycle %d"},
 	PatrolDeviations: {ZH: "%d 步偏离", EN: "%d steps deviated"},
 
 	// The settings sheet.
-	PageSettings:     {ZH: "设置", EN: "Settings"},
-	PageSettingsHint: {ZH: "所有设置写入系统配置目录，重启后保持。", EN: "Every setting is written to the system configuration directory and survives a restart."},
-	DescProtocol:     {ZH: "101 走串口或 TCP 载体", EN: "101 runs over a serial line or a TCP carrier"},
-	DescCarrier:      {ZH: "TLS 需要证书或显式跳过校验", EN: "TLS needs a certificate, or an explicit skip"},
-	DescAddr:         {ZH: "站点的 host 与端口", EN: "The station's host and port"},
-	HintPort:         {ZH: "104 默认 2404", EN: "104 defaults to 2404"},
-	DescCA:           {ZH: "CA，1..65535", EN: "CA, 1..65535"},
-	HintCA:           {ZH: "与控制方向一致", EN: "Matches the command direction"},
-	FieldCommonAddr:  {ZH: "公共地址", EN: "Common address"},
-	DescOA:           {ZH: "报文里的源地址，0 表示未使用", EN: "The originator in the frame; 0 means unused"},
-	DescWindow:       {ZH: "K 发送，W 接收", EN: "K sends, W receives"},
-	HintWindow:       {ZH: "W 必须 ≤ K", EN: "W must stay ≤ K"},
-	DescTimeouts:     {ZH: "T0 建链 · T1 应答 · T2 确认 · T3 空闲", EN: "T0 link · T1 reply · T2 acknowledge · T3 idle"},
-	DescSets:         {ZH: "一个参数集一个 JSON 文件", EN: "One JSON file per parameter set"},
-	HintSets:         {ZH: "写入用临时文件加改名", EN: "Written to a temporary file, then renamed"},
-	DescLanguage:     {ZH: "缺 key 会在构建时失败", EN: "A missing key fails the build"},
-	HintLanguage:     {ZH: "切换后立即重绘，不重启", EN: "Redraws at once, without a restart"},
-	DescDevice:       {ZH: "系统设备目录里的串口", EN: "A serial port from the system device directory"},
-	DescBaud:         {ZH: "每秒位数", EN: "Bits per second"},
-	DescDataBits:     {ZH: "每个字符的位数", EN: "Bits per character"},
-	DescParity:       {ZH: "校验位", EN: "Parity bit"},
-	DescStopBits:     {ZH: "停止位", EN: "Stop bits"},
-	DescLinkAddr:     {ZH: "从站链路地址", EN: "The station's link address"},
-	DescMode:         {ZH: "非平衡轮询或平衡", EN: "Unbalanced polling or balanced"},
-	DescOwnAddr:      {ZH: "本机链路地址", EN: "This side's link address"},
-	DescAddrLen:      {ZH: "g60870 只按一个八位组成帧", EN: "g60870 frames one octet"},
-	DescRetries:      {ZH: "失败重发次数", EN: "Retries after a failed exchange"},
-	DescT1:           {ZH: "一次请求/应答的上限", EN: "One request/response exchange"},
-	DescTLSName:      {ZH: "对端证书必须证明的名字", EN: "The name the peer must prove"},
-	DescTLSCA:        {ZH: "信任锚文件", EN: "Trust anchor file"},
-	DescTLSCert:      {ZH: "客户端证书，可选", EN: "Client certificate, optional"},
-	DescTLSKey:       {ZH: "客户端私钥，可选", EN: "Client private key, optional"},
-	DescVerify:       {ZH: "严格校验或跳过", EN: "Verify strictly or skip"},
-	ActionSaveAs:     {ZH: "另存为…", EN: "Save as…"},
-	SetSaveTitle:     {ZH: "另存为参数集", EN: "Save as a parameter set"},
-	SetSaveHint:      {ZH: "名字决定文件名，已存在时会要求确认。", EN: "The name is the file name; an existing one asks twice."},
-	SetSaveName:      {ZH: "名称", EN: "Name"},
-	FieldAddr:        {ZH: "地址", EN: "Address"},
-	FieldWindows:     {ZH: "窗口", EN: "Windows"},
-	FieldTimeouts:    {ZH: "超时", EN: "Timeouts"},
-	MCPRegenHint:     {ZH: "重新生成会断开客户端", EN: "Regenerating drops the clients"},
-	MCPEndpoint:      {ZH: "端点 http://%s/mcp", EN: "Endpoint http://%s/mcp"},
-	MCPUptime:        {ZH: "已运行 %s", EN: "Running %s"},
-	ActionViewAudit:  {ZH: "查看审计日志", EN: "View audit trail"},
+	PageSettings:    {ZH: "设置", EN: "Settings"},
+	DescProtocol:    {ZH: "101 走串口或 TCP 载体", EN: "101 runs over a serial line or a TCP carrier"},
+	DescCarrier:     {ZH: "TLS 需要证书或显式跳过校验", EN: "TLS needs a certificate, or an explicit skip"},
+	DescAddr:        {ZH: "站点的 host 与端口", EN: "The station's host and port"},
+	HintPort:        {ZH: "104 默认 2404", EN: "104 defaults to 2404"},
+	DescCA:          {ZH: "CA，1..65535", EN: "CA, 1..65535"},
+	HintCA:          {ZH: "与控制方向一致", EN: "Matches the command direction"},
+	FieldCommonAddr: {ZH: "公共地址", EN: "Common address"},
+	DescOA:          {ZH: "报文里的源地址，0 表示未使用", EN: "The originator in the frame; 0 means unused"},
+	DescWindow:      {ZH: "K 发送，W 接收", EN: "K sends, W receives"},
+	HintWindow:      {ZH: "W 必须 ≤ K", EN: "W must stay ≤ K"},
+	DescTimeouts:    {ZH: "T0 建链 · T1 应答 · T2 确认 · T3 空闲", EN: "T0 link · T1 reply · T2 acknowledge · T3 idle"},
+	DescSets:        {ZH: "一个参数集一个 JSON 文件", EN: "One JSON file per parameter set"},
+	HintSets:        {ZH: "写入用临时文件加改名", EN: "Written to a temporary file, then renamed"},
+	DescLanguage:    {ZH: "缺 key 会在构建时失败", EN: "A missing key fails the build"},
+	HintLanguage:    {ZH: "切换后立即重绘，不重启", EN: "Redraws at once, without a restart"},
+	DescDevice:      {ZH: "系统设备目录里的串口", EN: "A serial port from the system device directory"},
+	DescBaud:        {ZH: "每秒位数", EN: "Bits per second"},
+	DescDataBits:    {ZH: "每个字符的位数", EN: "Bits per character"},
+	DescParity:      {ZH: "校验位", EN: "Parity bit"},
+	DescStopBits:    {ZH: "停止位", EN: "Stop bits"},
+	DescLinkAddr:    {ZH: "从站链路地址", EN: "The station's link address"},
+	DescMode:        {ZH: "非平衡轮询或平衡", EN: "Unbalanced polling or balanced"},
+	DescOwnAddr:     {ZH: "本机链路地址", EN: "This side's link address"},
+	DescAddrLen:     {ZH: "g60870 只按一个八位组成帧", EN: "g60870 frames one octet"},
+	DescRetries:     {ZH: "失败重发次数", EN: "Retries after a failed exchange"},
+	DescT1:          {ZH: "一次请求/应答的上限", EN: "One request/response exchange"},
+	DescTLSName:     {ZH: "对端证书必须证明的名字", EN: "The name the peer must prove"},
+	DescTLSCA:       {ZH: "信任锚文件", EN: "Trust anchor file"},
+	DescTLSCert:     {ZH: "客户端证书，可选", EN: "Client certificate, optional"},
+	DescTLSKey:      {ZH: "客户端私钥，可选", EN: "Client private key, optional"},
+	DescVerify:      {ZH: "严格校验或跳过", EN: "Verify strictly or skip"},
+	ActionSaveAs:    {ZH: "另存为…", EN: "Save as…"},
+	SetSaveTitle:    {ZH: "另存为参数集", EN: "Save as a parameter set"},
+	SetSaveName:     {ZH: "名称", EN: "Name"},
+	FieldAddr:       {ZH: "地址", EN: "Address"},
+	FieldWindows:    {ZH: "窗口", EN: "Windows"},
+	FieldTimeouts:   {ZH: "超时", EN: "Timeouts"},
+	MCPEndpoint:     {ZH: "端点 http://%s/mcp", EN: "Endpoint http://%s/mcp"},
+	MCPUptime:       {ZH: "已运行 %s", EN: "Running %s"},
+	ActionViewAudit: {ZH: "查看审计日志", EN: "View audit trail"},
 
 	// The aside beside the sheet.
 	AsideStatusTitle:  {ZH: "同一分组的状态", EN: "One group's states"},
 	AsideOkBody:       {ZH: "1 个客户端已连接 · 只读", EN: "1 client attached · read-only"},
-	AsideOkNote:       {ZH: "读、等待与账本可用；下发仍被拒绝。", EN: "Reads, waits and the ledger work; commands are refused."},
 	AsidePortBody:     {ZH: "127.0.0.1:7700 已被占用", EN: "127.0.0.1:7700 is taken"},
-	AsidePortNote:     {ZH: "换一个端口，或先停掉占用它的进程。", EN: "Pick another port, or stop what holds it."},
 	AsideTokenBody:    {ZH: "配置目录不可写", EN: "The configuration directory is not writable"},
-	AsideTokenNote:    {ZH: "检查目录权限；写不了就不启动，不静默降级。", EN: "Fix the permissions; it will not start silently degraded."},
 	AsideCtrlBody:     {ZH: "MCP 调用会真的到站", EN: "MCP calls reach the station"},
-	AsideCtrlNote:     {ZH: "窗口状态栏同步显示，不是只在这一屏。", EN: "The status bar says so too, not just this pane."},
 	AsideLinksTitle:   {ZH: "两条连接，互不影响", EN: "Two links, neither touches the other"},
 	AsideWindowLink:   {ZH: "窗口会话", EN: "Window link"},
 	AsideAgentLink:    {ZH: "Agent 会话", EN: "Agent link"},
 	AsideWindowBody:   {ZH: "你正在看的那条；参数来自左侧表单", EN: "The one you are looking at; parameters come from this form"},
 	AsideAgentBody:    {ZH: "MCP 客户端自己 connect；参数由它自己 configure", EN: "The MCP client connects itself and configures itself"},
-	AsideLinksNote:    {ZH: "两条各有账本、对象表与命令历史；关掉开关只断 Agent 那条。", EN: "Each has its own ledger, object table and history; the switch closes only the agent's."},
 	AsideGateTitle:    {ZH: "只读与下发", EN: "Read-only and commands"},
 	AsideGateReadOnly: {ZH: "只读", EN: "Read-only"},
 	AsideGateReadBody: {ZH: "按清单读取；控制类回 control_disabled", EN: "Reads the list; control tools answer control_disabled"},
 	AsideGateControl:  {ZH: "下发", EN: "Commands"},
 	AsideGateCtrlBody: {ZH: "再放开 8 个控制类工具；每次调用留痕", EN: "Unlocks the 8 control tools; every call is trailed"},
 	AsideConfigTitle:  {ZH: "配置位置", EN: "Where it is stored"},
-	AsideConfigNote:   {ZH: "开关、地址与令牌路径存在这里；令牌单独一个文件，不写进 JSON。", EN: "Switches and the address live here; the token is its own file, never JSON."},
 
 	// The audit trail pane.
 	PaneLogs:       {ZH: "日志", EN: "Logs"},
-	LogsHint:       {ZH: "Agent 的每次调用，按时间倒序。", EN: "Every agent call, newest first."},
 	LogsEmpty:      {ZH: "还没有调用记录。", EN: "No calls yet."},
 	LogsUnreadable: {ZH: "审计文件读不到：%s", EN: "The audit trail cannot be read: %s"},
 	ColTool:        {ZH: "工具", EN: "Tool"},
@@ -1869,7 +1789,6 @@ var catalog = map[Key]map[Lang]string{
 	InstancesEmpty:      {ZH: "还没有实例", EN: "No instances yet"},
 
 	PaneGroup:            {ZH: "面板", EN: "Panes"},
-	InstancesEmptyHint:   {ZH: "点「新建实例」建第一个；一个实例就是一条协议端点。", EN: "New instance creates the first one; an instance is one protocol endpoint."},
 	InstancesCount:       {ZH: "%d 个实例", EN: "%d instances"},
 	InstancesColName:     {ZH: "名称", EN: "Name"},
 	InstancesColRole:     {ZH: "角色", EN: "Role"},
@@ -1888,7 +1807,6 @@ var catalog = map[Key]map[Lang]string{
 	DatasetBlockRange:     {ZH: "IOA %d–%d · %d 点", EN: "IOA %d–%d · %d points"},
 	DatasetEmptyCategory:  {ZH: "这一类还没有类型块，选类型与 IOA 范围后加块", EN: "No type block here yet: pick a type and an address range, then add one"},
 	DatasetRuleTitle:      {ZH: "规则", EN: "Rules"},
-	DatasetRuleHint:       {ZH: "套到当前类的每个点上；一个点一条", EN: "Applied to every point of this category; one rule per point"},
 	DatasetRuleFlip2s:     {ZH: "2s 翻转", EN: "Flip every 2s"},
 	DatasetRuleFlip5s:     {ZH: "5s 翻转", EN: "Flip every 5s"},
 	DatasetRuleClear:      {ZH: "清除规则", EN: "Clear the rules"},
@@ -1903,7 +1821,6 @@ var catalog = map[Key]map[Lang]string{
 	DatasetTypeError:      {ZH: "合法类型: %s", EN: "Legal types: %s"},
 	DatasetContiguity:     {ZH: "IOA %d 断裂", EN: "IOA %d breaks the run"},
 	PointsUnknownGroup:    {ZH: "未在点表中 %d", EN: "%d not in the point table"},
-	PointsUnknownHint:     {ZH: "站上有、点表里没有", EN: "The station has them; the table does not"},
 	PointsExportHint:      {ZH: "点表为空时无法保存。CSV 含固定表头与 RFC 3339 时标。", EN: "An empty table cannot be saved. The CSV has a fixed header and RFC 3339 tags."},
 	PointsExportLines:     {ZH: "%d 行", EN: "%d lines"},
 	PointsExportError:     {ZH: "不可写: %s", EN: "error: target not writable: %s"},
@@ -1982,18 +1899,14 @@ var catalog = map[Key]map[Lang]string{
 	WizardStep3:         {ZH: "数据与目录", EN: "Data and directory"},
 	WizardRole:          {ZH: "角色", EN: "Role"},
 	WizardProto104:      {ZH: "IEC 60870-5-104", EN: "IEC 60870-5-104"},
-	WizardProto104Note:  {ZH: "TCP/IP 上的远动", EN: "Telecontrol over TCP/IP"},
 	WizardProto101:      {ZH: "IEC 60870-5-101", EN: "IEC 60870-5-101"},
-	WizardProto101Note:  {ZH: "串行链路，可跑在 TCP 上", EN: "A serial link, or TCP"},
 	WizardMaster:        {ZH: "主站（client）", EN: "Master (client)"},
 	WizardSlave:         {ZH: "从站（server）", EN: "Slave (server)"},
 	WizardListenPort:    {ZH: "监听端口", EN: "Listen port"},
 	WizardAccept:        {ZH: "接受参数", EN: "Accept parameters"},
-	WizardAcceptHint:    {ZH: "从站按接收窗口与超时等待主站报文", EN: "The station waits for the master within its windows and timers"},
 	WizardPortFree:      {ZH: "%s · 未被占用", EN: "%s · free"},
 	WizardPortTaken:     {ZH: "%s 已被 %s 占用", EN: "%s is held by %s"},
 	WizardDataset:       {ZH: "数据集", EN: "Dataset"},
-	WizardDatasetHint:   {ZH: "从站用它应答；主站改选点表", EN: "The station answers from it; a master picks a point table"},
 	WizardName:          {ZH: "实例名称", EN: "Instance name"},
 	WizardDataDir:       {ZH: "数据目录", EN: "Data directory"},
 	WizardSummaryTitle:  {ZH: "摘要", EN: "Summary"},
