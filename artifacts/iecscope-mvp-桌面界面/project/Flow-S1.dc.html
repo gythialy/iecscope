@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S1 · two server instances running</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S1</span>
+    <span class="t">two server instances running</span>
+    <span class="sub">US1 · 6 步 · 原型 wizard1a</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：Wizard1-A <span class="ann-note">→</span> Wizard2-A <span class="ann-note">→</span> Wizard3-A <span class="ann-note">→</span> Instances-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S1.1</div>
+      <div>点「新建实例」<div class="ann-note mono" style="font-size:11px">TestWizardOpensFromEmptyList</div></div>
+      <div class="state">none → draft</div>
+      <div>Wizard.Step1.Protocol visible = true<div class="ann-note" style="font-size:11px">板 wizard1a</div></div>
+      <div class="ann-note">已到上限：入口禁用并写「已达上限 10」</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S1.2</div>
+      <div>选 104 + 从站<div class="ann-note mono" style="font-size:11px">TestWizardRoleBranchesFields</div></div>
+      <div class="state">draft → draft</div>
+      <div>第 2 步，共 3 步 · 载体与参数<div class="ann-note" style="font-size:11px">板 wizard2a</div></div>
+      <div class="ann-note">取消 → 回 none，列表不变</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S1.3</div>
+      <div>端口填 2404<div class="ann-note mono" style="font-size:11px">TestPortHintShowsFree</div></div>
+      <div class="state">draft → draft</div>
+      <div>2404 · 未被占用<div class="ann-note" style="font-size:11px">板 wizard2a</div></div>
+      <div class="ann-note">被占用：框红 +「2404 已被 RTU-1 使用」，下一步禁用</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S1.4</div>
+      <div>选数据集「装置 A」<div class="ann-note mono" style="font-size:11px">TestWizardSummaryCountsBlocks</div></div>
+      <div class="state">draft → draft</div>
+      <div>装置 A · 4 类 12 点 · 3 块 · 2 条规则<div class="ann-note" style="font-size:11px">板 wizard3a</div></div>
+      <div class="ann-note">不选：默认「空点表」，摘要 0 点，仍可继续</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S1.5</div>
+      <div>点「保存并启动」<div class="ann-note mono" style="font-size:11px">TestSaveStartsInstance</div></div>
+      <div class="state">draft → listening</div>
+      <div>InstanceRow.RTU2.State label = "listening"<div class="ann-note" style="font-size:11px">板 instancesa</div></div>
+      <div class="ann-note">端口被别的进程占：行标 failed + 原因，实例保留为 idle</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S1.6</div>
+      <div>再建 RTU-3（2405）<div class="ann-note mono" style="font-size:11px">TestTwoOutstationsRunIndependently</div></div>
+      <div class="state">listening → listening</div>
+      <div>2405<div class="ann-note" style="font-size:11px">板 instancesa</div></div>
+      <div class="ann-note">填 2404 → 回到 S1.3 的冲突态</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">6 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

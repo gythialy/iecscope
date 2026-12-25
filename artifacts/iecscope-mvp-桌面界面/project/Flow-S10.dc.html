@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S10 · 101 serial session against a field device</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S10</span>
+    <span class="t">101 serial session against a field device</span>
+    <span class="sub">US11 · 5 步 · 原型 wizard1a</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：Wizard2-A <span class="ann-note">→</span> Wizard3-A <span class="ann-note">→</span> Workspace-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S10.1</div>
+      <div>新建实例，选 101 + 主站<div class="ann-note mono" style="font-size:11px">TestWizardShowsSerialFields</div></div>
+      <div class="state">none → draft</div>
+      <div>第 2 步，共 3 步 · 串口参数<div class="ann-note" style="font-size:11px">板 wizard2a</div></div>
+      <div class="ann-note">一个串口都没发现：设备下拉为空并写「未发现串口，可改用 TCP 载体」</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S10.2</div>
+      <div>设备选 /dev/tty.usbserial-1420<div class="ann-note mono" style="font-size:11px">TestSerialDeviceSelected</div></div>
+      <div class="state">draft → draft</div>
+      <div>已选 · 未占用<div class="ann-note" style="font-size:11px">板 wizard2a</div></div>
+      <div class="ann-note">被别的实例占用：红框 +「被 RTU-3 占用」，下一步禁用</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S10.3</div>
+      <div>9600 / 8 / E / 1，非平衡，链路地址 1<div class="ann-note mono" style="font-size:11px">TestSerialSummary</div></div>
+      <div class="state">draft → draft</div>
+      <div>101 · 9600 8E1 · 非平衡 · LA 1<div class="ann-note" style="font-size:11px">板 wizard3a</div></div>
+      <div class="ann-note">参数组合非法（如停止位 0）：就地拒绝</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S10.4</div>
+      <div>保存并启动<div class="ann-note mono" style="font-size:11px">TestSerialSessionReady</div></div>
+      <div class="state">draft → ready</div>
+      <div>ConnectionBar.State label = "ready"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">设备打不开：failed + OS 原因（busy / permission）；打开后无应答：degraded「T1 超时 · 无链路确认」</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S10.5</div>
+      <div>点「总召」<div class="ann-note mono" style="font-size:11px">TestSerialInterrogation</div></div>
+      <div class="state">ready → ready</div>
+      <div>Interrogate.State label = "总召 · 等待 ACT_CON"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">装置回否定：行内红 + 原因；校验错误帧：账本标红且不推进</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">5 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>配色 · 亮/暗 token 对照</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  /* 标注页：颜色只用 ann-*，不引产品 token 当装饰。色块本身是产品值，必须照实显示，
+     所以色块用 inline style 写十六进制 —— 它是"被测对象"，不是本页的样式。 */
+  .pal-wrap{padding:20px 24px;overflow:auto;height:100%;}
+  .pal-h{display:flex;align-items:baseline;gap:12px;margin-bottom:4px;}
+  .pal-h h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em;color:var(--text);}
+  .pal-h .sub{font-size:var(--fs-sm);color:var(--text-2);}
+  .pal-note{margin:10px 0 18px;padding:10px 14px;border-radius:var(--r-sm);
+            background:var(--ann-bg);color:var(--ann);font-size:calc(var(--fs) - 1.5px);line-height:1.7;
+            max-width:980px;}
+  .pal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;max-width:1320px;}
+  .pal-card{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);
+            padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+  .pal-name{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+  .pal-name b{font-size:var(--fs-sm);font-weight:700;color:var(--text);}
+  .pal-name span{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:10px;color:var(--text-2);}
+  .swatches{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .sw{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;}
+  .sw .chip{height:44px;}
+  .sw .meta{padding:5px 8px;background:var(--surface-2);
+            font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:10px;color:var(--text-2);
+            display:flex;justify-content:space-between;gap:6px;}
+  .sw .meta i{font-style:normal;color:var(--text);}
+  .pal-verdict{margin-top:20px;max-width:980px;font-size:var(--fs-sm);color:var(--text-2);line-height:1.8;}
+  .pal-verdict b{color:var(--text);}
+</style>
+</head>
+<body class="light">
+<x-dc>
+<div class="app">
+  <div class="pal-wrap">
+    <div class="pal-h">
+      <h2>配色</h2>
+      <span class="sub">29 个 token · 亮 / 暗两套 · 唯一的颜色来源</span>
+    </div>
+
+    <div class="pal-note">
+      亮色与暗色只有这一处定义（<code>.light</code> / <code>.dark</code> 各一份）。
+      屏幕板只画亮色一份；暗色只给主窗口出了整屏板（<b>命令 · 暗色</b>），
+      其余屏的暗色由本页的配对核对 —— 一个颜色换掉之后是否仍然读得出来，
+      在这张表上看，不必再画 18 张重复的整屏。
+    </div>
+
+    <div class="pal-grid">
+      <div class="pal-card">
+        <div class="pal-name"><b>画布底</b><span>--bg</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#f4f7f9;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#F4F7F9</i></div></div>
+          <div class="sw"><div class="chip" style="background:#0d1215;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#0D1215</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>面板</b><span>--surface</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#ffffff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#FFFFFF</i></div></div>
+          <div class="sw"><div class="chip" style="background:#141a1e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#141A1E</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>次面板 / 侧栏</b><span>--surface-2</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#eef2f5;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#EEF2F5</i></div></div>
+          <div class="sw"><div class="chip" style="background:#1b2226;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#1B2226</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>凹陷区</b><span>--surface-3</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#e3eaee;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#E3EAEE</i></div></div>
+          <div class="sw"><div class="chip" style="background:#232b31;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#232B31</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>正文墨</b><span>--on-surface</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#0f1518;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#0F1518</i></div></div>
+          <div class="sw"><div class="chip" style="background:#e2e8ea;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#E2E8EA</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>次文墨</b><span>--on-surface-var</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#475258;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#475258</i></div></div>
+          <div class="sw"><div class="chip" style="background:#aeb9be;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#AEB9BE</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>分隔线</b><span>--outline</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#6a757b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#6A757B</i></div></div>
+          <div class="sw"><div class="chip" style="background:#88939a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#88939A</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>弱分隔线</b><span>--outline-var</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#c6d0d5;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#C6D0D5</i></div></div>
+          <div class="sw"><div class="chip" style="background:#3a444a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#3A444A</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>主色</b><span>--primary</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#00658e;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#00658E</i></div></div>
+          <div class="sw"><div class="chip" style="background:#7fd0f0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#7FD0F0</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>主色上的墨</b><span>--on-primary</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#ffffff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#FFFFFF</i></div></div>
+          <div class="sw"><div class="chip" style="background:#00344a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#00344A</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>主色容器</b><span>--primary-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#c6e7fa;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#C6E7FA</i></div></div>
+          <div class="sw"><div class="chip" style="background:#004c6b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#004C6B</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>主色容器上的墨</b><span>--on-primary-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#001e2c;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#001E2C</i></div></div>
+          <div class="sw"><div class="chip" style="background:#c6e7fa;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#C6E7FA</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>次色容器</b><span>--secondary-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#dbe4e8;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#DBE4E8</i></div></div>
+          <div class="sw"><div class="chip" style="background:#2a3439;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#2A3439</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>次色容器上的墨</b><span>--on-secondary-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#141c20;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#141C20</i></div></div>
+          <div class="sw"><div class="chip" style="background:#dce5e9;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#DCE5E9</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>正常</b><span>--ok</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#17653a;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#17653A</i></div></div>
+          <div class="sw"><div class="chip" style="background:#7fd79e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#7FD79E</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>正常容器</b><span>--ok-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#c4efd6;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#C4EFD6</i></div></div>
+          <div class="sw"><div class="chip" style="background:#0d3a23;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#0D3A23</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>正常容器上的墨</b><span>--on-ok-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#063a1c;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#063A1C</i></div></div>
+          <div class="sw"><div class="chip" style="background:#b6f0cc;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#B6F0CC</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>警告</b><span>--warn</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#7a4d00;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#7A4D00</i></div></div>
+          <div class="sw"><div class="chip" style="background:#f3c06b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#F3C06B</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>警告容器</b><span>--warn-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#ffe6b5;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#FFE6B5</i></div></div>
+          <div class="sw"><div class="chip" style="background:#3f2a00;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#3F2A00</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>警告容器上的墨</b><span>--on-warn-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#3f2800;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#3F2800</i></div></div>
+          <div class="sw"><div class="chip" style="background:#ffe0a8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#FFE0A8</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>错误</b><span>--err</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#b3261e;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#B3261E</i></div></div>
+          <div class="sw"><div class="chip" style="background:#ffb4ab;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#FFB4AB</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>错误容器</b><span>--err-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#f9dedc;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#F9DEDC</i></div></div>
+          <div class="sw"><div class="chip" style="background:#5f120d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#5F120D</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>错误容器上的墨</b><span>--on-err-container</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#5f120d;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#5F120D</i></div></div>
+          <div class="sw"><div class="chip" style="background:#ffdad6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#FFDAD6</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>发送 / 主站</b><span>--accent-tx</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#00527a;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#00527A</i></div></div>
+          <div class="sw"><div class="chip" style="background:#8ad3f2;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#8AD3F2</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>接收</b><span>--accent-rx</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#475258;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#475258</i></div></div>
+          <div class="sw"><div class="chip" style="background:#aeb9be;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#AEB9BE</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>选中底</b><span>--select</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#dceefb;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#DCEEFB</i></div></div>
+          <div class="sw"><div class="chip" style="background:#143543;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#143543</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>行悬停</b><span>--row-hover</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#f2f7fa;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#F2F7FA</i></div></div>
+          <div class="sw"><div class="chip" style="background:#1a2226;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#1A2226</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>极细线</b><span>--hair</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#dbe3e8;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>#DBE3E8</i></div></div>
+          <div class="sw"><div class="chip" style="background:#2b353b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>#2B353B</i></div></div>
+        </div>
+      </div>
+      <div class="pal-card">
+        <div class="pal-name"><b>阴影</b><span>--shadow</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:var(--surface-2);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>
+            <div class="meta"><span>亮</span><i>阴影</i></div></div>
+          <div class="sw"><div class="chip" style="background:var(--surface-2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)"></div>
+            <div class="meta"><span>暗</span><i>阴影</i></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pal-verdict">
+      <b>怎么用这张表。</b>左右两个色块是同一个语义角色在两种主题下的值。改配色时
+      两边一起看：只调一边，另一边迟早读不出来。正文与背景的对比度下限见
+      <code>contract.contrast</code>（当前最差 5.00:1）。
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

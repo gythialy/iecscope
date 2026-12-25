@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>动态交互标注与验收项</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{font-family:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;
+        font-size:12.5px;color:#16202a;background:#f4f6f8;-webkit-font-smoothing:antialiased;
+        padding:20px 22px;overflow:auto;}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;}
+  h1{margin:0 0 4px;font-size:16px;font-weight:700;letter-spacing:-.01em;}
+  .sub{color:#6b7a87;font-size:11.5px;margin-bottom:14px;}
+  .sub b{color:#16202a;}
+  th{background:#eef2f6;text-align:left;font-size:10px;font-weight:700;letter-spacing:.06em;
+      text-transform:uppercase;color:#5c6a73;padding:8px 10px;border-bottom:1px solid #dde4ea;}
+  td{padding:7px 10px;border-bottom:1px solid #edf1f5;vertical-align:top;line-height:1.5;}
+  tr:last-child td{border-bottom:0;}
+  .acc{font-size:10.5px;color:#1e4bb8;white-space:nowrap;}
+  .c{text-align:center;}
+  .try{display:inline-block;padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:700;
+        background:#e2f5ec;color:#17915a;}
+  .try.no{background:#eef1f4;color:#8b97a1;}
+  .legend{margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#5c6a73;}
+  .legend b{color:#16202a;}
+  .key{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px;}
+</style>
+</head>
+<body>
+<x-dc>
+  <h1>动态交互标注 · 验收项对照</h1>
+  <div class="sub">契约 <b>flows.S14</b> · <b>14 步</b>有 test 与 observable；本表另列 22 条可视动态（含 8 条仅动画、无业务状态变化的项）。此表不入 UI，只作验收对照。</div>
+
+  <table>
+    <thead>
+      <tr><th style="width:120px">区域</th><th style="width:150px">触发</th><th>动画 / 变化</th><th style="width:250px">验收 observable</th><th style="width:52px">板内</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="grp">侧栏 · 实例行</td>
+        <td>鼠标进入行</td>
+        <td>右侧浮出「停止/删除」两枚按钮，带投影浮在行上方</td>
+        <td class="acc mono">SidebarRow.Hover.Actions = visible</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 实例行</td>
+        <td>鼠标离开行</td>
+        <td>浮动按钮淡出 120ms，副标题回来</td>
+        <td class="acc mono">SidebarRow.Hover.Actions = hidden</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 连接行</td>
+        <td>鼠标进入行</td>
+        <td>右端口浮出「断开/更多」，端口号让位</td>
+        <td class="acc mono">SidebarConn.Hover.Actions = visible</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 副标题</td>
+        <td>行被悬停</td>
+        <td>副标题 visibility:hidden（保留占位，不跳动）</td>
+        <td class="acc mono">SidebarRow.Meta = hidden</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 活动连接</td>
+        <td>该链路有收发</td>
+        <td>状态点外圈脉冲：1.6s 循环，scale 1→2.8，opacity .5→0</td>
+        <td class="acc mono">SidebarConn.LiveIndicator.animating = true</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 活动连接</td>
+        <td>3 秒无报文</td>
+        <td>脉冲停止，恢复静态实心点</td>
+        <td class="acc mono">SidebarConn.LiveIndicator.animating = false</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 活动连接</td>
+        <td>系统开启减弱动效</td>
+        <td>脉冲降级为静态淡色外圈（不移除指示）</td>
+        <td class="acc mono">SidebarConn.LiveIndicator.animating = false</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 右键</td>
+        <td>右键实例/连接行</td>
+        <td>弹出完整菜单；危险项置底且用 danger 色</td>
+        <td class="acc mono">SidebarRow.ContextMenu.open = true</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 删除</td>
+        <td>菜单或浮动按钮点删除</td>
+        <td>二次确认对话框，不直接删</td>
+        <td class="acc mono">InstanceDelete.Confirm.visible = true</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 分隔条</td>
+        <td>拖拽右缘</td>
+        <td>侧栏 180–420px 实时跟随，光标变 col-resize</td>
+        <td class="acc mono">Sidebar.Split.width = dragged</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 分隔条</td>
+        <td>双击</td>
+        <td>回到默认 240px</td>
+        <td class="acc mono">Sidebar.Split.width = 240</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">侧栏 · 分隔条</td>
+        <td>悬停 / 拖拽中</td>
+        <td>静止不画线；悬停与拖拽时出现 1px 主色细线</td>
+        <td class="acc mono">Sidebar.Resizer.line = visible</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">工具栏 · 视图段选</td>
+        <td>点「对象」</td>
+        <td>段选高亮迁移，工作区内容随之切换</td>
+        <td class="acc mono">ViewSegment.Selected.value = objects</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">工具栏 · 溢出</td>
+        <td>窗口窄于 1080</td>
+        <td>末尾动作收进 » 菜单，出现 » 按钮</td>
+        <td class="acc mono">Toolbar.Overflow.visible = true</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">工具栏 · 动作按钮</td>
+        <td>悬停</td>
+        <td>底色加深（surface → surfaceHover）</td>
+        <td class="acc mono">Toolbar.Action.hover = true</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">工具栏 · 动作按钮</td>
+        <td>按下</td>
+        <td>底色再深一档，不改变形状</td>
+        <td class="acc mono">Toolbar.Action.pressed = true</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">报文 · 行</td>
+        <td>悬停</td>
+        <td>行底色变 hover 色，不改变列宽</td>
+        <td class="acc mono">TelegramRow.hover = true</td>
+        <td class="c"><span class="try">可试</span></td>
+      </tr>
+      <tr>
+        <td class="grp">报文 · 滚动</td>
+        <td>新帧到达且停在底部</td>
+        <td>自动跟随到底；用户上滚后停止跟随</td>
+        <td class="acc mono">TelegramList.FollowEnd = paused</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">报文 · 暂停</td>
+        <td>点暂停</td>
+        <td>停止追加新帧，计数继续增长</td>
+        <td class="acc mono">TelegramList.paused = true</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">命令区 · 发送</td>
+        <td>点发送</td>
+        <td>按钮进入 loading，成功/失败各有一条到行内提示</td>
+        <td class="acc mono">Command.Send.state = sent</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">全局 · 状态栏</td>
+        <td>链路状态变化</td>
+        <td>状态胶囊文字与颜色同步（ok/warn/err）</td>
+        <td class="acc mono">StatusBar.State = listening</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+      <tr>
+        <td class="grp">全局 · 主题切换</td>
+        <td>点主题按钮</td>
+        <td>整窗 token 切换，不出现闪烁或布局位移</td>
+        <td class="acc mono">Theme.mode = toggled</td>
+        <td class="c"><span class="try no">—</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="legend">
+    <span><span class="key" style="background:#17915a"></span><b>可试</b> — 在 Style-A 板上用鼠标即可验证</span>
+    <span><b>—</b> — 需真实链路 / 系统设置 / 运行态才能验证</span>
+    <span><b>减动效</b> — 系统「减弱动态效果」开启时，全部动画降级为静态</span>
+  </div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1520,"height":760}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

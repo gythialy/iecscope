@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>应答 · 规格对照（旧）</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+</style>
+</head>
+<body class="light">
+<x-dc>
+<div class="app">
+  <div class="shell">
+    <nav class="sidebar">
+      <div class="resizer" role="separator" aria-label="调节侧栏宽度" tabindex="0"></div>
+            <div class="side-top">
+              <div class="lights"><i></i><i></i><i></i></div>
+              <div class="brand"><b>is</b><span>iecscope</span></div>
+            </div>
+            <div class="side-head"><span>实例</span><span class="grow"></span>
+              <button class="add" aria-label="新建实例"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></button></div>
+            <div class="side-item parent-open" role="option" tabindex="0">
+              <span class="twist">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name">RTU-2</span><span class="meta">104 从站 · 2404</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item child on" role="option" tabindex="0">
+              <i class="dot live"></i><span class="nm">主站-1</span>
+              <span class="when mono">51234</span>
+              <span class="row-act">
+                <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
+                <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item child" role="option" tabindex="0">
+              <i class="dot live"></i><span class="nm">主站-2</span>
+              <span class="when mono">49812</span>
+              <span class="row-act">
+                <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
+                <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item child" role="option" tabindex="0">
+              <i class="dot"></i><span class="nm">主站-3</span>
+              <span class="when mono">5120</span>
+              <span class="row-act">
+                <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
+                <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+              </span>
+            </div>
+            <button class="fold">展开其余 5 个连接…</button>
+            <div class="side-item" role="option" tabindex="0">
+              <span class="twist spacer">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item" role="option" tabindex="0">
+              <span class="twist spacer">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name">RTU-1</span><span class="meta">104 主站 · 192.168.5.10</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+            <div class="side-item" role="option" tabindex="0">
+              <span class="twist spacer">▾</span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="lines"><span class="name">SITE-A</span><span class="meta">101 主站 · ttyUSB0</span></span>
+              <span class="row-act">
+                <button class="ra" aria-label="启动"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
+                <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
+              </span>
+            </div>
+    </nav>
+    <div class="main">
+      <header class="headrow">
+        <nav class="crumb">
+          <a href="#">RTU-2</a><span class="sep">/</span><span class="cur">主站-1</span>
+        </nav>
+        <div class="tb-right"><button class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
+          <button class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
+          <button class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
+      </header>
+      <div class="toolbar">
+        <div class="seg-wrap">
+          <button class="seg">概览</button>
+          <button class="seg">报文</button>
+          <button class="seg on">对象</button>
+          <button class="seg">命令</button>
+          <button class="seg">文件</button>
+        </div>
+        <button class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+
+      </div>
+      <main class="ws2">
+        <section class="simpane">
+          <div class="sec">
+            <div class="sec-h"><b>应答状态</b>
+              <span class="ro-tag">只读</span>
+              <span class="sp"></span>
+              <span class="pill">2 个主站已连接</span>
+            </div>
+            <div class="stats ro">
+              <div class="st"><span class="stv mono">listening</span><span class="stk">实例状态</span></div>
+              <div class="st"><span class="stv mono">1</span><span class="stk">公共地址 CA</span></div>
+              <div class="st"><span class="stv mono">32</span><span class="stk">点表对象数</span></div>
+            </div>
+            <div class="connrows">
+              <div class="cr">
+                <span class="okdot"></span>
+                <span class="cn">主站 A</span>
+                <span class="ce mono">192.168.5.20:51234</span>
+                <span class="cm mono">↑2 016 ↓1 284</span>
+                <span class="cm mono">总召 1 次</span>
+              </div>
+              <div class="cr">
+                <span class="okdot"></span>
+                <span class="cn">主站 B</span>
+                <span class="ce mono">192.168.5.21:49812</span>
+                <span class="cm mono">↑402 ↓96</span>
+                <span class="cm mono">总召 2 次</span>
+              </div>
+            </div>
+            <div class="hint-line">
+              每个主站独立建链、独立轮询、独立超时；<b>点表与规则只有一份</b>，
+              值变化广播给所有已连主站（COT 3）。
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><b>点表与规则</b><span class="sp"></span>
+              <button class="linkbtn">去「对象」查看点表</button>
+            </div>
+            <div class="connrows">
+              <div class="cr" style="grid-template-columns:1fr 96px 96px;">
+                <span class="cn">装置 A · 4 类 32 点 · 3 块</span>
+                <span class="cm mono">2 条规则</span>
+                <span class="cm">运行中</span>
+              </div>
+              <div class="cr" style="grid-template-columns:1fr 96px 96px;">
+                <span class="cn">应答策略</span>
+                <span class="cm mono">每块 1 ASDU</span>
+                <span class="cm">IOA 升序</span>
+              </div>
+            </div>
+            <div class="hint-line">
+              服务端实例本身就是模拟站。要改点值或造开关变位，去「对象」页逐点<b>强制</b>（四类点都能强制）；
+              要改规则，去实例设置里的数据集。
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><b>应答策略</b><span class="sp"></span>
+              <span class="pill">只读</span></div>
+            <div class="connrows">
+              <div class="cr" style="grid-template-columns:1fr 120px 1fr;">
+                <span class="cn">组包单位</span>
+                <span class="cm mono">每类型块 1 个 ASDU</span>
+                <span class="ce">块内按 IOA 升序</span>
+              </div>
+              <div class="cr" style="grid-template-columns:1fr 120px 1fr;">
+                <span class="cn">未配置的类别</span>
+                <span class="cm mono">不回应</span>
+                <span class="ce">不是回空 ASDU</span>
+              </div>
+              <div class="cr" style="grid-template-columns:1fr 120px 1fr;">
+                <span class="cn">空点表</span>
+                <span class="cm mono">回空 ASDU</span>
+                <span class="ce">0 对象，不是沉默</span>
+              </div>
+              <div class="cr" style="grid-template-columns:1fr 120px 1fr;">
+                <span class="cn">值变化</span>
+                <span class="cm mono">COT 3 广播</span>
+                <span class="ce">发给所有已连主站</span>
+              </div>
+              <div class="cr" style="grid-template-columns:1fr 120px 1fr;">
+                <span class="cn">值未变</span>
+                <span class="cm mono">不发</span>
+                <span class="ce">避免无意义自发帧</span>
+              </div>
+              <div class="cr" style="grid-template-columns:1fr 120px 1fr;">
+                <span class="cn">畸形帧</span>
+                <span class="cm mono">记日志丢弃</span>
+                <span class="ce">实例不退出</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side">
+          <div class="sec-h"><b>应答计数</b><span class="sp"></span>
+            <span class="pill">本会话</span></div>
+          <div class="pr"><span>总召应答</span><span class="v mono">3 次</span></div>
+          <div class="pr"><span>命令应答</span><span class="v mono">12 次</span></div>
+          <div class="pr"><span>自发帧</span><span class="v mono">418</span></div>
+          <div class="pr"><span>否定确认</span><span class="v mono">0</span></div>
+
+          <div class="ptl" style="margin-top:12px">最近应答</div>
+          <div class="pr"><span class="mono" style="font-size:10px">10:26:02</span>
+            <span class="v mono" style="font-size:10px">总召 · 38 对象</span></div>
+          <div class="pr"><span class="mono" style="font-size:10px">10:25:57</span>
+            <span class="v mono" style="font-size:10px">命令 C_SC · 确认</span></div>
+          <div class="pr"><span class="mono" style="font-size:10px">10:25:44</span>
+            <span class="v mono" style="font-size:10px">总召 · 38 对象</span></div>
+          <div class="pr"><span class="mono" style="font-size:10px">10:25:31</span>
+            <span class="v mono" style="font-size:10px">自发 · COT 3</span></div>
+          <div class="pr"><span class="mono" style="font-size:10px">10:25:12</span>
+            <span class="v mono" style="font-size:10px">命令 C_SC · 确认</span></div>
+
+          <div class="ptl" style="margin-top:12px">连接上限</div>
+          <div class="pr"><span>104 多主站</span><span class="v mono">16（可调 1–64）</span></div>
+          <div class="pr"><span>101 点对点</span><span class="v">仅 1 个</span></div>
+        </aside>
+      </main>
+    </div>
+  </div>
+    <footer class="status">
+      <span class="chip"><i></i>listening</span>
+      <span class="sep">|</span>
+      <span><b>RTU-2</b> · 104 从站 · 2404</span>
+      <span class="sep">|</span>
+      <span>连接 <b>2/2</b></span>
+      <span class="sep">|</span>
+      <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
+      <span class="grow"></span>
+      
+      <span class="mono">收发 1 284 / 2 016 · 错误 3 · 账本 4 812/50 000</span>
+      <span class="sep">|</span>
+      <span class="mono">UTC 10:26:04</span>
+    </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程 S3 · select-then-execute one command</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S3</span>
+    <span class="t">select-then-execute one command</span>
+    <span class="sub">US2 · 5 步</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note" style="font-size:12px">路径：Objects-A <span class="ann-note">→</span> Workspace-A <span class="ann-note">→</span> Objects-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S3.1</div>
+      <div>AO 行点「读取」<div class="ann-note mono" style="font-size:11px">TestReadPointFallsBackToSent</div></div>
+      <div class="state">ready → ready</div>
+      <div>Points.Source label = "读回"<div class="ann-note" style="font-size:11px">板 objectsa</div></div>
+      <div class="ann-note">站拒绝（COT 47）或超时：显示最近一次下发值，来源标「下发值」，不弹错误框</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S3.2</div>
+      <div>点 DO 行「下发」<div class="ann-note mono" style="font-size:11px">TestCommandDrawerPrefills</div></div>
+      <div class="state">ready → ready</div>
+      <div>CommandDrawer visible = true<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">idle / 未连接：按钮禁用并说明</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S3.3</div>
+      <div>填值 ON、勾 SBE、点「选择」<div class="ann-note mono" style="font-size:11px">TestSelectThenExecuteGated</div></div>
+      <div class="state">ready → ready</div>
+      <div>CommandDrawer.State label = "已选择 · 等待确认"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">选择超时 10s：回未选择态 +「选择已过期」</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S3.4</div>
+      <div>点「执行」<div class="ann-note mono" style="font-size:11px">TestExecutePositiveConfirm</div></div>
+      <div class="state">ready → ready</div>
+      <div>CommandDrawer.Result text = "执行{outcome} · COT {cot}"<div class="ann-note" style="font-size:11px">板 workspacea</div></div>
+      <div class="ann-note">负确认：抽屉红 + COT 原因，点值不变</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S3.5</div>
+      <div>关闭抽屉<div class="ann-note mono" style="font-size:11px">TestDrawerClosesKeepingValue</div></div>
+      <div class="state">ready → ready</div>
+      <div>Points.DO1.Value text = "ON"<div class="ann-note" style="font-size:11px">板 objectsa</div></div>
+      <div class="ann-note">执行超时：「无确认 · T1」+ 可重试，不锁 UI</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-*</span><span class="grow"></span><span class="ann-note">5 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>
