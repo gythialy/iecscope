@@ -158,7 +158,7 @@ a serial instance is one instance, and F14.2 keeps two instances off one device.
 | S11 | US5 | Force any of the four categories in place | The value is pinned, the rule paused, and it resumes on release | S11.1–S11.3 |
 | S12 | US9 | An instance's own data directory | The directory survives a restart and recordings land there | S12.1–S12.2 |
 | S13 | US1 | Open an instance's workspace | The workspace appears with the instance selected | S13.1 |
-| S14 | US1 | Sidebar and toolbar interactions | Every affordance appears, acts and settles | S14.1–S14.17 |
+| S14 | US1 | Sidebar and toolbar interactions | Every affordance appears, acts and settles | S14.1–S14.32 |
 | S15 | US2 | Compare two frames field by field | Only the differing field is marked; a fifth frame is refused | S15.1–S15.3 |
 | S16 | US4 | Edit a block's range, initial values and rule | The range rebuilds, a bad value is refused, the rule touches only its block | S16.1–S16.3 |
 | S17 | US12 | Locate a frame's byte offset | Every field carries an offset and the tree sums to the frame length | S17.1–S17.5 |
@@ -309,6 +309,21 @@ cover it): `none` · `draft` · `idle` · `starting` · `listening` · `connecti
 | S14.15 | Click "send" | ready | The send control reads `sending` | Not connected: the send button is disabled with the reason |
 | S14.16 | ACT_CON arrives | ready | The send control reads "sent" | Negative confirmation: the cause is shown and the button returns to sendable |
 | S14.17 | T1 expires with no confirmation | ready | The send control reads "retry" | Retries exhausted: a failed state with the reason, not a stuck retry |
+| S14.18 | Focus an instance row and press ↓/↑, Home/End | listening | Focus moves to the next/previous instance row; Home/End jump to the first/last row | No row in that direction: focus stays where it is |
+| S14.19 | Click an instance row's fold arrow | listening | The subtree folds (expanded=false); its connection rows and the "more" line hide | A leaf row without connection rows: the twist is inert |
+| S14.20 | Restart the window after folding | listening | The fold is remembered; the subtree stays folded | Layout file missing or malformed: falls back to expanded |
+| S14.21 | Look at the sidebar when no instance exists | none | The sidebar shows its empty-state line | — |
+| S14.22 | Open an instance row below the visible list | listening | The row is scrolled into view | Already visible: no scroll |
+| S14.23 | Double-click an instance row, or press F2 on it | listening | The name becomes an in-place text field | — |
+| S14.24 | Type RTU-3B in the field and press Enter | listening | The row reads RTU-3B | Duplicate name: refused in place, field stays open (S14.29) |
+| S14.25 | Type a new name, then move focus away | listening | The row reads the new name (RTU-3B) | — |
+| S14.26 | Edit the name and press Esc | listening | The name stays RTU-3; the field closes without writing | — |
+| S14.27 | Clear the name (spaces only) and press Enter | listening | The name stays RTU-3; a blank name is refused | — |
+| S14.28 | Open the rename field and press Enter without editing | listening | Nothing is written; the name stays RTU-3 | — |
+| S14.29 | Rename to an existing name (SITE-A) and press Enter | listening | An error is shown in place under the field; no suffix is added; editing stays open | — |
+| S14.30 | Focus an instance row and press Shift+F10 or the ContextMenu key | listening | The row's context menu opens; ↑↓/Enter/Esc and focus return work | — |
+| S14.31 | A station with 8 connections in the sidebar | listening | Its fold line reads "展开其余 5 个连接…" (total − 3) | 3 or fewer connections: no fold line |
+| S14.32 | Click the sidebar's assets entry (list.assets) | listening | The asset library screen opens (Assets.New visible) | — |
 
 **S15 · two frames compared field by field (US2)**
 
