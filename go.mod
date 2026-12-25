@@ -3,9 +3,11 @@ module github.com/gythialy/iecscope
 go 1.27.3
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/creack/pty v1.1.24
+	github.com/egoist/mygo v1.0.0-beta.9
 	github.com/gythialy/g60870 v0.2.1
 	github.com/modelcontextprotocol/go-sdk v1.9.0
+	golang.org/x/sys v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -26,7 +28,6 @@ require (
 	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )

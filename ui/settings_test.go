@@ -19,9 +19,9 @@ import (
 	"github.com/gythialy/iecscope/internal/session"
 )
 
-func settingsFrame(app *App) func(*u.Context) {
-	return paneFrame(app, func(c *u.Context) {
-		app.settingsPane(c, paletteFor(app.Dark))
+func settingsFrame(app *App) func() {
+	return paneFrame(app, func() {
+		app.settingsPane(paletteFor(app.Dark.Get()))
 	})
 }
 
@@ -79,7 +79,7 @@ func TestSettingsSheetIsTheCanvasLayout(t *testing.T) {
 // 900 card leaves 64px beside it, so the aside is dropped instead of squeezed.
 func TestSettingsAsideNeedsTheWidthItIsDrawnFor(t *testing.T) {
 	app := panelApp()
-	tt := u.NewTester(settingsFrame(app), 1100, 700)
+	tt := u.NewTester(settingsFrame(app), 1100, float32(700))
 	tt.Frame()
 	if _, ok := tt.Find("同一分组的状态"); ok {
 		t.Fatal("the aside is drawn at the minimum width")
@@ -88,7 +88,7 @@ func TestSettingsAsideNeedsTheWidthItIsDrawnFor(t *testing.T) {
 		t.Fatal("the card is not drawn at the minimum width")
 	}
 
-	tt.SetSize(1440, 900)
+	tt.Resize(1440, 900)
 	tt.Frame()
 	if _, ok := tt.Find("同一分组的状态"); !ok {
 		t.Fatal("the aside is missing at 1440")
@@ -103,7 +103,8 @@ func setApp(t *testing.T) (*App, *config.Store) {
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
-	app := New(ledger.New(16), session.New(ledger.New(16)), sets)
+	app := New(ledger.New(16), session.New(ledger.New(16)), sets, testManager())
+	app.screen.Set(screenWorkspace)
 	t.Cleanup(func() {
 		app.mu.Lock()
 		defer app.mu.Unlock()
@@ -114,11 +115,11 @@ func setApp(t *testing.T) (*App, *config.Store) {
 
 func typeInto(t *testing.T, tt *u.Tester, name, text string) {
 	t.Helper()
-	info, ok := tt.Access(name)
+	info, ok := access(t, tt, name)
 	if !ok {
 		t.Fatalf("no control named %q", name)
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(u.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 	tt.Type(text)
 	tt.Frame()
@@ -194,7 +195,7 @@ func TestLogsPaneShowsTheAuditTrail(t *testing.T) {
 	}
 
 	app.mu.Lock()
-	app.panel = panelLogs
+	app.panel.Set(panelLogs)
 	app.loadAudit()
 	app.mu.Unlock()
 

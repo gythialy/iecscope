@@ -54,16 +54,12 @@ func TestContractGeometry(t *testing.T) {
 		got  int
 		want int
 	}{
-		{"topbarHeight", topbarHeight, 48},
-		{"stripHeight", stripHeight, 44},
+		{"topbarHeight", topbarHeight, 44},
+		{"stripHeight", stripHeight, 40},
 		{"filterHeight", filterHeight, 42},
 		{"statusHeight", statusHeight, 28},
 		{"rowHeight", rowHeight, 30},
 		{"headerHeight", headerHeight, 28},
-		{"railWidth", railWidth, 72},
-		{"railBar", railBar, 4},
-		{"railBarHeight", railBarHeight, 28},
-		{"railBarInset", railBarInset, 8},
 		{"rowBar", rowBar, 3},
 		{"tabHeight", tabHeight, 30},
 		{"segHeight", segHeight, 28},
@@ -74,9 +70,21 @@ func TestContractGeometry(t *testing.T) {
 		{"inspectorWide", inspectorWide, 388},
 		{"cardRadius", cardRadius, 12},
 		{"fieldRadius", fieldRadius, 8},
-		{"settingsCardWidth", settingsCardWidth, 900},
-		{"settingsLabelWidth", settingsLabelWidth, 210},
+		{"settingsCardWidth", settingsCardWidth, 584},
+		{"settingsLabelWidth", settingsLabelWidth, 200},
 		{"asideMinWidth", asideMinWidth, 1280},
+		{"sidebarWidth", sidebarWidth, 240},
+		{"tableRowHeight", tableRowHeight, 24},
+		{"sidebarMin", sidebarMin, 200},
+		{"sidebarMax", sidebarMax, 400},
+		{"residentWide", residentWide, 388},
+		{"settingsWindowW", settingsWindowW, 760},
+		{"winBarHeight", winBarHeight, 38},
+		{"settingsNavW", settingsNavW, 176},
+		{"settingsNavRow", settingsNavRow, 30},
+		{"settingsFooterH", settingsFooterH, 52},
+		{"fieldHeight", fieldHeight, 30},
+		{"settingsWindowH", settingsWindowH, 700},
 	}
 	for _, c := range cases {
 		if c.got != c.want {

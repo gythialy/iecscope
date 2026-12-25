@@ -3,8 +3,12 @@ package ui
 // The small shapes the window repeats: a pill, a label/value readout and the
 // 30px topbar button. They live here so a page composes them instead of
 // rebuilding the same Row and Text.
+//
+// Under MyGo v1 a style is a value built once and handed to Style(), so the
+// shapes below take the values they vary and build the attributes then.
 
 import (
+	s "github.com/egoist/mygo/style"
 	u "github.com/egoist/mygo/ui"
 )
 
@@ -12,54 +16,106 @@ import (
 // label, the type badge is a short mono run, and the status chip is a shorter
 // height.
 type pillStyle struct {
-	Ink, BG              u.Color
-	Height, PadX, Radius float32
-	Font                 float32
-	Dot, Bold, Mono      bool
+	Ink, BG      s.Color
+	Height, PadX float32
+	Radius, Font float32
+	Dot, Bold    bool
+	Mono         bool
+	// Tooltip carries the id a flow watches when the pill is one (S10.4). A
+	// pill has no label of its own beyond the word it shows, and that word is
+	// the state, not an identifier.
+	Tooltip string
 }
 
-func pill(c *u.Context, label string, s pillStyle) {
-	u.Row(c).Height(s.Height).Shrink(0).Padding(0, s.PadX).Gap(5).Radius(s.Radius).
-		Background(s.BG).AlignItems(u.Center).Children(func() {
-		if s.Dot {
-			u.Row(c).Width(6).Height(6).Shrink(0).Radius(3).Background(s.Ink)
+func pill(label string, st pillStyle) {
+	row := u.Row().Style(s.Height(st.Height), s.NoShrink(true),
+		s.PaddingY(0), s.PaddingX(st.PadX),
+		s.Gap(5), s.Radius(st.Radius),
+		s.Background(st.BG), s.Align(s.Center))
+	if st.Tooltip != "" {
+		row = row.Tooltip(st.Tooltip)
+	}
+	row.Children(func() {
+		if st.Dot {
+			u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(3), s.Background(st.Ink))
 		}
-		t := u.Text(c, label).FontSize(s.Font).TextColor(s.Ink)
-		if s.Mono {
-			t = t.Font("monospace")
+		attrs := []s.Attr{s.FontSize(st.Font), s.TextColor(st.Ink)}
+		if st.Mono {
+			attrs = append(attrs, s.Font("monospace"))
 		}
-		if s.Bold {
-			t.Bold()
+		if st.Bold {
+			attrs = append(attrs, s.FontWeight(s.Bold))
 		}
+		u.Text(label).Style(attrs...)
 	})
 }
 
 // segmented is the canvas's switch: a sunken track with the chosen segment
 // lifted onto the panel colour. MyGo's Segmented paints the choice in the
 // theme's selection colour, which the canvas keeps for rows, so the look is
-// built on SegmentedBase and the radio semantics stay with the framework. The
-// canvas lifts the segment with a two-stop shadow; a single stop is the closest
-// the border can carry without a colour the contract cannot express.
-func segmented(c *u.Context, p palette, selected *int, label string, labels ...string) u.Element {
-	seg := u.SegmentedBase(c, selected, len(labels))
-	seg.Track.Padding(segPadding).Gap(segGap).Radius(segTrackRadius).
-		Background(p.Sunken).AlignItems(u.Center).Label(label)
-	for i, name := range labels {
-		chosen := i == *selected
-		s := seg.Segment(i).Height(segHeight).Padding(0, segPadX).Radius(fieldRadius)
-		if chosen {
-			s = s.Background(p.Panel).Border(1, p.OutlineVar)
-		}
-		s.Children(func() {
-			t := u.Text(c, name).FontSize(typeCaption)
-			if chosen {
-				t.Bold().TextColor(p.Text)
-			} else {
-				t.TextColor(p.TextMuted)
-			}
-		})
+// built on SegmentedBase and the radio semantics stay with the framework.
+// segmented is the canvas's switch. key names the cell its choice lives in; pass
+// the same key to segCell to read it back.
+func (a *App) segmentedKey(p palette, selected *int, key, label string, labels ...string) u.Element {
+	return a.segmentedImpl(p, selected, key, label, labels...)
+}
+
+func (a *App) segmented(p palette, selected *int, label string, labels ...string) u.Element {
+	return a.segmentedImpl(p, selected, label, label, labels...)
+}
+
+func (a *App) segmentedImpl(p palette, selected *int, key, label string, labels ...string) u.Element {
+	// v1's segmented control takes a signal, not a pointer: the bridge keeps the
+	// caller's *int as the truth and copies the choice back on every change.
+	// The cell is made once per control and kept; the copy back into *selected
+	// happens on the next read, not through a watch — a watch registered here
+	// would be registered again every time the body runs.
+	cell := a.segCell(selected, key)
+	return a.segmentedOnCell(p, cell, *selected, label, labels...)
+}
+
+// segmentedSignal is segmented over a cell the caller made and keeps.
+func (a *App) segmentedSignal(p palette, cell *u.Signal[int], label string, labels ...string) u.Element {
+	return a.segmentedOnCell(p, cell, cell.Peek(), label, labels...)
+}
+
+func (a *App) segmentedOnCell(p palette, cell *u.Signal[int], chosenIndex int, label string, labels ...string) u.Element {
+	seg := u.SegmentedBase(cell)
+	// The group carries the control's name; each segment carries its own word as
+	// its accessible name, which is what makes a step able to find one.
+	seg.Group.Style(s.Padding(segPadding), s.Gap(segGap), s.Radius(segTrackRadius), s.Background(p.Sunken), s.Align(s.Center))
+	if label != "" {
+		seg.Group.Label(label)
 	}
-	return seg.Track
+	// The segments are built inside the track, not beside it: a widget built in
+	// the ambient parent lands in the caller's row, which stacks the segments
+	// down a column instead of laying them across.
+	seg.Group.Children(func() {
+		for i, name := range labels {
+			chosen := i == chosenIndex
+			segEl := seg.Segment().Style(s.Height(segHeight), s.PaddingX(segPadX), s.Radius(fieldRadius))
+			segEl.Label(name)
+			// The chosen segment's state is the choice base's own: it is a radio
+			// group, so "which one is on" is Checked, not Selected, and writing
+			// AccessSelected here would be a second, competing answer. What the
+			// segment needs from this loop is its word and its emphasis.
+			if chosen {
+				segEl = segEl.Style(s.Background(p.Panel),
+					s.BorderWidth(1), s.BorderColor(p.OutlineVar))
+			}
+			segEl.Children(func() {
+				// A segment's label is short by construction; letting it wrap turns
+				// a switch into a stack of words.
+				t := u.Text(name).Style(s.FontSize(typeCaption), s.SingleLine(true))
+				if chosen {
+					t.Style(s.FontWeight(s.Bold), s.TextColor(p.Text))
+				} else {
+					t.Style(s.TextColor(p.TextMuted))
+				}
+			})
+		}
+	})
+	return seg.Group
 }
 
 // readoutStyle is the label/value row in its four uses: the strip's compact
@@ -70,42 +126,60 @@ type readoutStyle struct {
 	Mono, BoldLabel, BoldValue, Fill bool
 }
 
-func readout(c *u.Context, p palette, label, value string, s readoutStyle) {
-	if s.Gap == 0 {
-		s.Gap = 5
+func readout(p palette, label, value string, st readoutStyle) {
+	readoutAt(p, label, value, st)
+}
+
+func readoutAt[T u.StringValue](p palette, label string, value T, st readoutStyle) {
+	if st.Gap == 0 {
+		st.Gap = 5
 	}
-	row := u.Row(c).Gap(s.Gap).AlignItems(u.Baseline).Shrink(0)
-	if s.Fill {
-		row = row.FillWidth()
+	row := u.Row().Style(s.Gap(st.Gap), s.NoShrink(true))
+	if st.Fill {
+		row = row.Style(s.Width(s.Percent(100)))
 	}
 	row.Children(func() {
-		lt := u.Text(c, label).Shrink(0).FontSize(s.LabelSize).TextColor(p.TextMuted)
-		if s.LabelWidth > 0 {
-			lt = lt.Width(s.LabelWidth)
+		lattrs := []s.Attr{s.NoShrink(true), s.FontSize(st.LabelSize), s.TextColor(p.TextMuted)}
+		if st.LabelWidth > 0 {
+			lattrs = append(lattrs, s.Width(st.LabelWidth))
 		}
-		if s.BoldLabel {
-			lt.Bold()
+		if st.BoldLabel {
+			lattrs = append(lattrs, s.FontWeight(s.Bold))
 		}
-		vt := u.Text(c, value).FontSize(s.ValueSize).TextColor(p.Text)
-		if s.Mono {
-			vt = vt.Font("monospace")
+		u.Text(label).Style(lattrs...)
+
+		vattrs := []s.Attr{s.FontSize(st.ValueSize), s.TextColor(p.Text)}
+		if st.Mono {
+			vattrs = append(vattrs, s.Font("monospace"))
 		}
-		if s.BoldValue {
-			vt.Bold()
+		if st.BoldValue {
+			vattrs = append(vattrs, s.FontWeight(s.Bold))
 		}
-		if s.Fill {
-			vt.SingleLine().Ellipsis("…")
+		if st.Fill {
+			vattrs = append(vattrs, s.SingleLine(true), s.Ellipsis("…"))
 		}
+		u.Text(value).Style(vattrs...)
 	})
 }
 
 // toolbarButton is the 30px icon control the topbar uses. It returns the
-// element so a caller can either read Clicked or attach a popover menu.
-func (a *App) toolbarButton(c *u.Context, p palette, icon *u.SVG, name string) u.Element {
-	b := u.ButtonBase(c).Label(name).Tooltip(name).Width(30).Height(30).Shrink(0).
-		Radius(8).Justify(u.Center).AlignItems(u.Center)
+// element so a caller can attach a press handler or a popover menu.
+func toolbarButton(p palette, icon *u.SVG, name string) u.Element {
+	// A basis as well as a width: a flex child with grow 0 and shrink 0 still
+	// starts from its basis, and a row that ran out of room was laying it out
+	// from zero.
+	b := u.ButtonBase().Label(name).Tooltip(name).Style(
+		s.Width(30), s.MinWidth(30), s.MaxWidth(30), s.Basis(30),
+		s.Height(30), s.NoShrink(true), s.Radius(8),
+		s.Justify(s.Center), s.Align(s.Center))
 	b.Children(func() {
-		u.Icon(c, icon).FontSize(17).TextColor(p.TextMuted)
+		// The icon is the button's only child, so its width is the button's: a
+		// 17px box that can neither shrink nor grow, or the press target is as
+		// narrow as the glyph.
+		u.Icon(icon).Style(
+			s.Width(17), s.MinWidth(17), s.MaxWidth(17),
+			s.Height(17), s.MinHeight(17), s.MaxHeight(17),
+			s.NoShrink(true), s.FontSize(17), s.TextColor(p.TextMuted))
 	})
 	return b
 }

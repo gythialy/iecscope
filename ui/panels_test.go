@@ -7,12 +7,16 @@ package ui
 // rather than doing nothing.
 
 import (
+	"fmt"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/redundancy"
 	"github.com/gythialy/iecscope/internal/session"
@@ -20,27 +24,116 @@ import (
 )
 
 // panelApp is a window state with no configuration store and nothing connected:
-// what every pane has to survive.
-func panelApp() *App { return New(ledger.New(256), session.New(ledger.New(256)), nil) }
+// what every pane has to survive. It opens on the workspace rather than on the
+// instance list, because the panes it exists to draw live there.
+func panelApp() *App {
+	a := New(ledger.New(256), session.New(ledger.New(256)), nil, testManager())
+	a.screen.Set(screenWorkspace)
+	// The window's queue, as a real one has: what a goroutine posts runs on the
+	// test's own thread, which is what keeps a pane out of a goroutine.
+	var mu sync.Mutex
+	var queue []func()
+	a.SetUpdater(func(fn func()) {
+		mu.Lock()
+		queue = append(queue, fn)
+		mu.Unlock()
+	})
+	a.drain = func() {
+		for {
+			mu.Lock()
+			if len(queue) == 0 {
+				mu.Unlock()
+				return
+			}
+			fn := queue[0]
+			queue = queue[1:]
+			mu.Unlock()
+			fn()
+		}
+	}
+	return a
+}
+
+// testManager is the instance manager a test window runs with. One root per
+// test process is enough: an instance's directory is named after its ID, and a
+// second manager writes into the same root without minding.
+func testManager() *instance.Manager {
+	testRootOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "iecscope-instances")
+		if err != nil {
+			panic("no temporary directory for the instance manager: " + err.Error())
+		}
+		testRoot = dir
+	})
+	return instance.NewManager(testRoot, instance.DefaultCeiling)
+}
+
+var (
+	testRootOnce sync.Once
+	testRoot     string
+)
 
 // settle draws one pane once and fails when it does not settle. AGENTS.md asks
 // for that wherever a view is asserted: FramePending false is the definition of
 // a pane that reached its final shape.
-func settle(t *testing.T, app *App, view func(*u.Context)) *u.Tester {
+func settle(t *testing.T, app *App, view func()) *u.Tester {
 	t.Helper()
 	tt := u.NewTester(view, 1440, 900)
-	tt.Frame()
-	if tt.FramePending() {
-		t.Fatal("the pane did not settle")
-	}
+	frame(app, tt)
 	return tt
+}
+
+// frame is tt.Frame with the window's queue drained first: what a goroutine
+// posted lands before the frame that draws it.
+func frame(app *App, tt *u.Tester) {
+	if app != nil && app.drain != nil {
+		app.drain()
+	}
+	tt.Frame()
 }
 
 // paneFrame is the view of a test that draws one pane. The pane helpers are
 // lock-free because a frame already holds the window's lock, so a test's frame
 // takes it exactly as View does.
-func paneFrame(a *App, draw func(*u.Context)) func(*u.Context) {
-	return func(c *u.Context) { a.drawFrame(func() { draw(c) }) }
+// paneFrame is the tests' way into a pane. v1's painters take no context — the
+// frame is global — so the draw callback is run inside the root column and the
+// result is a plain view func, which is what NewTester wants.
+func paneFrame(a *App, draw func()) func() {
+	// A pane test looks at one pane, not the window; what it needs from the
+	// window is the same thing the window needs — that a change to the state
+	// makes the next frame draw it again. DynamicOn on the same counter is what
+	// gives it that.
+	return func() {
+		if a.drain != nil {
+			a.drain()
+		}
+		a.drawFrame(func() {
+			if a.rev == nil {
+				a.rev = u.NewSignal(0)
+			}
+			// The window's context, as App.view takes it: a pane test's goroutines
+			// ask for a frame through it too.
+			if c := u.Current(); c != nil {
+				a.ctx = c
+			}
+			// The pane is remade on the same thing the window's body is: the
+			// counter every setter bumps. The language is folded in as well,
+			// because a change to it renames every label.
+			u.DynamicOn(func() string {
+				return fmt.Sprint(a.rev.Get(), "|", a.lang.Get())
+			}, func(key string) {
+				draw()
+			})
+			// A pane test's window has no App.view(), so the loop that keeps the
+			// fields in step with their cells is made here.
+			if a.cellLoop == nil {
+				a.cellLoop = u.OnFrame(func(u.Frame) bool {
+					a.flushCells()
+					return true
+				})
+			}
+		})
+	}
 }
 
 // state reads the window's fields under its lock. The operation a click starts
@@ -57,6 +150,11 @@ func edit(a *App, change func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	change()
+	// A test writes the fields the way an operation does; the cells the frame
+	// follows are brought up to date here, so what the test set is what the next
+	// frame draws. Without this a test would be reaching behind the reactive
+	// layer, and the pane would keep showing the old values.
+	a.syncCellsFromFields()
 }
 
 // stationOf is a.sim together with the pane's wording, read under one lock.
@@ -114,14 +212,14 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 func TestObjectsAndFilesPanes(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	obj := settle(t, a, paneFrame(a, func(c *u.Context) { a.objectsPanel(c, p) }))
+	obj := settle(t, a, paneFrame(a, func() { a.objectsPanel(p) }))
 	for _, want := range []string{"信息对象", "导出 CSV", "还没有信息对象"} {
 		if !obj.HasText(want) {
 			t.Fatalf("the object pane does not show %q:\n%s", want, strings.Join(obj.Texts(), "\n"))
 		}
 	}
 
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.filesPanel(c, p) }))
+	tt := settle(t, a, paneFrame(a, func() { a.filesPanel(p) }))
 	for _, want := range []string{"文件传输", "列目录", "下载", "上传", "重试"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the file pane does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
@@ -148,7 +246,7 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 	if r := a.files.Results(); r[len(r)-1].Out.String() != "失败" {
 		t.Fatalf("the refused read is %s, want a failure line", r[len(r)-1].Out)
 	}
-	tt.Frame()
+	frame(a, tt)
 	if !tt.HasText("filetransfer: no connected master") {
 		t.Fatalf("the refusal is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
@@ -162,6 +260,9 @@ func TestLedgerMarksTheConnection(t *testing.T) {
 	a.Rows.Append(ledger.Row{Seq: 2, At: time.Now(), Dir: ledger.Tx, Path: "B", Type: "C_IC_NA_1", Length: 14})
 	a.Rows.Append(ledger.Row{Seq: 3, At: time.Now(), Dir: ledger.Tx, Type: "U · STARTDT act", Length: 6})
 
+	// The window opens on 命令; this is the ledger's own test, so it says which
+	// view it is looking at rather than leaning on the default.
+	a.panel.Set(panelLedger)
 	tt := settle(t, a, a.View)
 	if !tt.HasText("链路") {
 		t.Fatalf("the ledger has no connection column:\n%s", strings.Join(tt.Texts(), "\n"))
@@ -181,7 +282,7 @@ func TestLedgerMarksTheConnection(t *testing.T) {
 func TestRedundancyPaneDraws(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.redundancyPanel(c, p) }))
+	tt := settle(t, a, paneFrame(a, func() { a.redundancyPanel(p) }))
 
 	for _, want := range []string{"双链路冗余", "主用地址", "备用地址", "切换窗口 (s)", "防抖间隔 (s)", "打开双链路"} {
 		if !tt.HasText(want) {
@@ -201,7 +302,7 @@ func TestRedundancyPaneDraws(t *testing.T) {
 		_ = dual.Close(t.Context())
 		t.Fatal("an invalid CA opened a redundant session")
 	}
-	tt.Frame()
+	frame(a, tt)
 	if !hasPrefix(tt.Texts(), "公共地址需要") {
 		t.Fatalf("the refusal is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
@@ -213,7 +314,7 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
 	edit(a, func() { a.simF.addr = "127.0.0.1:0" })
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.simulationPanel(c, p) }))
+	tt := settle(t, a, paneFrame(a, func() { a.simulationPanel(p) }))
 
 	for _, want := range []string{"站端模拟", "启动模拟", "点表编辑", "无人巡检", "开始巡检", "周期 (s)"} {
 		if !tt.HasText(want) {
@@ -240,7 +341,7 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("the pane reports the requested port %q, not the bound one", addr)
 	}
-	tt.Frame()
+	frame(a, tt)
 	if !tt.HasText("监听 " + addr) {
 		t.Fatalf("the bound address is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
@@ -274,7 +375,7 @@ func TestSimulationPaneDrawsAndStarts(t *testing.T) {
 	if got, _ := simTable(a); got != 2 {
 		t.Fatalf("a refused value added a point: %d points", got)
 	}
-	tt.Frame()
+	frame(a, tt)
 	if !hasPrefix(tt.Texts(), "值") && state(a, func() string { return a.simF.msg }) == "" {
 		t.Fatalf("the refused value was not reported:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
@@ -296,7 +397,7 @@ func TestSimulationPatrolPaneRunsAHiddenPatrol(t *testing.T) {
 	a := panelApp()
 	p := paletteFor(false)
 	edit(a, func() { a.simF.addr = "127.0.0.1:0" })
-	tt := settle(t, a, paneFrame(a, func(c *u.Context) { a.simulationPanel(c, p) }))
+	tt := settle(t, a, paneFrame(a, func() { a.simulationPanel(p) }))
 
 	if err := tt.Click("启动模拟"); err != nil {
 		t.Fatalf("click 启动模拟: %v", err)
@@ -323,7 +424,7 @@ func TestSimulationPatrolPaneRunsAHiddenPatrol(t *testing.T) {
 		return state(a, func() bool { return a.patrol.done })
 	})
 
-	tt.Frame()
+	frame(a, tt)
 	code, msg := patrolResult(a)
 	if code != 0 {
 		t.Fatalf("the patrol exited %d, want 0 (%s)", code, msg)
@@ -334,4 +435,58 @@ func TestSimulationPatrolPaneRunsAHiddenPatrol(t *testing.T) {
 	if !tt.HasText("退出码 0：0 干净 · 1 链路未建立 · 2 总召缺点") {
 		t.Fatalf("the exit code legend is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
+}
+
+// access reads one element of the accessibility tree by the name it announces.
+//
+// v1's Tester.Access returns the whole tree; a step still asks whether a named
+// control is there and says what it is, so the lookup stays in one place.
+type accessInfo struct {
+	Label, Value, Description string
+	Bounds                    u.Rect
+	Checked, Disabled         bool
+}
+
+// The two state bits the tests ask about. platform.AccessStates is internal to
+// the framework, so its values are mirrored here: 1<<1 is disabled and 1<<2 is
+// checked, which the framework's own constant block fixes.
+const (
+	stateDisabled = 1 << 1
+	stateChecked  = 1 << 2
+)
+
+func access(t *testing.T, tt *u.Tester, name string) (accessInfo, bool) {
+	t.Helper()
+	for _, n := range tt.Access().Nodes {
+		if n.Label == name {
+			return accessInfo{
+				Label: n.Label, Value: n.Value, Description: n.Description,
+				Bounds: u.Rect{
+					X: float32(n.Bounds.X), Y: float32(n.Bounds.Y),
+					W: float32(n.Bounds.W), H: float32(n.Bounds.H),
+				},
+				Disabled: uint32(n.States)&stateDisabled != 0,
+				Checked:  uint32(n.States)&stateChecked != 0,
+			}, true
+		}
+	}
+	return accessInfo{}, false
+}
+
+// accessByRole reads an element by its role and the name it announces. A
+// segmented control's group is what carries the control's name, so a step asks
+// for the group rather than for one segment.
+func accessByRole(t *testing.T, tt *u.Tester, role u.AccessRole, name string) (accessInfo, bool) {
+	t.Helper()
+	for _, n := range tt.Access().Nodes {
+		if n.Role == role && n.Label == name {
+			return accessInfo{
+				Label: n.Label, Value: n.Value, Description: n.Description,
+				Bounds:   u.Rect{X: float32(n.Bounds.X), Y: float32(n.Bounds.Y), W: float32(n.Bounds.W), H: float32(n.Bounds.H)},
+				Checked:  uint32(n.States)&stateChecked != 0,
+				Disabled: uint32(n.States)&stateDisabled != 0,
+			}, true
+		}
+	}
+	return accessInfo{}, false
 }

@@ -1,126 +1,110 @@
 package ui
 
-import myui "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	u "github.com/egoist/mygo/ui"
+)
 
-// palette is the token layer for the shell. Every value is copied from the
-// approved canvas (artifacts/iecscope-mvp-桌面界面/project/board.css); a colour
-// that is not in that file does not belong here.
+// The palette is the window's colour vocabulary, one value per role.
+//
+// Every colour is a s.LightDark pair, so it answers the window's theme as it
+// paints: one style serves both themes and there is nothing to rebuild when the
+// theme changes. The light and dark values are the canvas's tokens
+// (ui/tokens.go, pinned to docs/design/contract.json by contract_gen_test.go),
+// so a colour that is not in the contract has no name here and cannot reach a
+// frame.
+//
+// This replaces the per-theme palette that was built twice and swapped: that one
+// could disagree with the canvas about a colour the canvas had changed, which is
+// why the window and the design drifted apart.
 type palette struct {
-	Surface    myui.Color // surface: the page
-	Panel      myui.Color // table faces, cards
-	Sunken     myui.Color // connection strip, table header, status bar
-	Pressed    myui.Color // control under the pointer
-	Hairline   myui.Color // outline-variant: 1px separators
-	Field      myui.Color // outline: control boundary
-	OutlineVar myui.Color // outline-variant: a selected tab's border, shape only
-	Text       myui.Color // on-surface
-	TextMuted  myui.Color // on-surface-variant
-	Accent     myui.Color // primary
-	OnAccent   myui.Color // on-primary
-	Selection  myui.Color // row under the cursor
-	RailActive myui.Color // selected rail item / tab fill
-	RailInk    myui.Color // text and icon on that fill
-	Danger     myui.Color // error
-	Warning    myui.Color // warning container ink
-	Success    myui.Color // ok ink
-	OkBG       myui.Color // ok container: a state chip's fill
-	OkInk      myui.Color // text on that fill
-	WarnBG     myui.Color // warning container, same pairing
-	WarnInk    myui.Color
-	ErrBG      myui.Color // error container, same pairing
-	ErrInk     myui.Color
-	Tx         myui.Color // --accent-tx: frames this app sends
-	Rx         myui.Color // --accent-rx: frames it receives
+	Surface    s.Color // surface: the page
+	Panel      s.Color // table faces, cards
+	Sunken     s.Color // connection strip, table header, status bar
+	Pressed    s.Color // control under the pointer
+	Hairline   s.Color // outline-variant: 1px separators
+	Field      s.Color // outline: control boundary
+	OutlineVar s.Color // outline-variant: a selected tab's border, shape only
+	Text       s.Color // on-surface
+	TextMuted  s.Color // on-surface-variant
+	Accent     s.Color // primary
+	OnAccent   s.Color // on-primary
+	Selection  s.Color // row under the cursor
+	RailActive s.Color // selected rail item / tab fill
+	RailInk    s.Color // text and icon on that fill
+	Danger     s.Color // error
+	Warning    s.Color // warning container ink
+	Success    s.Color // ok ink
+	OkBG       s.Color // ok container: a state chip's fill
+	OkInk      s.Color // text on that fill
+	WarnBG     s.Color // warning container, same pairing
+	WarnInk    s.Color
+	ErrBG      s.Color // error container, same pairing
+	ErrInk     s.Color
+	Tx         s.Color // --accent-tx: frames this app sends
+	Rx         s.Color // --accent-rx: frames it receives
 }
 
-func paletteFor(dark bool) palette {
-	if dark {
-		return palette{
-			Surface:    myui.Hex(tokenPageDark),
-			Panel:      myui.Hex(tokenSurfaceDark),
-			Sunken:     myui.Hex(tokenSunkenDark),
-			Pressed:    myui.Hex(tokenPressedDark),
-			Hairline:   myui.Hex(tokenHairDark),
-			Field:      myui.Hex(tokenOutlineDark),
-			OutlineVar: myui.Hex(tokenOutlineVarDark),
-			Text:       myui.Hex(tokenTextDark),
-			TextMuted:  myui.Hex(tokenTextMutedDark),
-			Accent:     myui.Hex(tokenPrimaryDark),
-			OnAccent:   myui.Hex(tokenOnPrimaryDark),
-			Selection:  myui.Hex(tokenSelectionDark),
-			RailActive: myui.Hex(tokenSecondaryContainerDark),
-			RailInk:    myui.Hex(tokenOnSecondaryContainerDark),
-			Danger:     myui.Hex(tokenErrDark),
-			Warning:    myui.Hex(tokenWarnDark),
-			Success:    myui.Hex(tokenOkDark),
-			OkBG:       myui.Hex(tokenOkContainerDark),
-			OkInk:      myui.Hex(tokenOnOkContainerDark),
-			WarnBG:     myui.Hex(tokenWarnContainerDark),
-			WarnInk:    myui.Hex(tokenOnWarnContainerDark),
-			ErrBG:      myui.Hex(tokenErrContainerDark),
-			ErrInk:     myui.Hex(tokenOnErrContainerDark),
-			Tx:         myui.Hex(tokenTxDark),
-			Rx:         myui.Hex(tokenRxDark),
-		}
-	}
+// pair is one token's light and dark values as a single colour.
+func pair(light, dark string) s.Color {
+	return s.LightDark(s.Hex(light), s.Hex(dark))
+}
+
+// paletteFor is the one palette. The argument is the theme the window started
+// in, kept so callers read the same way; it no longer selects anything, because
+// every colour in the palette is a pair.
+func paletteFor(_ bool) palette {
 	return palette{
-		Surface:    myui.Hex(tokenPageLight),
-		Panel:      myui.Hex(tokenSurfaceLight),
-		Sunken:     myui.Hex(tokenSunkenLight),
-		Pressed:    myui.Hex(tokenPressedLight),
-		Hairline:   myui.Hex(tokenHairLight),
-		Field:      myui.Hex(tokenOutlineLight),
-		OutlineVar: myui.Hex(tokenOutlineVarLight),
-		Text:       myui.Hex(tokenTextLight),
-		TextMuted:  myui.Hex(tokenTextMutedLight),
-		Accent:     myui.Hex(tokenPrimaryLight),
-		OnAccent:   myui.Hex(tokenOnPrimaryLight),
-		Selection:  myui.Hex(tokenSelectionLight),
-		RailActive: myui.Hex(tokenSecondaryContainerLight),
-		RailInk:    myui.Hex(tokenOnSecondaryContainerLight),
-		Danger:     myui.Hex(tokenErrLight),
-		Warning:    myui.Hex(tokenWarnLight),
-		Success:    myui.Hex(tokenOkLight),
-		OkBG:       myui.Hex(tokenOkContainerLight),
-		OkInk:      myui.Hex(tokenOnOkContainerLight),
-		WarnBG:     myui.Hex(tokenWarnContainerLight),
-		WarnInk:    myui.Hex(tokenOnWarnContainerLight),
-		ErrBG:      myui.Hex(tokenErrContainerLight),
-		ErrInk:     myui.Hex(tokenOnErrContainerLight),
-		Tx:         myui.Hex(tokenTxLight),
-		Rx:         myui.Hex(tokenRxLight),
+		Surface:    pair(tokenPageLight, tokenPageDark),
+		Panel:      pair(tokenSurfaceLight, tokenSurfaceDark),
+		Sunken:     pair(tokenSunkenLight, tokenSunkenDark),
+		Pressed:    pair(tokenPressedLight, tokenPressedDark),
+		Hairline:   pair(tokenHairLight, tokenHairDark),
+		Field:      pair(tokenOutlineLight, tokenOutlineDark),
+		OutlineVar: pair(tokenOutlineVarLight, tokenOutlineVarDark),
+		Text:       pair(tokenTextLight, tokenTextDark),
+		TextMuted:  pair(tokenTextMutedLight, tokenTextMutedDark),
+		Accent:     pair(tokenPrimaryLight, tokenPrimaryDark),
+		OnAccent:   pair(tokenOnPrimaryLight, tokenOnPrimaryDark),
+		Selection:  pair(tokenSelectionLight, tokenSelectionDark),
+		RailActive: pair(tokenSecondaryContainerLight, tokenSecondaryContainerDark),
+		RailInk:    pair(tokenOnSecondaryContainerLight, tokenOnSecondaryContainerDark),
+		Danger:     pair(tokenErrLight, tokenErrDark),
+		Warning:    pair(tokenWarnLight, tokenWarnDark),
+		Success:    pair(tokenOkLight, tokenOkDark),
+		OkBG:       pair(tokenOkContainerLight, tokenOkContainerDark),
+		OkInk:      pair(tokenOnOkContainerLight, tokenOnOkContainerDark),
+		WarnBG:     pair(tokenWarnContainerLight, tokenWarnContainerDark),
+		WarnInk:    pair(tokenOnWarnContainerLight, tokenOnWarnContainerDark),
+		ErrBG:      pair(tokenErrContainerLight, tokenErrContainerDark),
+		ErrInk:     pair(tokenOnErrContainerLight, tokenOnErrContainerDark),
+		Tx:         pair(tokenTxLight, tokenTxDark),
+		Rx:         pair(tokenRxLight, tokenRxDark),
 	}
 }
 
-// theme keeps MyGo's own widgets on the same palette as the pages.
-func theme(dark bool) *myui.Theme {
-	t := myui.LightTheme()
-	if dark {
-		t = myui.DarkTheme()
-	}
+// theme is the window's chrome: the colours v1's own controls draw themselves
+// with. The views style their own elements from the palette, so this only has to
+// agree with it about the page and the control faces — a control that painted
+// v1's default grey on a canvas panel would be the one part of the window the
+// canvas cannot reach.
+func theme(dark bool) *u.Theme {
 	p := paletteFor(dark)
-	t.Background = p.Surface
-	t.Surface = p.Panel
-	t.SurfaceHover = p.Sunken
-	t.SurfacePressed = p.Pressed
-	t.Border = p.Field
-	t.Text = p.Text
-	t.TextMuted = p.TextMuted
-	t.Accent = p.Accent
-	t.AccentHover = p.Accent
-	t.AccentPressed = p.Accent
-	t.AccentText = p.OnAccent
-	t.Danger = p.Danger
-	t.Warning = p.Warning
-	t.Success = p.Success
-	t.Selection = p.Selection
-	t.Focus = p.Accent
-	// InactiveAccent stays at the theme's default: the window follows the
-	// platform and fades the accent when it is not active. The canvas draws no
-	// inactive window, so there is no project value to copy.
-	// Controls take the canvas's 8px; cards set their own 12.
-	t.Radius = fieldRadius
-	t.Spacing = 4
-	t.FontSize = typeBody
-	return t
+	// The whole vocabulary, not just the two grounds: a theme with a zero Text is
+	// a window whose bare buttons and inputs draw their labels in the background's
+	// own colour. That is what made 发送, 复制报文 and every field in the file page
+	// come out blank — they were drawn, in ink the same as the paper.
+	return &u.Theme{
+		Dark:           dark,
+		Background:     p.Surface,
+		Surface:        p.Panel,
+		SurfaceHover:   p.Pressed,
+		SurfacePressed: p.Sunken,
+		Border:         p.Field,
+		Text:           p.Text,
+		TextMuted:      p.TextMuted,
+		Accent:         p.Accent,
+		AccentText:     p.OnAccent,
+		Danger:         p.Danger,
+	}
 }

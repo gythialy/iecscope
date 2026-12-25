@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
+
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/station"
@@ -111,106 +113,140 @@ func newPatrolForm() patrolForm {
 }
 
 // simulationPanel is the pane: the simulated station above, the patrol below.
-func (a *App) simulationPanel(c *u.Context, p palette) {
+func (a *App) simulationPanel(p palette) {
 	l := a.language()
-	u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Padding(16, 18).Children(func() {
-		u.Column(c).Width(520).Shrink(0).FillHeight().MinHeight(0).Background(p.Panel).
-			BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Padding(14, 14).Gap(6).Children(func() {
-			u.Text(c, i18n.T(l, i18n.SimTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, i18n.T(l, i18n.SimHint)).
-				FontSize(typeLabel).TextColor(p.TextMuted)
+	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
+		u.Column().Style(
+			s.Width(520), s.NoShrink(true), s.Height(s.Percent(100)), s.MinHeight(0),
+			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Padding(14, 14), s.Gap(6),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.SimTitle)).Style(
+				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			u.Text(i18n.T(l, i18n.SimHint)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-			redField(c, p, i18n.T(l, i18n.FieldListenAddr), &a.simF.addr)
-			redField(c, p, i18n.T(l, i18n.FieldCA), &a.simF.ca)
-			u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+			redField(p, i18n.T(l, i18n.FieldListenAddr), a.textCell(&a.simF.addr, "sim.addr"))
+			redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.simF.ca, "sim.ca"))
+			u.Row().Style(s.Height(30), s.NoShrink(true),
+				s.Width(s.Percent(100))).Children(func() {
 				if a.sim == nil {
-					if b := u.Button(c, i18n.T(l, i18n.ActionStartSim)).Shrink(0); b.Clicked() && !a.simF.busy {
+					start := u.Button(i18n.T(l, i18n.ActionStartSim)).Style(s.NoShrink(true))
+					start.OnClick(func() {
+						if a.simF.busy {
+							return
+						}
 						a.simF.busy = true
 						go a.startSim()
-					}
+					})
 					return
 				}
-				if b := u.Button(c, i18n.T(l, i18n.ActionStopSim)).Shrink(0); b.Clicked() && !a.simF.busy {
+				stop := u.Button(i18n.T(l, i18n.ActionStopSim)).Style(s.NoShrink(true))
+				stop.OnClick(func() {
+					if a.simF.busy {
+						return
+					}
 					a.simF.busy = true
 					go a.stopSim()
-				}
-				u.Text(c, i18n.Tf(l, i18n.NoticeListening, a.sim.Addr())).Font("monospace").FontSize(typeData).
-					TextColor(p.Success).SingleLine().Ellipsis("…")
+				})
+				u.Text(i18n.Tf(l, i18n.NoticeListening, a.sim.Addr())).Style(
+					s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Success),
+					s.SingleLine(true), s.Ellipsis("…"))
 			})
-			if msg := a.simF.msg; msg != "" {
-				u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
+			if msg := a.simMsg(); msg != "" {
+				u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
+					s.SingleLine(true), s.Ellipsis("…"))
 			}
 			if a.sim != nil {
 				st := a.sim.Stats()
-				u.Text(c, i18n.Tf(l, i18n.SimStats,
-					a.sim.Sessions(), a.sim.Served(), st.Recv, st.Sent, st.Changes)).
-					FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+				u.Text(i18n.Tf(l, i18n.SimStats,
+					a.sim.Sessions(), a.sim.Served(), st.Recv, st.Sent, st.Changes)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+					s.SingleLine(true), s.Ellipsis("…"))
 			}
 
-			a.simEditor(c, p)
-			a.simTable(c, p)
+			a.simEditor(p)
+			a.simTable(p)
 		})
 
-		u.Row(c).Width(16).Shrink(0)
-		a.patrolPanel(c, p)
+		u.Row().Style(s.Width(16), s.NoShrink(true))
+		a.patrolPanel(p)
 	})
 }
 
 // simEditor is the row editor: an address, a kind, a value and a group. Editing
 // a row that exists updates it, so the same four fields add and change.
-func (a *App) simEditor(c *u.Context, p palette) {
+func (a *App) simEditor(p palette) {
 	l := a.language()
-	u.Row(c).Height(24).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, i18n.T(l, i18n.SimEditor)).FontSize(typeLabel).Bold().TextColor(p.Text)
-		u.Text(c, "  "+i18n.T(l, i18n.SimEditorHint)).FontSize(typeLabel).TextColor(p.TextMuted)
+	u.Row().Style(s.Height(24), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		u.Text(i18n.T(l, i18n.SimEditor)).Style(
+			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		u.Text("  "+i18n.T(l, i18n.SimEditorHint)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
-		u.Text(c, "IOA").Width(40).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, &a.simF.ioa).Width(96).Height(28)
-		u.Text(c, i18n.T(l, i18n.ColValue)).Width(24).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, &a.simF.value).Width(96).Height(28)
-		u.Text(c, i18n.T(l, i18n.FieldGroup)).Width(24).Shrink(0).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.TextInput(c, &a.simF.group).Width(48).Height(28)
+	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+		u.Text("IOA").Style(s.Width(40), s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		u.TextInput(a.textCell(&a.simF.ioa, "sim.ioa")).Style(s.Width(96), s.Height(28), s.NoShrink(true))
+		u.Text(i18n.T(l, i18n.ColValue)).Style(s.Width(24), s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		u.TextInput(a.textCell(&a.simF.value, "sim.value")).Style(s.Width(96), s.Height(28), s.NoShrink(true))
+		u.Text(i18n.T(l, i18n.FieldGroup)).Style(s.Width(24), s.NoShrink(true),
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		u.TextInput(a.textCell(&a.simF.group, "sim.group")).Style(s.Width(48), s.Height(28), s.NoShrink(true))
 	})
-	u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+	u.Row().Style(s.Height(30), s.NoShrink(true), s.MinHeight(30),
+		s.Width(s.Percent(100))).Children(func() {
 		kind := simKinds[a.simF.kind%len(simKinds)]
-		if b := u.Button(c, simKindName(l, kind)).Shrink(0); b.Clicked() {
-			a.simF.kind = (a.simF.kind + 1) % len(simKinds)
-		}
-		if b := u.Button(c, i18n.T(l, i18n.ActionAddPoint)).Shrink(0); b.Clicked() && !a.simF.busy {
+		cycle := u.Button(simKindName(l, kind)).Style(s.NoShrink(true))
+		cycle.OnClick(func() { a.simF.kind = (a.simF.kind + 1) % len(simKinds) })
+		add := u.Button(i18n.T(l, i18n.ActionAddPoint)).Style(s.NoShrink(true))
+		add.OnClick(func() {
+			if a.simF.busy {
+				return
+			}
 			a.simF.busy = true
 			go a.applyPoint()
-		}
+		})
 	})
 }
 
 // simTable lists the authored table; choosing a row loads it into the editor.
-func (a *App) simTable(c *u.Context, p palette) {
+func (a *App) simTable(p palette) {
 	points := []sim.Point(nil)
 	if a.sim != nil {
 		points = a.sim.Points()
 	}
 	l := a.language()
-	u.Text(c, i18n.Tf(l, i18n.SimCount, len(points))).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+	u.Text(i18n.Tf(l, i18n.SimCount, len(points))).Style(
+		s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 	if len(points) == 0 {
-		u.Text(c, i18n.T(l, i18n.SimEmpty)).
-			FontSize(typeLabel).TextColor(p.TextMuted)
+		u.Text(i18n.T(l, i18n.SimEmpty)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
 	}
-	u.Scroll(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-		u.Column(c).FillWidth().Children(func() {
+	u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		u.Column().Style(s.Width(s.Percent(100))).Children(func() {
 			for _, point := range points {
 				row := point
-				btn := u.ButtonBase(c).Height(rowHeight).Shrink(0).FillWidth().Padding(0, 6).
-					BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Children(func() {
-					a.dataCell(c, p, fmt.Sprint(row.IOA), colIOA)
-					u.Text(c, simKindName(l, row.Kind)).FontSize(typeLabel).TextColor(p.TextMuted).
-						Width(140).Shrink(0).SingleLine().Ellipsis("…")
-					u.Text(c, sim.ValueString(row.Value)).Font("monospace").FontSize(typeData).
-						TextColor(p.Text).Grow(1).SingleLine().Ellipsis("…")
-					a.dataCell(c, p, i18n.Tf(l, i18n.CounterGroup, row.Group), 56)
+				btn := u.ButtonBase().Style(
+					s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+					s.Padding(0, 6),
+					s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline))
+				btn.Children(func() {
+					a.dataCell(p, fmt.Sprint(row.IOA), colIOA)
+					u.Text(simKindName(l, row.Kind)).Style(
+						s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+						s.Width(140), s.NoShrink(true), s.SingleLine(true),
+						s.Ellipsis("…"))
+					u.Text(sim.ValueString(row.Value)).Style(
+						s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text),
+						s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
+					a.dataCell(p, i18n.Tf(l, i18n.CounterGroup, row.Group), 56)
 				})
-				if btn.Clicked() {
+				btn.OnClick(func() {
 					a.simF.ioa = strconv.FormatUint(uint64(row.IOA), 10)
 					a.simF.value = sim.ValueString(row.Value)
 					a.simF.group = strconv.Itoa(row.Group)
@@ -219,58 +255,73 @@ func (a *App) simTable(c *u.Context, p palette) {
 							a.simF.kind = i
 						}
 					}
-				}
+					a.textCell(&a.simF.ioa, "sim.ioa").Set(a.simF.ioa)
+					a.textCell(&a.simF.value, "sim.value").Set(a.simF.value)
+					a.textCell(&a.simF.group, "sim.group").Set(a.simF.group)
+				})
 			}
 		})
 	})
 }
 
 // patrolPanel is F10.2's half: the target, the plan, and what the last run did.
-func (a *App) patrolPanel(c *u.Context, p palette) {
+func (a *App) patrolPanel(p palette) {
 	l := a.language()
-	u.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
-		BorderWidth(1, 1, 1, 1).BorderColor(p.Hairline).Padding(14, 14).Gap(6).Children(func() {
-		u.Text(c, i18n.T(l, i18n.PatrolTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-		u.Text(c, i18n.T(l, i18n.PatrolHint)).FontSize(typeLabel).TextColor(p.TextMuted)
+	u.Column().Style(
+		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
+		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+		s.Padding(14, 14), s.Gap(6),
+	).Children(func() {
+		u.Text(i18n.T(l, i18n.PatrolTitle)).Style(
+			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		u.Text(i18n.T(l, i18n.PatrolHint)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
-		redField(c, p, i18n.T(l, i18n.FieldPatrolAddr), &a.patrol.addr)
-		redField(c, p, i18n.T(l, i18n.FieldCA), &a.patrol.ca)
-		redField(c, p, i18n.T(l, i18n.FieldPeriod), &a.patrol.period)
-		redField(c, p, i18n.T(l, i18n.FieldRounds), &a.patrol.rounds)
-		redField(c, p, i18n.T(l, i18n.FieldExpect), &a.patrol.expect)
-		redField(c, p, i18n.T(l, i18n.FieldLogPath), &a.patrol.log)
+		redField(p, i18n.T(l, i18n.FieldPatrolAddr), a.textCell(&a.patrol.addr, "patrol.addr"))
+		redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.patrol.ca, "patrol.ca"))
+		redField(p, i18n.T(l, i18n.FieldPeriod), a.textCell(&a.patrol.period, "patrol.period"))
+		redField(p, i18n.T(l, i18n.FieldRounds), a.textCell(&a.patrol.rounds, "patrol.rounds"))
+		redField(p, i18n.T(l, i18n.FieldExpect), a.textCell(&a.patrol.expect, "patrol.expect"))
+		redField(p, i18n.T(l, i18n.FieldLogPath), a.textCell(&a.patrol.log, "patrol.log"))
 
-		u.Row(c).Height(30).Shrink(0).FillWidth().Children(func() {
+		u.Row().Style(s.Height(30), s.NoShrink(true),
+			s.Width(s.Percent(100))).Children(func() {
 			if !a.patrol.running {
-				if b := u.Button(c, i18n.T(l, i18n.ActionStartPatrol)).Shrink(0); b.Clicked() {
-					a.startPatrol()
-				}
+				start := u.Button(i18n.T(l, i18n.ActionStartPatrol)).Style(s.NoShrink(true))
+				start.OnClick(func() { a.startPatrol() })
 				return
 			}
-			if b := u.Button(c, i18n.T(l, i18n.ActionStopPatrol)).Shrink(0); b.Clicked() {
+			stop := u.Button(i18n.T(l, i18n.ActionStopPatrol)).Style(s.NoShrink(true))
+			stop.OnClick(func() {
 				if a.patrol.cancel != nil {
 					a.patrol.cancel()
 				}
-			}
-			u.Text(c, i18n.T(l, i18n.PatrolRunning)).FontSize(typeLabel).TextColor(p.Warning)
+			})
+			u.Text(i18n.T(l, i18n.PatrolRunning)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.Warning))
 		})
-		u.Text(c, i18n.T(l, i18n.PatrolExpect)).
-			FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+		u.Text(i18n.T(l, i18n.PatrolExpect)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
 
 		if msg := a.patrol.msg; msg != "" {
-			u.Text(c, msg).FontSize(typeLabel).TextColor(p.Danger).SingleLine().Ellipsis("…")
+			u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
+				s.SingleLine(true), s.Ellipsis("…"))
 		}
 		if a.patrol.done {
 			ink := p.Success
 			if a.patrol.report.Code != sim.ExitClean {
 				ink = p.Danger
 			}
-			u.Text(c, a.patrol.report.String()).FontSize(typeData).Bold().TextColor(ink)
-			u.Text(c, i18n.Tf(l, i18n.PatrolExitCode, a.patrol.report.Code)).
-				FontSize(typeLabel).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
+			u.Text(a.patrol.report.String()).Style(
+				s.FontSize(typeData), s.FontWeight(s.Bold), s.TextColor(ink))
+			u.Text(i18n.Tf(l, i18n.PatrolExitCode, a.patrol.report.Code)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
 			if missing := a.patrol.report.Missing; len(missing) > 0 {
-				u.Text(c, i18n.Tf(l, i18n.PatrolMissing, simIOAList(missing))).Font("monospace").FontSize(typeData).
-					TextColor(p.Warning).SingleLine().Ellipsis("…")
+				u.Text(i18n.Tf(l, i18n.PatrolMissing, simIOAList(missing))).Style(
+					s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Warning),
+					s.SingleLine(true), s.Ellipsis("…"))
 			}
 		}
 	})
@@ -288,24 +339,39 @@ func simIOAList(ioas []uint32) string {
 // endSim clears the pane's busy flag and asks for the frame that shows what the
 // operation found. Every station operation ends here.
 func (a *App) endSim() {
+	// The flag is the goroutine's own: it is what waitIdle watches, and it has to
+	// go false whether or not a frame has been drawn yet. Only the frame is
+	// queued, because only a signal write has to be on the UI thread.
 	a.mu.Lock()
 	a.simF.busy = false
 	a.mu.Unlock()
 	a.redraw()
 }
 
-// simNotice puts one line of wording on the pane, under the lock.
+// simMsg reads the pane's one line under pendMu, the lock its writer takes.
+func (a *App) simMsg() string {
+	a.pendMu.Lock()
+	defer a.pendMu.Unlock()
+	return a.simF.msg
+}
+
+// simNotice puts one line of wording on the pane. pendMu is the lock the pane's
+// fields are copied under; the window's own is not taken here, because the frame
+// that draws the pane may hold it already.
 func (a *App) simNotice(msg string) {
-	a.mu.Lock()
+	a.pendMu.Lock()
 	a.simF.msg = msg
-	a.mu.Unlock()
+	a.pendMu.Unlock()
 }
 
 // simNoticef is simNotice for a catalogue message: the language is read under
 // the same lock that stores the line, so a switch mid-run cannot race it.
 func (a *App) simNoticef(k i18n.Key, args ...any) {
-	a.mu.Lock()
-	a.simF.msg = i18n.Tf(a.language(), k, args...)
+	// The language is a signal: read on the caller's thread, before the goroutine
+	// that will store the line.
+	line := i18n.Tf(a.language(), k, args...)
+	a.pendMu.Lock()
+	a.simF.msg = line
 	a.mu.Unlock()
 }
 
@@ -347,9 +413,21 @@ func (a *App) startSim() {
 	a.sim, a.simCancel = o, cancel
 	a.simF.msg = ""
 	// A patrol started from this pane defaults to the station this pane just
-	// started, which is the self-loop F10.1 describes.
+	// started, which is the self-loop F10.1 describes. The field and its cell
+	// both move: the cell is what the input shows, and a field written alone
+	// would be overwritten by the cell on the next flush.
 	a.patrol.addr = o.Addr()
+	patrolAddr := a.patrol.addr
 	a.mu.Unlock()
+	// The cell is written on the UI thread: this runs from the start's goroutine,
+	// and a signal belongs to the main thread.
+	if c := a.ctx; c != nil {
+		c.Post(func() {
+			if cell, ok := a.textCells["patrol.addr"]; ok {
+				cell.Set(patrolAddr)
+			}
+		})
+	}
 }
 
 // stopSim stops the simulated outstation. Closing it is the call that waits, so
@@ -381,6 +459,9 @@ func (a *App) stopSim() {
 // pointFromForm parses the editor into one row of the point table. Its callers
 // hold the lock: it reads the text the frame draws.
 func (a *App) pointFromForm() (sim.Point, error) {
+	// The fields it reads are the ones flushCells copies under pendMu.
+	a.pendMu.Lock()
+	defer a.pendMu.Unlock()
 	l := a.language()
 	ioa, err := strconv.ParseUint(strings.TrimSpace(a.simF.ioa), 10, 32)
 	if err != nil {

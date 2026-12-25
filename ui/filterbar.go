@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/capture"
@@ -20,23 +21,29 @@ import (
 // filterbar is the ledger's own row: CA and IOA, the advanced dialog's count,
 // the hit count and the pause. The other three criteria live behind 高级过滤 so
 // the bar keeps the two fields the canvas draws.
-func (a *App) filterbar(c *u.Context, p palette) {
+func (a *App) filterbar(p palette) {
 	l := a.language()
-	u.Row(c).Height(filterHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 12).Gap(8).
-		AlignItems(u.Center).Children(func() {
-		a.filterField(c, p, "CA", &a.filter.CA, i18n.T(l, i18n.FilterCAHint))
-		a.filterField(c, p, "IOA", &a.filter.IOA, i18n.T(l, i18n.FilterIOAHint))
-		if b := u.Button(c, i18n.Tf(l, i18n.FilterAdvanced, a.advancedCount())).Shrink(0); b.Clicked() {
+	u.Row().Style(
+		s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+		s.Background(p.Panel),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+		s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
+	).Children(func() {
+		a.filterField(p, "CA", &a.filter.CA, i18n.T(l, i18n.FilterCAHint))
+		a.filterField(p, "IOA", &a.filter.IOA, i18n.T(l, i18n.FilterIOAHint))
+		adv := u.Button(i18n.Tf(l, i18n.FilterAdvanced, a.advancedCount())).Style(s.NoShrink(true))
+		adv.OnClick(func() {
 			a.advancedOpen = true
-		}
-		u.Row(c).Grow(1).Basis(0)
-		u.Text(c, i18n.Tf(l, i18n.FilterHits, a.Rows.Visible(), a.Rows.Len())).
-			FontSize(typeLabel).TextColor(p.TextMuted)
-		a.pauseAction(c, p, l)
-		if b := u.Button(c, i18n.T(l, i18n.ActionClear)).Shrink(0); b.Clicked() {
-			a.Rows.Clear()
-		}
+			// The dialog is mounted by its cell, so the press sets both.
+			a.dialogCell("filter").Set(true)
+			a.bump()
+		})
+		u.Row().Style(s.Grow(1), s.Basis(0))
+		u.Text(i18n.Tf(l, i18n.FilterHits, a.Rows.Visible(), a.Rows.Len())).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		a.pauseAction(p, l)
+		clear := u.Button(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
+		clear.OnClick(func() { a.Rows.Clear() })
 	})
 }
 
@@ -58,64 +65,97 @@ func (a *App) advancedCount() int {
 
 // pauseAction freezes the view at the newest row for now. The wire keeps
 // running; the status bar says the list is paused.
-func (a *App) pauseAction(c *u.Context, p palette, l i18n.Lang) {
-	label := i18n.T(l, i18n.ActionPause)
-	if a.paused {
-		label = i18n.T(l, i18n.ActionResume)
-	}
-	if b := u.Button(c, label).Shrink(0); b.Clicked() {
+func (a *App) pauseAction(p palette, l i18n.Lang) {
+	// The word follows the cell: the ledger is not rebuilt per frame — a table
+	// rebuilt per frame loses its keyboard focus — so a label made here would
+	// keep saying 暂停 after the press that paused it.
+	b := u.Button(func() string {
+		if a.pausedSig != nil && a.pausedSig.Get() {
+			return i18n.T(l, i18n.ActionResume)
+		}
+		return i18n.T(l, i18n.ActionPause)
+	}).Style(s.NoShrink(true))
+
+	b.OnClick(func() {
 		a.paused = !a.paused
+		if a.pausedSig != nil {
+			a.pausedSig.Set(a.paused)
+		}
+		a.bump()
 		if a.paused {
 			a.pauseSeq = a.Rows.Newest()
 		}
-	}
+	})
 }
 
 // advancedFilterDialog edits the three criteria the bar does not show. Applying
 // compiles the whole query, so a bad value leaves the previous filter in force
 // and says why in the status bar.
-func (a *App) advancedFilterDialog(c *u.Context, p palette, l i18n.Lang) {
-	if !a.advancedOpen {
-		return
-	}
-	open := true
-	u.DialogBase(c, &open, func(backdrop, panel u.Element) {
-		backdrop.Background(u.RGBA(15, 21, 24, 0.42))
-		panel.Width(440).Padding(18, 20).Radius(14).Background(p.Panel).
-			Border(1, p.Hairline).Gap(10).Children(func() {
-			u.Text(c, i18n.T(l, i18n.FilterAdvancedTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-			a.filterField(c, p, "COT", &a.filter.COT, i18n.T(l, i18n.FilterCOTHint))
-			a.filterField(c, p, i18n.T(l, i18n.ColType), &a.filter.TypeID, i18n.T(l, i18n.FilterTypeHint))
-			a.filterField(c, p, i18n.T(l, i18n.FilterCategory), &a.filter.Category, i18n.T(l, i18n.FilterCategoryHint))
-			u.Row(c).Justify(u.End).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-				if u.Button(c, i18n.T(l, i18n.ActionCancel)).Clicked() {
+func (a *App) advancedFilterDialog(p palette, l i18n.Lang) {
+	// The cell is the dialog's state, and openAdvanced is what sets it: a plain
+	// if on the flag here would decide once, while the dialog is still closed,
+	// and the press that opens it would mount nothing.
+	open := a.dialogCell("filter")
+
+	a.deferred(func() {
+		if !open.Get() && a.advancedOpen {
+			a.advancedOpen = false
+			a.bump()
+		}
+	})
+	u.DialogBase(open, func(backdrop, panel u.Element) {
+		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
+		panel.Style(
+			s.Width(440), s.Padding(18, 20), s.Radius(14),
+			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Gap(10),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.FilterAdvancedTitle)).Style(
+				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			a.filterField(p, "COT", &a.filter.COT, i18n.T(l, i18n.FilterCOTHint))
+			a.filterField(p, i18n.T(l, i18n.ColType), &a.filter.TypeID, i18n.T(l, i18n.FilterTypeHint))
+			a.filterField(p, i18n.T(l, i18n.FilterCategory), &a.filter.Category, i18n.T(l, i18n.FilterCategoryHint))
+			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel.OnClick(func() {
 					a.advancedOpen = false
-				}
-				if u.Button(c, i18n.T(l, i18n.FilterClear)).Clicked() {
+					a.bump()
+					open.Set(false)
+				})
+				clr := u.Button(i18n.T(l, i18n.FilterClear)).Style(s.NoShrink(true))
+				clr.OnClick(func() {
 					a.clearFilter()
 					a.advancedOpen = false
-				}
-				if u.PrimaryButton(c, i18n.T(l, i18n.ActionApply)).Clicked() {
+					a.bump()
+					open.Set(false)
+				})
+				apply := u.PrimaryButton(i18n.T(l, i18n.ActionApply)).Style(s.NoShrink(true))
+				apply.OnClick(func() {
 					a.applyFilter()
 					a.advancedOpen = false
-				}
+					a.bump()
+					open.Set(false)
+				})
 			})
 		})
 	})
-	if !open {
-		a.advancedOpen = false
-	}
 }
 
 // filterField is one labelled filter input. A change re-applies the whole bar:
 // the list narrows as the operator types, and a filter is judged when it changes
 // rather than on every frame that arrives.
-func (a *App) filterField(c *u.Context, p palette, label string, value *string, hint string) {
-	u.Row(c).Shrink(0).Children(func() {
-		u.Text(c, label).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-		u.TextInput(c, value).Width(58).Height(28).FontSize(typeData).Label(label).
-			Placeholder(i18n.T(a.language(), i18n.FilterAny)).Tooltip(hint).
-			OnChange(a.applyFilter).OnSubmit(a.applyFilter)
+func (a *App) filterField(p palette, label string, value *string, hint string) {
+	u.Row().Style(s.NoShrink(true)).Children(func() {
+		u.Text(label).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold),
+			s.TextColor(p.TextMuted))
+		// The input's own methods come before Style: a style returns a plain
+		// Element and Placeholder and OnSubmit are gone after it.
+		cell := a.textCell(value, "filter:"+label)
+		in := u.TextInput(cell)
+		in.Placeholder(i18n.T(a.language(), i18n.FilterAny)).Tooltip(hint)
+		in.OnSubmit(func() { a.applyFilter() })
+		in.Label(label)
+		in.Style(s.Width(58), s.Height(28))
 	})
 }
 
@@ -125,6 +165,9 @@ func (a *App) filterField(c *u.Context, p palette, label string, value *string, 
 // showing rows the operator did not ask for, because half the bar was ignored, is
 // worse than showing the reason the bar did not apply.
 func (a *App) applyFilter() {
+	// The fields are copied from their cells first: the dialog holds what the
+	// operator typed, and the compile reads the struct.
+	a.flushCells()
 	f, err := a.filter.Compile()
 	if err != nil {
 		a.filterMsg = err.Error()
@@ -147,22 +190,28 @@ func (a *App) clearFilter() {
 // replayControls are the ledger's own file controls: a recording path, the speed
 // factor and the button that plays it. Replay needs no connection — the frames
 // come from the file and reach the ledger through the session's tap.
-func (a *App) replayControls(c *u.Context, p palette) {
+func (a *App) replayControls(p palette) {
 	l := a.language()
-	u.Text(c, i18n.T(l, i18n.ReplayTitle)).FontSize(typeLabel).Bold().TextColor(p.TextMuted)
-	u.TextInput(c, &a.replay.path).Width(140).Height(28).FontSize(typeData).
-		Placeholder(i18n.T(l, i18n.ReplayPath))
-	u.TextInput(c, &a.replay.speed).Width(40).Height(28).FontSize(typeData).
-		Placeholder("1×")
-	if a.replay.running {
-		if b := u.Button(c, i18n.T(l, i18n.ActionStop)); b.Clicked() {
-			a.stopReplay()
+	u.Text(i18n.T(l, i18n.ReplayTitle)).Style(
+		s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+	pathIn := u.TextInput(a.textCell(&a.replay.path, "replay.path"))
+	pathIn.Placeholder(i18n.T(l, i18n.ReplayPath))
+	pathIn.Style(s.Width(140), s.Height(28))
+	speedIn := u.TextInput(a.textCell(&a.replay.speed, "replay.speed"))
+	speedIn.Placeholder("1×")
+	speedIn.Style(s.Width(40), s.Height(28))
+	// A button placed straight in this column takes the column's whole width,
+	// which turns a two-word control into a bar. The row is what keeps it a
+	// button.
+	u.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
+		if a.replay.running {
+			stop := u.Button(i18n.T(l, i18n.ActionStop)).Style(s.NoShrink(true))
+			stop.OnClick(func() { a.stopReplay() })
+			return
 		}
-		return
-	}
-	if b := u.Button(c, i18n.T(l, i18n.ActionStart)); b.Clicked() {
-		a.startReplay()
-	}
+		start := u.Button(i18n.T(l, i18n.ActionStart)).Style(s.NoShrink(true))
+		start.OnClick(func() { a.startReplay() })
+	})
 }
 
 // startReplay opens the recording and plays it on a goroutine: a replay is paced
@@ -185,6 +234,9 @@ func (a *App) startReplay() {
 	a.replay.msg = i18n.Tf(a.language(), i18n.ReplayRunning, strings.Join(player.Files(), " "))
 	a.redraw()
 
+	// The language is a signal: read on the frame's thread, not from the
+	// goroutine, where reading it races the effect graph the frame is walking.
+	l := a.language()
 	go func() {
 		defer cancel()
 		finished, err := player.Run(ctx, sessionTap{sess: a.Sess})
@@ -192,7 +244,6 @@ func (a *App) startReplay() {
 		// The play is paced by the recording, so it finishes on this goroutine;
 		// what it leaves behind is the pane's own state, written under the lock.
 		a.mu.Lock()
-		l := a.language()
 		a.replay.running, a.replay.cancel = false, nil
 		switch {
 		case errors.Is(err, context.Canceled):
@@ -295,20 +346,6 @@ func recordingsDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(home, "iecscope-recordings"), nil
-}
-
-// filterSummary is the one line the status bar shows about the bar: a filter that
-// does not parse, or what a replay is doing. Empty when there is nothing to say.
-func (a *App) filterSummary() (string, bool) {
-	switch {
-	case a.filterMsg != "":
-		return a.filterMsg, true
-	case a.replay.msg != "":
-		return a.replay.msg, false
-	case a.notice != "":
-		return a.notice, false
-	}
-	return "", false
 }
 
 // replayState is the replay controls' state: what was typed, whether a replay is

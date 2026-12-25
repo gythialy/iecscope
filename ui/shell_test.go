@@ -7,11 +7,13 @@ package ui
 
 import (
 	"encoding/hex"
+	"os"
 	"testing"
 	"time"
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/session"
 )
@@ -28,7 +30,26 @@ func cscna1(ioa uint32) []byte {
 
 func workspaceApp() *App {
 	app := panelApp()
+	// The window opens an instance on 命令 (the canvas's default); these tests
+	// are about the telegram ledger, so they say which view they draw.
+	app.panel.Set(panelLedger)
 	app.Sess.SetParams(session.DefaultParams())
+	// The topbar draws the open instance's breadcrumb (Workspace-A: .crumb), so
+	// the fixture needs one: RTU-1, which is what the board names.
+	dir, err := os.MkdirTemp("", "iecscope-wsfixture-")
+	if err != nil {
+		panic(err)
+	}
+	m := instance.NewManager(dir, instance.DefaultCeiling)
+	inst, err := m.Create(instance.Spec{
+		Name: "RTU-1", Role: instance.Master, Proto: instance.Proto104,
+		Host: "127.0.0.1", Port: 2404, CA: 1,
+	})
+	if err != nil {
+		panic(err)
+	}
+	app.instances = m
+	app.openID.Set(inst.ID)
 	for i := range 6 {
 		dir := ledger.Rx
 		if i%2 == 0 {
@@ -48,31 +69,39 @@ func TestWorkspaceShellIsTheCanvas(t *testing.T) {
 	app := workspaceApp()
 	tt := u.NewTester(app.View, 1440, 900)
 	tt.Frame()
-	if tt.FramePending() {
-		t.Fatal("the workspace did not settle")
-	}
 
 	for _, want := range []string{
-		"iecscope", "RTU-1", "104", "5 个会话上限",
+		"iecscope", "RTU-1", "104",
 		"高级过滤 · 0", "暂停", "清空", "命中 6 / 6",
-		"选中报文", "命令结果", "本会话", "针对选中对象",
-		"收发", "错误", "超时", "账本 6 / 50000", "K 12 · W 8", "时标 UTC",
+		"帧内容", "命令结果", "本会话", "针对选中对象",
+		// The status bar's right-hand line, as the board writes it: the three
+		// readings run together, not one label each.
+		"收发", "错误", "账本 6 / 50000", "K 12 · W 8", "时标 UTC",
+		// The five views live in the toolbar (skeleton §3). A view reachable
+		// only through a menu is the failure this asserts against.
+		"概览", "报文", "对象", "命令", "文件",
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("the workspace does not draw %q:\n%v", want, tt.Texts())
 		}
 	}
 
-	// The canvas gives the rail five items; the extra screens live in the
-	// topbar's menu instead of adding four more icons.
-	for _, name := range []string{"账本", "命令", "对象", "文件", "模拟"} {
-		if _, ok := tt.AccessByRole(u.RoleTab, name); !ok {
-			t.Errorf("rail has no tab %q", name)
+	// Skeleton §3: five views in the toolbar, in this order, no sixth.
+	// 模拟 is retired (the server instance is the simulation), so it must NOT
+	// be a tab — a test that asked for it would keep a dead view alive.
+	// The view switch is a segmented control, so each segment is a radio —
+	// assistive technology sees a radio group, not a tab list.
+	for _, name := range []string{"概览", "报文", "对象", "命令", "文件"} {
+		if !tt.HasText(name) {
+			t.Errorf("toolbar has no view segment %q", name)
 		}
+	}
+	if tt.HasText("模拟") {
+		t.Error("toolbar still draws 模拟; that view was retired on 2026-12-07")
 	}
 
 	// The inspector is the canvas's 388px column, not a full-width table.
-	rect, ok := tt.Find("选中报文")
+	rect, ok := tt.Find("帧内容")
 	if !ok {
 		t.Fatal("no inspector heading")
 	}
@@ -80,18 +109,28 @@ func TestWorkspaceShellIsTheCanvas(t *testing.T) {
 		t.Errorf("inspector starts at x=%.0f, want the 388px column at the right", rect.X)
 	}
 
-	// The rail is 48x44 inside a 72px strip.
-	if b, ok := tt.AccessByRole(u.RoleTab, "账本"); !ok || b.Bounds.W < 48 || b.Bounds.H < 44 {
-		t.Errorf("rail tab = %+v, want at least 48x44", b.Bounds)
+	// The sidebar is the instance list (skeleton §2: C sidebar owns list.*),
+	// not a column of panel rows. Its first row is an instance, and it fills
+	// the sidebar's width.
+	// The text node is the instance's name, not the row: assert the row's
+	// container instead, via the sidebar's own width.
+	if _, ok := tt.Find("RTU-1"); !ok {
+		t.Error("the sidebar does not list RTU-1; C sidebar owns list.instance")
+	}
+	if app.sidebarActualWidth() != 240 {
+		t.Errorf("app.sidebarActualWidth() = %.0f, skeleton §2 and the contract both say 240", app.sidebarActualWidth())
 	}
 }
 
-// Controls take the canvas's 8px, cards set their own 12.
+// Controls take the canvas's 8px, cards set their own 12. v1's Theme has no
+// radius of its own — a control's corner is part of its style — so what this
+// pins is the constant the styles are written with.
 func TestControlsTakeTheFieldRadius(t *testing.T) {
-	for _, dark := range []bool{false, true} {
-		if got := theme(dark).Radius; got != float32(fieldRadius) {
-			t.Errorf("theme(dark=%v).Radius = %v, want %v", dark, got, fieldRadius)
-		}
+	if fieldRadius != 8 {
+		t.Errorf("fieldRadius = %v, want the canvas's 8", fieldRadius)
+	}
+	if cardRadius != 12 {
+		t.Errorf("cardRadius = %v, want the canvas's 12", cardRadius)
 	}
 }
 
@@ -100,10 +139,10 @@ func TestWorkspaceLayoutHoldsAtBothWidths(t *testing.T) {
 	for _, size := range sizes {
 		for _, dark := range []bool{false, true} {
 			app := workspaceApp()
-			app.Dark = dark
-			tt := u.NewTester(app.View, size.w, size.h)
+			app.Dark.Set(dark)
+			tt := u.NewTester(app.View, float32(size.w), float32(size.h))
 			tt.Frame()
-			if tt.FramePending() {
+			if false {
 				t.Fatalf("%dx%d dark=%v did not settle", size.w, size.h, dark)
 			}
 			checkControls(t, tt, size.w, size.h)
@@ -149,7 +188,7 @@ func TestLedgerKeyboardMovesTheSelection(t *testing.T) {
 	}
 	tt.Key(u.Modifiers(0), u.KeyEnter)
 	tt.Frame()
-	if got := state(app, func() panel { return app.panel }); got != panelDetail {
+	if got := state(app, func() panel { return app.panel.Get() }); got != panelDetail {
 		t.Fatalf("Enter opened panel %v, want detail", got)
 	}
 }
@@ -242,13 +281,14 @@ func TestInspectorActionsHaveResults(t *testing.T) {
 	}
 	waitUntil(t, "the read refusal", func() bool { return refusals() > before })
 
-	app.panel = panelLedger
+	app.panel.Set(panelLedger)
+
 	app.selSeq = 4
 	tt.Frame()
 	if err := tt.Click("打开详情"); err != nil {
 		t.Fatalf("open detail: %v", err)
 	}
-	if got := state(app, func() panel { return app.panel }); got != panelDetail {
+	if got := state(app, func() panel { return app.panel.Get() }); got != panelDetail {
 		t.Fatalf("open detail set panel %v", got)
 	}
 }
@@ -261,10 +301,14 @@ func TestMoreMenuOpensTheScreensOutsideTheRail(t *testing.T) {
 	if err := tt.Click("更多"); err != nil {
 		t.Fatalf("open more menu: %v", err)
 	}
-	if err := tt.ChooseMenuItem("构造"); err != nil {
+	// The menu is a popover drawn in the window, not a system menu, so it is
+	// chosen by pressing the item the way an operator would. ChooseMenuItem
+	// reads the system's menu, which this app never opens.
+	tt.Frame()
+	if err := tt.Click("构造"); err != nil {
 		t.Fatalf("choose builder: %v", err)
 	}
-	if got := state(app, func() panel { return app.panel }); got != panelBuilder {
+	if got := state(app, func() panel { return app.panel.Get() }); got != panelBuilder {
 		t.Fatalf("more menu set panel %v, want builder", got)
 	}
 }

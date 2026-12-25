@@ -3,22 +3,23 @@ package ui
 // statusChip is a state word on a container fill, used by the Agent access group
 // for listening / port taken / token unwritable.
 //
-// Checked against MyGo v0.10.0's inventory before composing it: ui.Badge is the
-// official "short count or label", but it takes no colours — it always wears the
-// theme's tint, so it cannot say ok, warning and error apart. ui.Toggle is a
-// pressed button and ui.Button is an action; neither carries a read-only status
-// word. That is the recorded gap: a Box + Text on the palette's container pair,
-// built here once rather than in the page. The leading dot is a Box, not a glyph,
-// because a bullet is drawing and MyGo's icons are SVG.
+// The canvas pairs three inks with three fills. MyGo v1's Badge carries the
+// theme's tint only, so it cannot say ok, warning and error apart; a Button is an
+// action, not a read-only word. That is the recorded gap: a Box + Text on the
+// palette's container pair, built here once rather than in the page. The leading
+// dot is a Box, not a glyph, because a bullet is drawing and MyGo's icons are SVG.
 
-import u "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	u "github.com/egoist/mygo/ui"
+)
 
-func statusChip(c *u.Context, text string, bg, ink u.Color, dot bool) {
-	u.Row(c).Height(22).Padding(3, 9).Radius(999).Background(bg).Shrink(0).Gap(6).
-		AlignItems(u.Center).Children(func() {
+func statusChip(text string, bg, ink s.Color, dot bool) {
+	u.Row().Style(s.Height(22), s.NoShrink(true), s.Padding(3, 9), s.Radius(999),
+		s.Background(bg), s.Gap(6), s.Align(s.Center)).Children(func() {
 		if dot {
-			u.Row(c).Width(6).Height(6).Radius(999).Background(ink).Shrink(0)
+			u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(3), s.Background(ink))
 		}
-		u.Text(c, text).FontSize(typeHint).TextColor(ink)
+		u.Text(text).Style(s.FontSize(typeLabel), s.TextColor(ink), s.SingleLine(true))
 	})
 }

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
+
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/profile"
@@ -17,7 +19,7 @@ import (
 // canvas gives it a select and nothing else, so choosing a set applies it; a new
 // name goes through the Save-as dialog, and an overwrite takes a second press
 // there — a stray click cannot destroy a set the operator tuned on site.
-func (a *App) setsRow(c *u.Context, p palette, l i18n.Lang) {
+func (a *App) setsRow(p palette, l i18n.Lang) {
 	items := a.items()
 	names := make([]string, 0, len(items))
 	for _, it := range items {
@@ -27,26 +29,51 @@ func (a *App) setsRow(c *u.Context, p palette, l i18n.Lang) {
 		a.setName = names[0]
 	}
 
-	settingsRow(c, p, i18n.T(l, i18n.SetsTitle), i18n.T(l, i18n.DescSets), func() {
-		chosen := a.setName
-		u.Select(c, &chosen, names).Width(240).
-			Label(i18n.T(l, i18n.SetsTitle)).
-			OnChange(func() {
-				a.setName = chosen
+	settingsRow(p, i18n.T(l, i18n.SetsTitle), i18n.T(l, i18n.DescSets), func() {
+		// v1 binds the select to a signal: the control writes the cell and the
+		// handler loads the set, so the choice and the form cannot disagree.
+		// textCell already holds the control's own value: read it, do not write
+		// it — a write here would be a write in a view's body.
+		chosen := a.textCell(&a.setName, "set.name")
+		// The options are the library's, and a save adds one: a select made once
+		// would offer the names the library had when the pane opened.
+		u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+			items := a.items()
+			live := make([]string, 0, len(items))
+			for _, it := range items {
+				live = append(live, it.Name)
+			}
+			u.Select(chosen, live).Style(s.Width(200)).Label(i18n.T(l, i18n.SetsTitle))
+		})
+		a.deferred(func() {
+			if v := chosen.Get(); v != a.setName {
+				a.setName = v
 				a.loadSet()
-			})
-		if b := u.Button(c, i18n.T(l, i18n.ActionSaveAs)).Shrink(0); b.Clicked() {
+			}
+		})
+
+		saveAs := u.Button(i18n.T(l, i18n.ActionSaveAs)).Style(
+			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		saveAs.OnClick(func() {
 			// Save-as names a new file, so the draft starts empty: prefilling the
 			// selected set would overwrite it on one press.
 			a.saveName = ""
 			a.saveArm = ""
+			a.armCell.Set(false)
+			// The input's cell is cleared with the field, or reopening the dialog
+			// would show — and append to — the name the last one was saved under.
+			if c, ok := a.textCells["set.saveName"]; ok {
+				c.Set("")
+			}
 			a.saveOpen = true
-		}
-		if b := u.Button(c, i18n.T(l, i18n.ActionDelete)).Shrink(0); b.Clicked() {
-			a.deleteSet()
-		}
-		grow(c)
-		hint(c, p, i18n.T(l, i18n.HintSets))
+			a.dialogCell("setsave").Set(true)
+			a.bump()
+		})
+		del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
+			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		del.OnClick(func() { a.deleteSet() })
+		grow()
+		hint(p, i18n.T(l, i18n.HintSets))
 	})
 
 	for _, it := range items {
@@ -55,16 +82,19 @@ func (a *App) setsRow(c *u.Context, p palette, l i18n.Lang) {
 		}
 		// A file this version cannot read stays listed and says why; hiding it
 		// would look like the set vanished.
-		u.Row(c).FillWidth().Padding(6, 16).Gap(8).Children(func() {
-			u.Text(c, it.Name).FontSize(typeHint).TextColor(p.TextMuted).SingleLine().Ellipsis("…")
-			u.Text(c, i18n.Tf(l, i18n.SetUnavailable, it.Err.Error())).
-				FontSize(typeHint).TextColor(p.Danger).SingleLine().Ellipsis("…")
+		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16), s.Gap(8)).Children(func() {
+			u.Text(it.Name).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
+			u.Text(i18n.Tf(l, i18n.SetUnavailable, it.Err.Error())).Style(
+				s.FontSize(typeHint), s.TextColor(p.Danger),
+				s.SingleLine(true), s.Ellipsis("…"))
 		})
 	}
 
 	if a.setMsg != "" {
-		u.Row(c).FillWidth().Padding(6, 16).Children(func() {
-			u.Text(c, a.setMsg).FontSize(typeHint).TextColor(p.Warning).SingleLine().Ellipsis("…")
+		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16)).Children(func() {
+			u.Text(a.setMsg).Style(s.FontSize(typeHint), s.TextColor(p.Warning),
+				s.SingleLine(true), s.Ellipsis("…"))
 		})
 	}
 }
@@ -72,46 +102,64 @@ func (a *App) setsRow(c *u.Context, p palette, l i18n.Lang) {
 // saveSetDialog names the new set before it is written. The name is the file
 // name, so it is trimmed here and validated by saveSet under the same rules the
 // form has: an existing name asks for a second press, which this dialog shows.
-func (a *App) saveSetDialog(c *u.Context, p palette, l i18n.Lang) {
-	if !a.saveOpen {
-		return
-	}
-	open := true
-	u.DialogBase(c, &open, func(backdrop, panel u.Element) {
-		backdrop.Background(u.RGBA(15, 21, 24, 0.42))
-		panel.Width(460).Padding(18, 20).Radius(14).Background(p.Panel).
-			Border(1, p.Hairline).Gap(10).Children(func() {
-			u.Text(c, i18n.T(l, i18n.SetSaveTitle)).FontSize(typeTitle).Bold().TextColor(p.Text)
-			u.Text(c, i18n.T(l, i18n.SetSaveHint)).FontSize(typeHint).TextColor(p.TextMuted)
-			u.TextInput(c, &a.saveName).Height(28).Label(i18n.T(l, i18n.SetSaveName))
-			if a.saveArm != "" && a.saveArm == a.saveName {
-				u.Text(c, i18n.Tf(l, i18n.SetOverwrite, a.saveName)).
-					FontSize(typeHint).TextColor(p.Danger)
-			}
-			u.Row(c).Justify(u.End).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-				if u.Button(c, i18n.T(l, i18n.ActionCancel)).Clicked() {
+func (a *App) saveSetDialog(p palette, l i18n.Lang) {
+	// The cell is the dialog's state, and the press that opens it sets both: a
+	// plain if on the flag would decide once, while the dialog is closed.
+	open := a.dialogCell("setsave")
+	a.deferred(func() {
+		if !open.Get() && a.saveOpen {
+			a.saveOpen = false
+			a.saveArm = ""
+			a.armCell.Set(false)
+			a.bump()
+		}
+	})
+	u.DialogBase(open, func(backdrop, panel u.Element) {
+		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
+		panel.Style(
+			s.Width(460), s.Padding(18, 20), s.Radius(14),
+			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+			s.Gap(10),
+		).Children(func() {
+			u.Text(i18n.T(l, i18n.SetSaveTitle)).Style(
+				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
+			u.Text(i18n.T(l, i18n.SetSaveHint)).Style(
+				s.FontSize(typeHint), s.TextColor(p.TextMuted))
+			nameIn := u.TextInput(a.textCell(&a.saveName, "set.saveName")).
+				Style(s.Height(28))
+			nameIn.Label(i18n.T(l, i18n.SetSaveName))
+			// The arming is a press, not a value the pane was built with: a plain
+			// if here would never show the refusal that press asks for.
+			u.Show(a.armCell, func() {
+				u.Text(i18n.Tf(l, i18n.SetOverwrite, a.saveName)).Style(
+					s.FontSize(typeHint), s.TextColor(p.Danger))
+			})
+			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel.OnClick(func() {
 					a.saveOpen = false
+					a.bump()
 					a.saveArm = ""
-				}
+					a.armCell.Set(false)
+					open.Set(false)
+				})
 				label := i18n.ActionSave
 				if a.saveArm != "" && a.saveArm == a.saveName {
 					label = i18n.ActionOverwrite
 				}
-				if u.PrimaryButton(c, i18n.T(l, label)).Clicked() {
-					a.commitSaveAs()
-				}
+				save := u.PrimaryButton(i18n.T(l, label)).Style(s.NoShrink(true))
+				save.OnClick(func() { a.commitSaveAs() })
 			})
 		})
 	})
-	if !open {
-		a.saveOpen = false
-		a.saveArm = ""
-	}
 }
 
 // commitSaveAs writes the draft name. A name that already exists arms the
 // button instead of saving; the second press is the confirmation.
 func (a *App) commitSaveAs() {
+	// The name is what the input holds: the field is copied from its cell first,
+	// or this judges the name the dialog opened with.
+	a.flushCells()
 	name := strings.TrimSpace(a.saveName)
 	if name == "" {
 		a.setMsg = i18n.T(a.language(), i18n.ErrNameFirst)
@@ -119,13 +167,25 @@ func (a *App) commitSaveAs() {
 	}
 	if a.Sets != nil && a.Sets.Exists(name) && a.saveArm != name {
 		a.saveArm = name
+		// The line that asks for the second press is a cell: the frame after this
+		// one is what draws it.
+		a.armCell.Set(true)
+		a.bump()
 		return
 	}
 	if !a.saveSet(name) {
 		return
 	}
 	a.setName = name
+	// The select follows the field: the set that was just written is the one it
+	// has to show.
+	if c, ok := a.textCells["set.name"]; ok {
+		c.Set(name)
+	}
 	a.saveOpen = false
+	// The dialog unmounts through its cell, so the save closes both.
+	a.dialogCell("setsave").Set(false)
+	a.bump()
 	a.saveArm = ""
 }
 
@@ -173,7 +233,14 @@ func (a *App) saveSet(name string) bool {
 	}
 
 	sp.Addr = fmt.Sprintf("%s:%d", host, port)
-	if err := a.Sets.Save(name, config.Set{Addr: sp.Addr, CA: sp.CA, Profile: sp.Profile}); err != nil {
+	// The protocol and the role are saved with the set: a profile is only
+	// meaningful on the side it was taken from, and applying it to the other
+	// side is a mistake the store can catch (F14.1).
+	proto, role := a.connectSide()
+	if err := a.Sets.Save(name, config.Set{
+		Addr: sp.Addr, CA: sp.CA, Profile: sp.Profile,
+		Proto: proto, Role: role,
+	}); err != nil {
 		a.setMsg = err.Error()
 		return false
 	}
@@ -249,4 +316,24 @@ func splitAddr(addr string) (host, port string, ok bool) {
 		return addr[:i], addr[i+1:], true
 	}
 	return "", "", false
+}
+
+// connectSide names the protocol and the role the connect form is for, in the
+// words the profile store keeps.
+//
+// A master dials and a station listens; the form knows which by its protocol
+// section, and this is the one place that turns it into the store's vocabulary so
+// a saved profile and an applied one agree.
+func (a *App) connectSide() (proto, role string) {
+	proto = string(config.Proto104)
+	if a.form.proto == proto101 {
+		proto = string(config.Proto101)
+	}
+	role = string(config.RoleMaster)
+	if a.instances != nil && a.openID.Get() != "" {
+		if inst, err := a.instances.Get(a.openID.Get()); err == nil {
+			role = string(inst.Spec.Role)
+		}
+	}
+	return proto, role
 }

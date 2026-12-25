@@ -51,6 +51,42 @@ func (s State) String() string {
 	}
 }
 
+// Phase is one milestone of a station interrogation. It is reported while the
+// request runs, so a window can say what the request is doing instead of going
+// quiet for as long as the answer takes.
+//
+// The protocol gives the milestones their meaning: the station answers with an
+// activation confirmation (ACT_CON) before the data and an activation
+// termination (ACT_TERM) after it. A caller that only learns "done" cannot draw
+// the difference between a request that was refused and one that is streaming,
+// which is what F3's interrogation pane exists to show.
+type Phase uint8
+
+// The milestones of one interrogation, in the order they arrive.
+const (
+	// PhaseSent is the request leaving the link.
+	PhaseSent Phase = iota
+	// PhaseConfirmed is ACT_CON: the station took the job and the data follows.
+	PhaseConfirmed
+	// PhaseDone is ACT_TERM: the answer ended and the object count is known.
+	PhaseDone
+)
+
+// String names the phase for a log line. The window draws its own words through
+// the catalogue, so this is the diagnostic spelling, not the label.
+func (p Phase) String() string {
+	switch p {
+	case PhaseSent:
+		return "sent"
+	case PhaseConfirmed:
+		return "confirmed"
+	case PhaseDone:
+		return "done"
+	default:
+		return "unknown"
+	}
+}
+
 // Params is what the connect panel collects. Zero values fall back to the
 // 104 defaults from profile.IEC104.
 type Params struct {
@@ -91,6 +127,17 @@ type Session struct {
 	// notify is called from the recorder goroutine whenever a frame lands.
 	// The window turns it into a repaint.
 	notify atomic.Pointer[func()]
+
+	// observer is the operation watching the answer it just asked for, if any.
+	// The milestones of an interrogation are frames, not return values, so the
+	// only place they can be counted is where the frames arrive.
+	observer atomic.Pointer[func(*iec.ASDU)]
+
+	// sources is where each point's current value came from. It has its own
+	// lock because the recorder goroutine writes it on every frame while a
+	// command path writes it after an answer, and neither may wait on the other.
+	srcMu   sync.Mutex
+	sources map[uint32]Source
 }
 
 // New returns an idle session writing into rows and folding every received
@@ -101,6 +148,51 @@ func New(rows *ledger.Buffer) *Session {
 
 // Objects returns the information object table this session maintains.
 func (s *Session) Objects() *objects.Store { return s.points }
+
+// Source is where one point's value came from: an interrogation answer, a
+// spontaneous change, a read, or the value this window last sent. The panel shows
+// it because "12.5" means different things depending on whether the station said
+// it or this window asked for it, and an operator who cannot tell has to guess
+// which side is wrong.
+type Source string
+
+// The sources a point's value can have.
+const (
+	SourceUnknown Source = ""
+	// SourceInterrogated is a value the station answered an interrogation with.
+	SourceInterrogated Source = "interrogated"
+	// SourceSpontaneous is a change the station reported by itself.
+	SourceSpontaneous Source = "spontaneous"
+	// SourceRead is a value returned by a read request.
+	SourceRead Source = "read"
+	// SourceSent is the value of the last command this window sent, shown when
+	// the station would not read it back.
+	SourceSent Source = "sent"
+)
+
+// Source reports where the current value of one IOA came from.
+func (s *Session) Source(ioa uint32) Source {
+	s.srcMu.Lock()
+	defer s.srcMu.Unlock()
+	return s.sources[ioa]
+}
+
+// MarkSent records that this window just sent a value for one point. The panel
+// shows it until the station answers, which is the difference between "this is
+// what the station says" and "this is what I asked for".
+func (s *Session) MarkSent(ioa uint32) { s.setSource(ioa, SourceSent) }
+
+// setSource records one point's provenance. It is called from the recorder
+// goroutine and from the command path, so it holds its own lock rather than the
+// session's.
+func (s *Session) setSource(ioa uint32, src Source) {
+	s.srcMu.Lock()
+	defer s.srcMu.Unlock()
+	if s.sources == nil {
+		s.sources = make(map[uint32]Source)
+	}
+	s.sources[ioa] = src
+}
 
 // Fields returns the field lengths the session decodes with, so a caller can
 // trace a frame with exactly the rules it was read under.
@@ -264,18 +356,62 @@ func (s *Session) Disconnect(ctx context.Context) error {
 // took. A negative confirmation leaves the session degraded rather than closed
 // — the link is still usable.
 func (s *Session) Interrogate(ctx context.Context) (time.Duration, error) {
+	took, _, err := s.InterrogatePhases(ctx, nil)
+	return took, err
+}
+
+// InterrogatePhases is Interrogate with the milestones reported as they arrive:
+// ACT_CON (PhaseConfirmed) and ACT_TERM (PhaseDone, carrying how many objects
+// the station answered with). onPhase may be nil. It runs on the recorder
+// goroutine, so a caller that draws must hand the work to its own frame.
+//
+// The count is the number of information objects across the answer's data
+// ASDUs, not the number of frames: one ASDU can carry many objects, and S2.5
+// says "N objects" for that reason.
+func (s *Session) InterrogatePhases(ctx context.Context, onPhase func(Phase, int)) (time.Duration, int, error) {
 	m := s.Master()
 	if m == nil {
-		return 0, errors.New("session: not connected")
+		return 0, 0, errors.New("session: not connected")
 	}
+
+	var (
+		objects int
+		done    bool
+	)
+	if onPhase != nil {
+		watch := func(asdu *iec.ASDU) {
+			switch asdu.Cause.Reason {
+			case iec.COTActivationConfirm:
+				onPhase(PhaseConfirmed, objects)
+			case iec.COTActivationTerminated:
+				done = true
+				onPhase(PhaseDone, objects)
+			default:
+				// Data frames: type IDs below 100 are monitoring information and
+				// carry the answered points. A system or parameter type is not
+				// part of this count.
+				if asdu.Type < 100 {
+					objects += len(asdu.Objects)
+				}
+			}
+		}
+		s.observer.Store(&watch)
+		defer s.observer.Store(nil)
+	}
+
 	start := time.Now()
 	err := m.Interrogate(ctx, 20)
 	if err != nil {
 		s.set(Degraded, describe(err))
-		return time.Since(start), err
+		return time.Since(start), objects, err
 	}
 	s.set(Ready, "")
-	return time.Since(start), nil
+	if onPhase != nil && !done {
+		// A station that answered without ACT_TERM still finished as far as the
+		// caller is concerned; report it rather than leaving the last phase out.
+		onPhase(PhaseDone, objects)
+	}
+	return time.Since(start), objects, nil
 }
 
 // ClockSync writes the local clock to the outstation.
@@ -314,8 +450,66 @@ func (s *Session) TapOn(plane string, e capture.Entry) {
 	s.rows.Append(r)
 	if asdu != nil {
 		s.points.Observe(asdu)
+		// Provenance is read off the cause of transmission: an answer to an
+		// interrogation, a change the station volunteered, or the echo of a
+		// command. Only received frames say where the value came from.
+		if r.Dir == ledger.Rx {
+			s.recordSources(asdu)
+		}
+		// The milestones of an interrogation (ACT_CON, each data ASDU,
+		// ACT_TERM) only exist as frames, so the operation watching the answer
+		// reads them here. Only received frames count: the request's own
+		// ACT_CON-shaped header would otherwise confirm itself.
+		if f := s.observer.Load(); f != nil && r.Dir == ledger.Rx {
+			(*f)(asdu)
+		}
 	}
 	s.ping()
+}
+
+// recordSources stamps every object of one received ASDU with where its value
+// came from.
+//
+// The cause of transmission is the only thing that says it: COT 20 is an answer
+// to an interrogation, COT 3 a change the station volunteered, and COT 7 the
+// station confirming a command it just applied. Anything else (periodic,
+// background, initialised) is a change the window did not ask for, so it reads
+// as spontaneous — the operator still needs to know it was not an answer.
+func (s *Session) recordSources(asdu *iec.ASDU) {
+	var src Source
+	switch {
+	case asdu.Cause.Reason == iec.COTInterrogatedStation ||
+		(asdu.Cause.Reason >= iec.COTInterrogatedGroup1 && asdu.Cause.Reason <= 36):
+		src = SourceInterrogated
+	case asdu.Cause.Reason == iec.COTRequest:
+		// The answer to a read carries COT 5 (request), not 20: the station is
+		// saying the value on demand, which is what "读回" means.
+		src = SourceRead
+	case asdu.Cause.Reason == iec.COTSpontaneous:
+		src = SourceSpontaneous
+	case asdu.Cause.Reason == iec.COTActivationConfirm:
+		// The station applied a command: the value is now the station's, and
+		// the panel should stop saying "sent".
+		src = SourceRead
+	default:
+		src = SourceSpontaneous
+	}
+	for _, obj := range asdu.Objects {
+		if ioa, ok := objectIOA(obj); ok {
+			s.setSource(ioa, src)
+		}
+	}
+}
+
+// objectIOA reports the address an object carries. The Object interface already
+// carries Addr, so there is no kind to enumerate here: a system object answers 0
+// and gets no source, which the panel draws as an unknown provenance rather than
+// as a wrong one.
+func objectIOA(obj iec.Object) (uint32, bool) {
+	if ioa := obj.Addr(); ioa != 0 {
+		return ioa, true
+	}
+	return 0, false
 }
 
 // sink adapts the recorder to the ledger.

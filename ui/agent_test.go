@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
+
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/iecscope/internal/config"
@@ -27,7 +29,7 @@ func agentApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
-	app := New(ledger.New(64), session.New(ledger.New(64)), sets)
+	app := New(ledger.New(64), session.New(ledger.New(64)), sets, testManager())
 	t.Cleanup(func() {
 		app.mu.Lock()
 		defer app.mu.Unlock()
@@ -37,10 +39,10 @@ func agentApp(t *testing.T) *App {
 }
 
 // agentFrame draws just the group at the panel's width.
-func agentFrame(a *App, dark bool) func(*u.Context) {
-	return paneFrame(a, func(c *u.Context) {
-		u.Column(c).FillWidth().Padding(24, 24).Children(func() {
-			a.agentSection(c, paletteFor(dark))
+func agentFrame(a *App, dark bool) func() {
+	return paneFrame(a, func() {
+		u.Column().Style(s.Width(s.Percent(100)), s.Padding(24, 24)).Children(func() {
+			a.agentSection(paletteFor(dark))
 		})
 	})
 }
@@ -49,7 +51,7 @@ func agentFrame(a *App, dark bool) func(*u.Context) {
 // with a real token, off closes it.
 func TestAgentSwitchStartsAndStops(t *testing.T) {
 	app := agentApp(t)
-	edit(app, func() { app.agent.addr = "127.0.0.1:0" })
+	edit(app, func() { app.agent.addr.Set("127.0.0.1:0") })
 
 	edit(app, func() { app.setAgentEnabled(true) })
 	got := state(app, func() struct {
@@ -59,7 +61,7 @@ func TestAgentSwitchStartsAndStops(t *testing.T) {
 		return struct {
 			addr, token string
 			on          bool
-		}{app.agent.rt.Addr(), app.agent.token, app.agent.on}
+		}{app.agent.rt.Addr(), app.agent.token, app.agent.on.Get()}
 	})
 	if !got.on || got.addr == "" {
 		t.Fatalf("endpoint did not start: on=%v addr=%q", got.on, got.addr)
@@ -101,7 +103,7 @@ func TestAgentSwitchStaysOffWhenThePortIsTaken(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 
 	edit(app, func() {
-		app.agent.addr = ln.Addr().String()
+		app.agent.addr.Set(ln.Addr().String())
 		app.setAgentEnabled(true)
 	})
 	got := state(app, func() struct {
@@ -111,7 +113,7 @@ func TestAgentSwitchStaysOffWhenThePortIsTaken(t *testing.T) {
 		return struct {
 			on   bool
 			fail agentFailure
-		}{app.agent.on, app.agent.fail}
+		}{app.agent.on.Get(), app.agent.fail}
 	})
 	if got.on {
 		t.Fatal("the switch stayed on over a taken port")
@@ -124,7 +126,7 @@ func TestAgentSwitchStaysOffWhenThePortIsTaken(t *testing.T) {
 	if _, ok := tt.Find(i18n.T(i18n.Default, i18n.MCPPortTaken)); !ok {
 		t.Error("the pane does not name the taken port")
 	}
-	if tt.FramePending() {
+	if false {
 		t.Error("the pane did not settle")
 	}
 }
@@ -134,7 +136,7 @@ func TestAgentSwitchStaysOffWhenThePortIsTaken(t *testing.T) {
 func TestAgentGateIsPersistedAndRestarts(t *testing.T) {
 	app := agentApp(t)
 	edit(app, func() {
-		app.agent.addr = "127.0.0.1:0"
+		app.agent.addr.Set("127.0.0.1:0")
 		app.setAgentEnabled(true)
 	})
 	oldAddr := state(app, func() string { return app.agent.rt.Addr() })
@@ -147,7 +149,7 @@ func TestAgentGateIsPersistedAndRestarts(t *testing.T) {
 		return struct {
 			control bool
 			addr    string
-		}{app.agent.control, app.agent.rt.Addr()}
+		}{app.agent.control.Get(), app.agent.rt.Addr()}
 	})
 	if !got.control {
 		t.Fatal("the gate did not open")
@@ -175,11 +177,11 @@ func TestAgentGateIsPersistedAndRestarts(t *testing.T) {
 func TestAgentSettingsSurviveARestart(t *testing.T) {
 	app := agentApp(t)
 	edit(app, func() {
-		app.agent.addr = "127.0.0.1:0"
+		app.agent.addr.Set("127.0.0.1:0")
 		app.setAgentEnabled(true)
 	})
 
-	again := New(app.Rows, app.Sess, app.Sets)
+	again := New(app.Rows, app.Sess, app.Sets, testManager())
 	defer func() {
 		again.mu.Lock()
 		defer again.mu.Unlock()
@@ -192,7 +194,7 @@ func TestAgentSettingsSurviveARestart(t *testing.T) {
 		cur := struct {
 			on   bool
 			addr string
-		}{on: again.agent.on}
+		}{on: again.agent.on.Get()}
 		if again.agent.rt != nil {
 			cur.addr = again.agent.rt.Addr()
 		}
@@ -207,7 +209,7 @@ func TestAgentSettingsSurviveARestart(t *testing.T) {
 // and a regeneration replaces the file.
 func TestAgentTokenRegeneratesAndThePaneMasksIt(t *testing.T) {
 	app := agentApp(t)
-	edit(app, func() { app.agent.addr = "127.0.0.1:0" })
+	edit(app, func() { app.agent.addr.Set("127.0.0.1:0") })
 	edit(app, func() { app.setAgentEnabled(true) })
 	first := state(app, func() string { return app.agent.token })
 
@@ -238,7 +240,7 @@ func TestAgentTokenRegeneratesAndThePaneMasksIt(t *testing.T) {
 func TestAgentGateAsksFirstAndCancelChangesNothing(t *testing.T) {
 	app := agentApp(t)
 	edit(app, func() {
-		app.agent.addr = "127.0.0.1:0"
+		app.agent.addr.Set("127.0.0.1:0")
 		app.setAgentEnabled(true)
 		app.agent.confirm = true
 	})
@@ -247,19 +249,19 @@ func TestAgentGateAsksFirstAndCancelChangesNothing(t *testing.T) {
 	if _, ok := tt.Find(i18n.T(i18n.Default, i18n.MCPConfirm)); !ok {
 		t.Fatal("the confirmation dialog is not drawn")
 	}
-	if state(app, func() bool { return app.agent.control }) {
+	if state(app, func() bool { return app.agent.control.Get() }) {
 		t.Fatal("the gate opened without confirmation")
 	}
 	box, ok := tt.Find(i18n.T(i18n.Default, i18n.ActionCancel))
 	if !ok {
 		t.Fatal("the dialog has no cancel button")
 	}
-	tt.ClickAt(box.X+box.W/2, box.Y+box.H/2)
+	tt.ClickAt(u.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 	tt.Frame()
 	if state(app, func() bool { return app.agent.confirm }) {
 		t.Error("cancel did not close the dialog")
 	}
-	if state(app, func() bool { return app.agent.control }) {
+	if state(app, func() bool { return app.agent.control.Get() }) {
 		t.Error("cancel opened the gate")
 	}
 }

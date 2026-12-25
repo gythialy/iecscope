@@ -12,16 +12,21 @@ package ui
 import (
 	"context"
 	"fmt"
+	"net"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	s "github.com/egoist/mygo/style"
+
 	u "github.com/egoist/mygo/ui"
 
 	"github.com/gythialy/g60870/trace"
-
+	"github.com/gythialy/iecscope/internal/dataset"
 	"github.com/gythialy/iecscope/internal/filetransfer"
 	"github.com/gythialy/iecscope/internal/i18n"
+	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/mcp"
 	"github.com/gythialy/iecscope/internal/record"
@@ -47,17 +52,238 @@ type App struct {
 
 	Rows *ledger.Buffer
 	Sess *session.Session
-	Dark bool
+	// Dark is the theme: a signal, because the palette every style is written
+	// with is chosen from it.
+	Dark *u.Signal[bool]
 
-	// lang is the language the window is drawn in. It is written by the
-	// language switch on the frame goroutine and read by every string the
-	// frame draws, so it lives under the same lock as the rest of the state.
-	lang i18n.Lang
+	// instances is the list of endpoints this window runs (F12.1). It is never
+	// nil: New builds one when the caller has none, so a pane never has to ask.
+	// Its own lock is the manager's, not mu — a frame reads snapshots through
+	// it rather than holding the window while a port is being opened.
+	instances *instance.Manager
 
-	panel  panel
+	// screen is which of the two surfaces the window shows: the instance list,
+	// where an instance is chosen, and the workspace of the chosen one. It is a
+	// signal because v1 builds structure from signals: the body runs once, and a
+	// plain field could not make the next frame draw another screen.
+	screen *u.Signal[screen]
+	// panel is the workspace's open view. Also a signal, for the same reason.
+	panel *u.Signal[panel]
+
+	// wi is the new-instance wizard's draft (F12.4), open or not.
+	wi wizardForm
+
+	// st is the instance-settings drawer of S12, open or not.
+	st settingsForm
+
+	// ds is the dataset editor's draft (F13.1), and datasets is the library
+	// (F13.3). The library is a store, not a copy: the pane reads it every frame.
+	ds       *editorForm
+	datasets *dataset.Library
+
+	ledgerSel int
+	// moreOpen is the topbar's more menu, as a signal the window owns.
+	moreOpen *u.Signal[bool]
+
+	// selSeen is the frame the table last reported, so a field set by a handler
+	// is not overwritten by the table's own value every frame.
+	selSeen uint64
+	// selSig is the frame chosen in the ledger: the table writes it.
+	selSig *u.Signal[uint64]
+
+	// forceBoxes is the persistent storage the points pane's force checkboxes are
+	// bound to (S11). One map per open instance: a value belongs to an address on
+	// one instance, and opening another starts empty.
+	forceBoxes *forceBoxSet
+	// forcePending are the force boxes the station moved, brought in line on the
+	// next frame: a signal may not be written from a view's body.
+	forcePending []forceFix
+
+	// agentDialogSig is the agent gate's dialog state, made once.
+	agentDialogSig *u.Signal[bool]
+	// forceWatchd is which points already have a force watch: one per box, made
+	// with the cell, never added again on a rebuild.
+	forceWatchd map[uint32]bool
+
+	// station is what the last station event said, per instance (S4). The
+	// workspace draws the newest answer and the points table names the master
+	// that wrote a point.
+	station map[string]stationState
+
+	// openID is the instance whose workspace is on show, and lives is the
+	// session each master instance owns. A master's link belongs to that
+	// instance — its parameters, its ledger counters, its state — so the window
+	// switches which session a pane talks to instead of sharing one.
+	//
+	// A station owns no session here: answering a master is the station's work
+	// (F10.1), not a client link. A signal, because the title, the panes and the
+	// sidebar all read it.
+	openID *u.Signal[string]
+	lives  map[string]*session.Session
+
+	// phase and objects are the interrogation's progress: which milestone the
+	// answer reached, and how many objects it has brought so far. phaseSeen
+	// separates "never ran" from "ran and finished", so the strip stops saying
+	// "waiting" once the answer is over.
+	//
+	// reached is every milestone this answer passed through. The confirmed phase
+	// lasts as long as the station needs to send its data — on loopback that is
+	// microseconds — so a frame drawn afterwards cannot catch it. A view that
+	// had the phase on screen once is what S2.4 asserts, and this is the record
+	// of that.
+	phase     session.Phase
+	objects   int
+	phaseSeen bool
+	reached   map[session.Phase]bool
+
+	// lang is the language the window is drawn in: a signal, because every label
+	// is made in it and a change remakes the tree.
+	lang *u.Signal[i18n.Lang]
+
 	form   connectForm
 	cmd    commandForm
 	selSeq uint64
+	// pointSel is the points row the inspector reads: the last row pressed.
+	// Zero means none, which is what an empty table shows.
+	pointSel uint32
+	// objCat is the points table's category filter: 0 is every row, 1–4 are
+	// AI/DI/AO/DO as the board's category list names them.
+	objCat int
+
+	// filterCells are the filter bar's seven inputs, keyed by their label. v1
+	// binds a TextInput to a signal rather than to a *string, and the bar and
+	// the dialog edit the same fields. See filterField.
+
+	// textCells and boolCells are the bridges in cells.go: one cell per bound
+	// field, keyed by name, kept in step with the field it was made for.
+	textCells map[string]*u.Signal[string]
+	boolCells map[string]*u.Signal[bool]
+
+	// intCells is the same bridge for a number typed into a text field.
+	intCells map[string]*u.Signal[string]
+
+	// pending are the copies from a bound cell back into its field, run once
+	// the frame is drawn: a cell read as it is made would be a read inside the
+	// body, which is what DynamicOn forbids.
+	pending []func()
+
+	// segCells are the segmented controls' choices, one cell per control.
+	segCells map[string]*u.Signal[int]
+
+	// bumpQueued keeps one remake per frame however many setters ran.
+	// textFields, boolFields, intFields and segFields are what each cell stands
+	// for, so a frame that did not rebuild the body still copies its typed value
+	// back into the field.
+	textFields map[string]*string
+	boolFields map[string]*bool
+	intFields  map[string]*int
+	segFields  map[string]*int
+
+	// redMsg is the redundancy pane's refusal line, as a cell.
+	redMsg *u.Signal[string]
+
+	// errCells are the draft's refusals, one cell per field: the input beside a
+	// field follows its cell, and the cell is filled when a step is judged.
+	errCells map[string]*u.Signal[string]
+
+	// screenIndex folds the screen and the frame counter into one index for
+	// TabPanels: the panes show state that is not a signal.
+	screenIndex *u.Signal[int]
+
+	// tick counts frames: the panes show state that is not a signal, so they are
+	// remade on this counter, which the window's frame loop moves.
+	tick *u.Signal[int]
+
+	// panelMovedBy says who moved the pane last: the switch, or something else.
+	// The switch only re-syncs its own cell when it was not the one that moved it.
+	panelMovedBy paneMover
+
+	// armCell is the save-as dialog's "press again to overwrite" line: the press
+	// arms it, and the line follows the cell.
+	armCell *u.Signal[bool]
+
+	// pausedSig is the ledger's pause, as the status chip follows it.
+	pausedSig *u.Signal[bool]
+
+	// viewSwitchCell is the toolbar's view switch, made once with the window.
+	viewSwitchCell *u.Signal[int]
+
+	// langCell is the window's language: every label is made in it, so a change
+	// remakes the tree.
+	langCell *u.Signal[i18n.Lang]
+
+	// instancesCell is the snapshot the list screen follows: the manager is not
+	// a signal, so a cell carries what it holds to the table and its footer.
+	instancesCell *u.Signal[[]*instance.Instance]
+
+	// drain runs what a window's queue holds; a test window sets it, and Frame
+	// calls it so a goroutine's work lands before the frame is drawn.
+	drain func()
+
+	// cellLoop is the frame loop that keeps the fields in step with the cells
+	// their controls write. It is made once, on the first frame.
+	cellLoop *u.FrameLoop
+
+	// drawMu guards rendering, which the frame writes and a redraw reads.
+	// busyMu guards busy alone: a read operation clears it from its goroutine
+	// while the frame reads it, and the window's own lock is held by the painter
+	// that is reading — a second Lock on it here would deadlock.
+	busyMu sync.Mutex
+	// cmdMu guards the drawer's own flags: an execute clears them from its
+	// goroutine while a button's binding reads them on the frame's thread.
+	cmdMu sync.Mutex
+	// rowMenuSig is the sidebar's context menu state: one row's menu at a time.
+	rowMenuSig *u.Signal[bool]
+
+	// liveMu guards liveTrackd and reduceMotion: the painter reads them while a
+	// read operation can too.
+	liveMu sync.Mutex
+	// liveTrackd is each connection's last ledger length and when it changed:
+	// the pulse's memory (S14.7-9). Guarded by a.mu like the rest of the state.
+	liveTrackd map[string]*liveTrack
+	// reduceMotion is the desktop asking for less motion (S14.9): the pulse stops
+	// whether the frames are moving or not.
+	reduceMotion bool
+
+	// stationMu guards station alone: a station's events arrive on its own
+	// goroutine while the frame reads the map, and a lock of this map's own is
+	// what keeps the reader from having to know whether it is held.
+	stationMu sync.Mutex
+	// ctx is the window this app draws into, taken on the first frame. It is the
+	// way back to the main thread from a dial's goroutine: Context.Post queues
+	// the write for the frame to run.
+	ctx *u.Context
+
+	// pendMu guards pending: the deferred copies are queued from the frame's
+	// painters and taken by the frame loop, on the same thread but not always in
+	// the same call.
+	pendMu sync.Mutex
+
+	drawMu sync.Mutex
+
+	// rendering is true while the tree is being built: a painter must not change
+	// the tree's shape, and bump is a no-op inside one.
+	rendering bool
+
+	// rev counts the state changes the tree's shape depends on. v1 builds the
+	// tree once and repaints what a signal says changed, so a plain field cannot
+	// make the next frame draw a dialog; the setter bumps this instead.
+	rev *u.Signal[int]
+
+	// dialogCells hold each dialog's open state: DialogBase subscribes to one,
+	// and a cell made inside the frame would close the dialog it opened.
+	dialogCells map[string]*u.Signal[bool]
+
+	// cmp is the field comparison (F3.4): which frames are pinned beside the
+	// one being read, in the order they were pinned. Empty means the detail
+	// panel shows one frame, as it always did.
+	cmp []uint64
+
+	// global is the settings window's state: the draft a pane edits and the
+	// committed copy 保存 writes through. Separate from form: form is the
+	// per-connection parameters (F1.4), this is the app-wide ones (F9.6).
+	global   globalSettings
+	settings globalDraft
 
 	// filter is the text of the five filter fields, as typed; the compiled form
 	// lives in the buffer, where it is judged once per appended frame.
@@ -125,29 +351,114 @@ type App struct {
 
 	busy   bool
 	notice string
+
+	// deleteAsk is the instance a delete is waiting on: its id, and whether the
+	// dialog is up. Delete is not undoable, so the row's menu asks before it
+	// runs (S14.6). Empty id means no dialog.
+	deleteAsk string
+
+	// mastersOverride replaces an instance's master count in a headless frame:
+	// a test cannot connect a master, and the sidebar's connection rows only
+	// exist when one is connected. Nil in a real window.
+	mastersOverride *int
+
+	// sidebarW is the sidebar's width as dragged (S14.12/13). It starts at the
+	// canvas's 240 and is clamped to sidebarMin..sidebarMax; the value is
+	// remembered so a width the operator chose survives a restart (F9.3).
+	sidebarW float32
+
+	// connsOpenSig is the set of stations whose full master list is showing. The
+	// canvas draws the folded line as a button, so it has to open: a station
+	// with more than connRowsShown masters had no way to reach the rest.
+	connsOpenSig *u.Signal[map[string]bool]
 }
 
-// New returns the window state.
-func New(rows *ledger.Buffer, s *session.Session, sets *configStore) *App {
+// New returns the window state. It opens on the instance list (F12.1): the
+// window's own session is one endpoint among them, and the list is where the
+// others are made.
+func New(rows *ledger.Buffer, s *session.Session, sets *configStore, instances *instance.Manager) *App {
+	if instances == nil {
+		// A window with no data root keeps its instances in memory. The app
+		// always passes one; a test that does not gets a list that still works.
+		instances = instance.NewManager("", instance.DefaultCeiling)
+	}
+	// The library lives beside the instance list, in the same data root: one
+	// directory an operator can copy between machines (F13.3).
+	datasets := dataset.NewLibrary(instances.Root())
 	a := &App{
-		Rows: rows, Sess: s, Sets: sets, lang: i18n.Default,
-		form: newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
+		Rows: rows, Sess: s, Sets: sets, instances: instances,
+		datasets: datasets, lang: u.NewSignal(i18n.Default),
+		Dark: u.NewSignal(false),
+		// The window opens where the operator left it. An empty list — or an
+		// instance deleted since — opens on the first-launch screen rather than on
+		// a table with no rows.
+		// The canvas makes 命令 the view an instance opens on (viewNotes'
+		// default), and telegrams its resident half.
+		screen: u.NewSignal(screenBootstrap), panel: u.NewSignal(panelCommands),
+		openID: u.NewSignal(""),
+		lives:  make(map[string]*session.Session),
+		form:   newConnectForm(), cmd: newCommandForm(), replay: newReplayState(),
 		files: filetransfer.New(nil), file: newFileForm(),
 		red: newRedundancyForm(), simF: newSimForm(), patrol: newPatrolForm(),
+		agent: newAgentPanel(),
+		// The cells the frame follows, made with the window: a signal may not be
+		// made in a painter, and the first frame reads them.
+		rev: u.NewSignal(0), redMsg: u.NewSignal(""), tick: u.NewSignal(0),
+		pausedSig: u.NewSignal(false), ds: newEditorForm(),
+		// Every field's refusal, made up front: the inputs beside them follow
+		// these cells, and a binding must find one, not make one.
+		errCells: newWizardErrCells(),
+		armCell:  u.NewSignal(false),
+		// The instance drawer's cell, made with the window: a Show that read a nil
+		// cell on the first frame would subscribe to nothing, and the drawer would
+		// never mount.
+		st: newSettingsForm(),
 	}
+	// The station's answers land in the window's own state (S4.2, S4.3): the
+	// manager runs the station, but only the window can draw what it heard.
+	instances.SetObserver(a.heardFromStation)
+	a.wi = newWizardForm(instances)
 	a.refreshSets()
 	a.loadAgent()
+	// Resume: an instance the last run left open reopens in its workspace. This
+	// is why the same list can present as either screen — the difference is
+	// whether there is somewhere to go back to.
+	if last, ok := a.lastInstance(); ok {
+		a.openID.Set(last.ID)
+		a.bump()
+		a.sessionFor(last)
+		a.screen.Set(screenWorkspace)
+	}
 	return a
+}
+
+// lastInstance is the instance this window should reopen on start: the one it
+// was showing when it closed. It is the list's first entry — the manager keeps
+// the order — and false when the list is empty.
+func (a *App) lastInstance() (*instance.Instance, bool) {
+	list := a.instances.List()
+	if len(list) == 0 {
+		return nil, false
+	}
+	return list[0], true
 }
 
 // language is the language the window draws in. The zero App — a TestMain that
 // built one with a struct literal, a test that forgot New — draws in Default
 // rather than in the empty tag, which no catalogue answers.
 func (a *App) language() i18n.Lang {
-	if a.lang == "" {
+	// The zero App — a test that does not build a window — draws in the default
+	// language: it has no cell, and a nil read is not a language.
+	if a.lang == nil {
 		return i18n.Default
 	}
-	return a.lang
+	// Peek, not Get: language() is called from a dial's goroutine as well as from
+	// the frame, and reading a signal off the painter's thread walks the effect
+	// graph the frame is walking.
+	if l := a.lang.Peek(); l != "" {
+		return l
+	}
+	return i18n.Default
 }
 
 // setLanguage changes the language the window draws in and asks for the frame
@@ -155,21 +466,41 @@ func (a *App) language() i18n.Lang {
 // catalogue, and the pane that has already been drawn keeps the language it was
 // drawn in until then.
 func (a *App) setLanguage(l i18n.Lang) {
-	a.lang = l
+	a.lang.Set(l)
+	if a.langCell != nil {
+		a.langCell.Set(l)
+	}
+	// The frame comes from the language cell, but the test hook that counts what
+	// asked for one is fed by the old update hook: keep both fed rather than
+	// making the switch depend on which one the window has.
 	a.redraw()
 }
 
-// SetUpdater hands the app the way back to the UI thread.
+// SetUpdater is kept for the window that has not been ported to Post. It is
+// called by nothing the app does now: redraw goes through the framework's queue.
 func (a *App) SetUpdater(fn func(func())) { a.update.Store(&fn) }
 
-// redraw asks for a frame from any goroutine. It reads the way back to the UI
-// thread atomically and calls it outside the lock: posting never waits on the
-// window, so a pane may ask for a frame while it is drawing one, and a finished
-// operation may ask for one the moment it releases mu.
+// redraw asks for a frame from any goroutine.
+//
+// It goes through the framework's own queue — ui.Context.Post — which runs the
+// write on the thread that draws the window. That is the only place a signal may
+// be written off a goroutine (see docs/ui/data.md: views read signals on the
+// main thread), and the queue is there in a test's window as well as a real one,
+// so there is no path where this writes from the caller's goroutine.
 func (a *App) redraw() {
-	if fn := a.update.Load(); fn != nil {
-		(*fn)(func() {})
+	if c := a.ctx; c != nil {
+		c.Post(a.redrawOnMain)
+		return
 	}
+	// A window that has not drawn yet: there is no queue to hand the write to,
+	// and the first frame is about to run on the main thread anyway.
+	a.redrawOnMain()
+}
+
+// redrawOnMain is what redraw does once it is on the UI thread: the counter the
+// body follows moves, so the next frame draws the new state.
+func (a *App) redrawOnMain() {
+	a.bump()
 }
 
 // Redraw asks for a frame; safe from any goroutine.
@@ -180,242 +511,1063 @@ func (a *App) Redraw() { a.redraw() }
 func (a *App) Connect() { a.connect() }
 
 // View is the whole window.
-func (a *App) View(c *u.Context) { a.drawFrame(func() { a.view(c) }) }
+func (a *App) View() {
+	// The tree is built once; from then on v1 repaints what a cell says changed
+	// and does not run this body again. A frame loop is what keeps the fields in
+	// step with the cells their controls write: each frame ends with what the
+	// operator typed already in the field the send reads.
+	// The deferred copies run at the start of each frame, before the tree is
+	// rebuilt: they close over the values the last build made, and running them
+	// while those are still current is the whole point.
+	a.drawFrame(func() { a.view() })
+}
 
 // drawFrame runs one drawing pass under the window's lock. Every read of the
 // mutable state above happens inside one of these, which is why a pane helper
 // never takes the lock itself: it is called from a frame, the only reader.
+// drawFrame runs one drawing pass under the window's lock.
 func (a *App) drawFrame(draw func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	draw()
 }
 
-func (a *App) view(c *u.Context) {
-	p := paletteFor(a.Dark)
-	c.SetTheme(theme(a.Dark))
-	u.Column(c).Fill().FillHeight().Background(p.Surface).Children(func() {
-		a.topbar(c, p)
-		a.strip(c, p)
-		u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-			a.rail(c, p)
-			u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).FillWidth().Children(func() {
-				switch a.panel {
-				case panelConnect:
-					a.settingsPane(c, p)
-				case panelLogs:
-					a.logsPanel(c, p)
-				case panelObjects:
-					a.objectsPanel(c, p)
-				case panelCommands:
-					a.commandsPanel(c, p)
-				case panelBuilder:
-					a.BuilderPane(c, p)
-				case panelDetail:
-					a.detailPanel(c, p)
-				case panelRedundancy:
-					a.redundancyPanel(c, p)
-				case panelSimulation:
-					a.simulationPanel(c, p)
-				case panelFiles:
-					a.filesPanel(c, p)
-				default:
-					// One snapshot for the table and the inspector: a full copy
-					// of the ring twice a frame is what a 50k-row ledger cannot
-					// afford.
-					rows := a.viewRows()
-					u.Row(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
-						u.Column(c).Grow(1).Basis(0).FillHeight().MinHeight(0).Children(func() {
-							a.filterbar(c, p)
-							a.telegrams(c, p, rows)
-						})
-						a.inspector(c, p, rows)
-					})
+// screen is which of the window's two surfaces is on show.
+type screen uint8
+
+const (
+	// screenBootstrap is the first launch: no instance to open, so the window
+	// says what it is and offers the two ways to start. A list with no rows is
+	// a table of nothing; this is the screen that fills the window instead.
+	screenBootstrap screen = iota
+	// screenInstances is the list of endpoints (F12.1), the management screen:
+	// rows, their state, and the actions on each.
+	screenInstances
+	// screenWorkspace is one instance's workspace: the rail, the ledger, the
+	// panes the rest of this package draws.
+	screenWorkspace
+	// screenDataset is the dataset editor and screenAssets the library: two
+	// screens for two questions, "what does this device have" and "which devices
+	// do I have" (F13.1, F13.3).
+	screenDataset
+	screenAssets
+)
+
+// Workspace puts the window on the ledger surface. The window opens on the
+// instance list, so a headless renderer — the screenshots tool — says which
+// surface it wants instead of clicking its way there.
+func (a *App) Workspace() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.screen.Set(screenWorkspace)
+}
+
+// SelectView puts the workspace on one of its tabs by index. It is the
+// screenshots tool's way in: the tool photographs every view, and clicking the
+// strip would be a second path the tests would have to agree with.
+func (a *App) SelectView(index int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if index >= 0 && index < len(viewTabs) {
+		a.panel.Set(viewTabs[index].id)
+		a.viewCellSync()
+		a.viewCellSync()
+		a.bump()
+	}
+}
+
+// OpenSettings opens the settings window, and SelectSettingsTab chooses one of
+// its five pages. Same reason: a headless renderer photographs each page, and a
+// page it cannot reach is a page nobody looked at.
+func (a *App) OpenSettings() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.openSettingsWindow()
+}
+
+func (a *App) SelectSettingsTab(index int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if index >= 0 && index < len(settingsPages) {
+		a.settings.page = settingsPages[index].page
+		a.bump()
+	}
+}
+
+// Surface names a screen the window can be put on, for a headless renderer that
+// wants a frame of it without clicking its way there. The names are the
+// contract's screen boards, so a board with no name here is a screen the
+// screenshots tool cannot reach — which is exactly the gap that let five
+// designed screens ship unrendered.
+type Surface string
+
+const (
+	SurfaceBootstrap Surface = "bootstrap"
+	SurfaceInstances Surface = "instances"
+	SurfaceWorkspace Surface = "workspace"
+	SurfaceDataset   Surface = "dataset"
+	SurfaceAssets    Surface = "assets"
+)
+
+// Pane names a workspace panel, matching the contract's board names.
+type Pane string
+
+const (
+	PaneLedger     Pane = "ledger"
+	PaneCommands   Pane = "commands"
+	PaneObjects    Pane = "objects"
+	PaneFiles      Pane = "files"
+	PaneSimulation Pane = "simulation"
+	PaneBuilder    Pane = "builder"
+	PaneRedundancy Pane = "redundancy"
+	PaneDetail     Pane = "detail"
+	// PaneSettings is the ledger panel's settings surface. The contract draws it
+	// as its own board (`settings-*`), and the code reaches it through
+	// panelConnect, so the name a board can ask for is `settings`, not `ledger`.
+	PaneSettings Pane = "settings"
+	// PaneLogs is the audit trail: drawn by the contract's notes boards, reached
+	// in the app through the more menu.
+	PaneLogs Pane = "logs"
+)
+
+// Show puts the window on a named surface and, for the workspace, a named pane.
+// An unknown name is reported rather than silently ignored: a screenshot tool
+// that quietly renders the default screen would fill the board list with
+// pictures of the wrong things.
+func (a *App) Show(surface string, pane string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	switch Surface(surface) {
+	case SurfaceBootstrap:
+		a.screen.Set(screenBootstrap)
+	case SurfaceInstances:
+		a.screen.Set(screenInstances)
+	case SurfaceWorkspace:
+		a.screen.Set(screenWorkspace)
+	case SurfaceDataset:
+		a.screen.Set(screenDataset)
+	case SurfaceAssets:
+		a.screen.Set(screenAssets)
+	default:
+		return fmt.Errorf("unknown surface %q", surface)
+	}
+	if pane == "" {
+		return nil
+	}
+	if a.screen.Get() != screenWorkspace {
+		return fmt.Errorf("pane %q needs surface %q, not %q", pane, SurfaceWorkspace, surface)
+	}
+	switch Pane(pane) {
+	case PaneLedger, PaneSettings:
+		// One panel, two names: the ledger surface and the settings surface it
+		// draws are the same code path, and the contract names them separately.
+		a.panel.Set(panelConnect)
+		a.viewCellSync()
+	case PaneLogs:
+		a.panel.Set(panelLogs)
+		a.viewCellSync()
+	case PaneCommands:
+		a.panel.Set(panelCommands)
+		a.viewCellSync()
+	case PaneObjects:
+		a.panel.Set(panelObjects)
+		a.viewCellSync()
+	case PaneFiles:
+		a.panel.Set(panelFiles)
+		a.viewCellSync()
+	case PaneSimulation:
+		a.panel.Set(panelSimulation)
+		a.viewCellSync()
+	case PaneBuilder:
+		a.panel.Set(panelBuilder)
+		a.viewCellSync()
+	case PaneRedundancy:
+		a.panel.Set(panelRedundancy)
+		a.viewCellSync()
+	case PaneDetail:
+		a.panel.Set(panelDetail)
+		a.viewCellSync()
+	default:
+		return fmt.Errorf("unknown pane %q", pane)
+	}
+	return nil
+}
+
+// link is the session the panes talk to: the open instance's own, or the
+// window's when no instance is open.
+//
+// The window's session predates the instance list and still backs the panes a
+// test drives without creating anything. Once an instance is open, every call
+// goes to that instance's session, so two masters in one window keep two links
+// instead of fighting over one.
+//
+// Called with mu held.
+func (a *App) link() *session.Session {
+	// Peek, not Get: this is called from the dial's goroutine, and reading a
+	// signal there walks the effect graph the frame is walking on its own thread.
+	id := a.openID.Peek()
+	if id == "" {
+		return a.Sess
+	}
+	if s := a.lives[id]; s != nil {
+		return s
+	}
+	return a.Sess
+}
+
+// sessionFor returns the session a master instance owns, creating it on first
+// use. A station owns none: its answer to a master is the station's work, and a
+// client link on it would be a second, invented endpoint.
+func (a *App) sessionFor(inst *instance.Instance) *session.Session {
+	if inst.Spec.Role != instance.Master {
+		return nil
+	}
+	if s := a.lives[inst.ID]; s != nil {
+		return s
+	}
+	s := session.New(a.Rows)
+	s.SetParams(paramsForInstance(inst.Spec))
+	a.lives[inst.ID] = s
+	return s
+}
+
+// closeSession drops the session of an instance that stopped or was removed, so
+// a later start dials with the parameters the instance has then.
+// stationOpen reports whether the open instance is a station. A station answers
+// masters, so the strip offers no connect button for it.
+//
+// Called with mu held.
+func (a *App) stationOpen() bool {
+	if a.openID.Get() == "" {
+		return false
+	}
+	inst, err := a.instances.Get(a.openID.Get())
+	return err == nil && inst.Spec.Role == instance.Slave
+}
+
+// progress is what the strip says about the running interrogation: whether one
+// is in flight, and where it got to. A finished answer reports result=true with
+// the object count; a running one reports phase=true from the click on — the
+// wait starts when the request does, not when the first frame answers.
+//
+// Called with mu held.
+func (a *App) progress() (interrogating bool, result bool) {
+	if !a.phaseSeen {
+		return false, false
+	}
+	if a.phase == session.PhaseDone {
+		return false, true
+	}
+	return true, false
+}
+
+func (a *App) closeSession(id string) {
+	if s := a.lives[id]; s != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = s.Disconnect(ctx)
+		cancel()
+		delete(a.lives, id)
+	}
+}
+
+// paramsForInstance turns an instance's specification into the parameters its
+// session dials with. It is the only place the two shapes meet: the wizard
+// collects what the operator typed, the session wants what the protocol runs
+// with.
+func paramsForInstance(spec instance.Spec) session.Params {
+	p := session.DefaultParams()
+	if spec.Proto == instance.Proto101 {
+		// A 101 line is the port and its framing, not an address: the session
+		// opens the device and runs FT1.2 over it, and the link address belongs
+		// to the link rather than to the socket (S10.4).
+		p.Carrier = session.Carrier{
+			Kind:  session.CarrierSerial,
+			Proto: trace.Proto101,
+			Serial: session.SerialSettings{
+				Device:   spec.Device,
+				Baud:     spec.Baud,
+				DataBits: spec.DataBits,
+				StopBits: spec.Stop,
+				Parity:   session.LineParity(spec.Parity),
+			},
+			LinkAddr: uint16(spec.LinkAddr),
+		}
+		if spec.Balanced {
+			// A balanced line has two initiators, so this end needs its own
+			// address as well as the other's.
+			p.Carrier.OwnAddr = uint16(spec.OA)
+		}
+		if spec.CA > 0 {
+			p.CA = spec.CA
+		}
+		return p
+	}
+	p.Addr = spec.Host
+	if spec.Port > 0 {
+		p.Addr = net.JoinHostPort(spec.Host, strconv.Itoa(spec.Port))
+	}
+	if spec.CA > 0 {
+		p.CA = spec.CA
+	}
+	return p
+}
+
+// bump tells the frame that the tree's shape changed: which screen, which pane,
+// whether a dialog is up, which step. Called from the setters, never from a
+// painter — a painter that bumps is a frame that never settles.
+func (a *App) bump() {
+	// A painter never changes the tree's shape: while the body is running, a
+	// setter that reaches this is a painter writing state, and rebuilding the
+	// body from inside itself is the loop the framework reports as effects
+	// waking each other. The write still happened; the shape it implies lands on
+	// the next bump from a handler.
+	if a.rev == nil {
+		return
+	}
+	// rendering is written by the frame and read here, and a redraw can come
+	// from a goroutine an operation started: they share one small lock of their
+	// own rather than the window's, which a caller of bump may already hold.
+	a.drawMu.Lock()
+	busy := a.rendering
+	a.drawMu.Unlock()
+	if busy {
+		return
+	}
+	a.rev.Update(func(n int) int { return n + 1 })
+}
+
+func (a *App) view() {
+	// The body runs once, as v1 requires; what changes after that is bound to
+	// signals. The screen and the pane are cells, and viewBody names each screen
+	// with Show, so a change to either draws the other screen on the next frame.
+	if a.rev == nil {
+		a.rev = u.NewSignal(0)
+	}
+	// The window's own context, kept for the goroutines that ask for a frame.
+	if c := u.Current(); c != nil {
+		a.ctx = c
+	}
+	if a.cellLoop == nil {
+		// The loop lives in the view, where the framework puts it: a pane shows
+		// state the window does not own as signals, and the counter it moves is
+		// what makes the next frame draw that state again.
+		// The loop belongs to this view: when the window is torn down — a test's
+		// tester goes away, the app closes — it stops, and does not keep writing
+		// this window's counter from the next one's frames.
+		loop := u.OnFrame(func(u.Frame) bool {
+			a.flushCells()
+			a.stationSync()
+			// The table's choice is a signal the frame writes; the field the rest
+			// of the window reads follows it here, on a frame, because the table
+			// is not rebuilt when the choice moves — a table rebuilt per frame
+			// could not keep the focus its keys need.
+			// The table's choice reaches the window here; the window's choice
+			// reaches the table when it is written by a handler (which sets both),
+			// so only the cell's own movement is copied across.
+			if a.selSig != nil {
+				if v := a.selSig.Peek(); v != a.selSeen {
+					a.selSeen, a.selSeq = v, v
 				}
-			})
+			}
+			a.tick.Update(func(n int) int { return n + 1 })
+			return true
 		})
-		a.status(c, p)
-		a.advancedFilterDialog(c, p, a.language())
+		a.cellLoop = loop
+		u.OnCleanup(func() {
+			loop.Stop()
+			a.cellLoop = nil
+		})
+	}
+	if a.screenIndex == nil {
+		// TabPanels takes a signal of the chosen index; what moves it is written
+		// by the frame loop and by the screen setter, never read. The index is the
+		// screen — the enum's order is TabPanels' order — and a pane or a frame
+		// changes the value in place so the same screen is redrawn.
+		a.screenIndex = u.NewSignal(int(screenBootstrap))
+		// The index is the screen, and it is kept in step with the field.
+		u.Watch(func() screen { return a.screen.Get() }, func(v, prev screen) {
+			if v != prev {
+				a.screenIndex.Set(int(v))
+			}
+		})
+	}
+	// Two things in the tree are global rather than per-pane: the language every
+	// label is made in, and the theme every style is written with. Changing
+	// either remakes the tree, which is what the key is for — a real dependency,
+	// not a counter anything has to bump.
+	u.DynamicOn(func() string {
+		dark := false
+		if a.Dark != nil {
+			dark = a.Dark.Get()
+		}
+		return string(a.lang.Get()) + "/" + fmt.Sprint(dark)
+	}, func(string) {
+		a.viewBody()
 	})
 }
 
-func (a *App) topbar(c *u.Context, p palette) {
-	l := a.language()
-	state, _ := a.Sess.State()
-	u.Row(c).Height(topbarHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 12).Gap(16).
-		AlignItems(u.Center).Children(func() {
-		a.brand(c, p)
-		a.sessionTab(c, p)
-		a.newSessionNote(c, p)
-		u.Row(c).Grow(1).Basis(0)
-		a.connectionChip(c, p, state)
-		a.iconButton(c, p, iconTheme, themeLabel(a.Dark, l), func() { a.Dark = !a.Dark })
-		a.iconButton(c, p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
-			a.panel = panelConnect
-		})
-		a.moreMenu(c, p)
+func (a *App) viewBody() {
+	// 已发送 goes back to 发送 on a timer, and the timer has to run without a
+	// pointer: settling here means the button returns 1.2s after the answer
+	// even if the operator walks away (S14.16).
+	if a.cmd.sendState == sendDone {
+		a.settleSend(time.Now())
+	}
+	// One DynamicOn over the whole window, keyed on the three things that decide
+	// what it shows: the screen, the pane, and a frame counter. The panes hold
+	// state the window does not own as signals — a session's state, the points a
+	// station answered, the ledger as it fills — so the counter is how a frame
+	// redraws them, which is what v1 asks an app to do when its data is not a
+	// signal. The body writes nothing: a write here is the effect waking itself.
+	// TabPanels is the framework's own name for "structure that follows a
+	// signal": it remakes a branch with its body untracked, so a pane's own reads
+	// cannot make the switch that chose it run again. The key folds the screen
+	// and the frame counter into one index, which is how a pane whose data is not
+	// a signal is redrawn.
+	// The screen and the pane are signals, and each screen names itself with a
+	// Show: a change to either draws the other screen on the next frame. The tree
+	// is NOT remade on a frame counter — that would rebuild every input on every
+	// frame, and an input that is replaced cannot keep its focus or its text.
+	a.viewScreens()
+}
+
+// viewScreens draws the screen the window is on.
+func (a *App) viewScreens() {
+	// TabPanels, the framework's own "structure that follows a signal": it
+	// remakes a branch with the body untracked, so a pane's own reads cannot make
+	// the choice that made it run again. The index is the screen; the memo behind
+	// it also reads the pane and the counter, so a pane whose data is not a
+	// signal is redrawn when the counter moves.
+	p := paletteFor(a.Dark.Peek())
+	u.Show(func() bool { return a.screen.Get() == screenBootstrap }, func() {
+		a.bootstrapView(p)
 	})
+	u.Show(func() bool { return a.screen.Get() == screenInstances }, func() {
+		a.instancesView()
+	})
+	u.Show(func() bool { return a.screen.Get() == screenWorkspace }, func() {
+		a.workspace()
+	})
+	u.Show(func() bool { return a.screen.Get() == screenDataset }, func() {
+		a.datasetScreen()
+	})
+	u.Show(func() bool { return a.screen.Get() == screenAssets }, func() {
+		a.assetsScreen()
+	})
+	// The delete confirmation is drawn last on every screen: it is modal, and
+	// a dialog that only appears on one screen is a dialog that cannot be used
+	// where the row actually is (S14.6).
+	//
+	// Inside a Dynamic because the dialog appears after the tree was built: the
+	// body reads the cell that asks for it, and reading it is what subscribes.
+	u.Dynamic(func() { a.deleteDialog(p) })
+}
+
+// workspace is the ledger screen the canvas draws: the connection strip, the
+// rail, the frame list with its inspector, and the status bar.
+func (a *App) workspace() {
+	p := paletteFor(a.Dark.Peek())
+	u.Current().SetTheme(theme(a.Dark.Peek()))
+	// Alma's shape: one sidebar down the whole left edge, holding the lights, the
+	// instances and the panes; the topbar then starts where it ends instead of
+	// running under it. A sidebar that stopped below a full-width topbar left the
+	// window with two top-left corners, and the second one held the brand.
+	u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+		s.Width(s.Percent(100))).Children(func() {
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+			s.Width(s.Percent(100))).Children(func() {
+			a.sidebar(p)
+			// S14.12/13: the drag edge between the sidebar and the workspace.
+			a.sidebarSplitter(p)
+			u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+				// A flex item's automatic minimum is its content's width, so a
+				// column without MinWidth(0) cannot be narrower than its longest
+				// row — and the row overflowed the window instead of shrinking.
+				s.MinWidth(0), s.MinHeight(0)).Children(func() {
+				// The chrome is made once: a toolbar rebuilt every frame is a
+				// segment that cannot keep the press that chose it.
+				a.topbar(p)
+				a.strip(p)
+				u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+					s.Width(s.Percent(100))).Children(func() {
+					// Only the pane is remade: its data is not a signal, and the
+					// frame counter is what redraws it. The chrome above is made
+					// once, so a toolbar segment keeps the press that chose it.
+					u.DynamicOn(func() string {
+						// The pane is the first half of the key and the only thing
+						// that decides which body runs; the second half is how
+						// often that body is remade. The ledger follows its own
+						// frames, because a table rebuilt on a counter loses the
+						// focus its keys need. Every other pane follows the frame
+						// counter, which is how a v1 app redraws data that is not a
+						// signal.
+						//
+						// Get for the pane: this body has to run when the switch
+						// chooses another one. Peek would draw the pane once and
+						// never again. The frame counter is Peeked — it is not a
+						// dependency, it is the clock the body is remade against,
+						// and it reaches the key through the pane's own Get.
+						if a.panel.Get() == panelLedger {
+							return fmt.Sprint(int(panelLedger), "/", a.paneKey())
+						}
+						return fmt.Sprint(int(a.panel.Get()), "/", a.tick.Get())
+					}, func(key string) {
+						switch a.panel.Peek() {
+						case panelConnect:
+							// 连接参数（F1.4）不再是全局设置页：它属于实例。
+							// 设置窗口接管了 F9.6 的全局项，这里画实例的连接档案。
+							a.overviewPanel(p)
+						case panelOverview:
+							// 概览视图（骨架 §3）：只读档案卡 + 「修改」入口。
+							// 档案卡与实例设置抽屉是同一组字段，抽屉只是可编辑版本。
+							a.overviewPanel(p)
+						case panelLogs:
+							a.logsPanel(p)
+						case panelObjects:
+							a.objectsPanel(p)
+						case panelCommands:
+							a.commandsPanel(p)
+						case panelBuilder:
+							a.BuilderPane(p)
+						case panelDetail:
+							a.detailPanel(p)
+						case panelRedundancy:
+							a.redundancyPanel(p)
+						case panelSimulation:
+							a.simulationPanel(p)
+						case panelFiles:
+							a.filesPanel(p)
+						case panelLedger:
+							a.ledgerPanel(p)
+						default:
+							a.ledgerPanel(p)
+						}
+					})
+				})
+			})
+		})
+		a.status(p)
+		a.advancedFilterDialog(p, a.language())
+		// 设置是独立窗口（骨架 §1）：画在整帧之上，盖住主框架。
+		a.settingsWindow(p)
+	})
+}
+
+// ledgerPanel is the 报文 view: the filter bar, the frame list and the
+// inspector beside it. It was the switch's default arm; it has its own case
+// now so every panel in the enum is wired — an enum entry without a case is a
+// tab that opens onto nothing.
+func (a *App) ledgerPanel(p palette) {
+	// One snapshot for the table and the inspector: a full copy of the ring
+	// twice a frame is what a 50k-row ledger cannot afford.
+	rows := a.viewRows()
+	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		u.Column().Style(s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
+			s.MinHeight(0)).Children(func() {
+			// The bar and the milestone line follow the frame counter: they are a
+			// few controls, and their words move on their own. The table below is
+			// remade only when its frames change, because a table rebuilt per
+			// frame cannot keep the focus its keys need.
+			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+				a.interrogateLine(p, a.language())
+				a.filterbar(p)
+			})
+			a.telegrams(p, rows)
+		})
+		a.inspector(p, rows)
+	})
+}
+
+func (a *App) topbar(p palette) {
+	l := a.language()
+	u.Row().Style(s.Height(topbarHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+		s.Background(p.Panel),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+		s.Padding(0, 12), s.Gap(16), s.Align(s.Center)).DragWindow().Children(func() {
+		// The canvas's headrow: the breadcrumb on the left, three icon buttons on
+		// the right. Nothing else — the connection's state and its own actions
+		// live in the toolbar below, which is what B owns.
+		a.breadcrumb(p, l)
+		u.Row().Style(s.Grow(1), s.Basis(0))
+		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() { a.Dark.Set(!a.Dark.Peek()) })
+		// 骨架 §2: A topbar owns app.help. It says the manual is not
+		// written yet rather than opening nothing: a button that does
+		// nothing is worse than one that says so.
+		//
+		// It appears from helpAt up: at the 1080 minimum the topbar already
+		// carries the breadcrumb and three buttons, and a fourth pushed the row
+		// into scrolling (the shell test found it at 1100 wide).
+		u.Show(func() bool { return u.Current().Size().Get().Width >= helpAt }, func() {
+			a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), func() {
+				a.notice = i18n.T(a.language(), i18n.HelpPending)
+			})
+		})
+		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
+			a.openSettingsWindow()
+		})
+	})
+}
+
+// breadcrumb is the canvas's .crumb: the instance, a separator, the connection it
+// is showing. It replaces the 实例 back button the window used to carry — the
+// list is one click away in the sidebar, and the board spends this line saying
+// where the operator is instead of how to leave.
+func (a *App) breadcrumb(p palette, l i18n.Lang) {
+	inst, err := a.instances.Get(a.openID.Peek())
+	if err != nil {
+		return
+	}
+	u.Row().Style(s.NoShrink(true), s.Gap(6), s.Align(s.Center)).Children(func() {
+		// The instance's name is the way back to the list: the board makes it a
+		// link, and a link that goes nowhere is worse than a button. Padded to a
+		// 20px target: the name is 13px tall on its own, and a target smaller than
+		// the shell test's floor is one a pointer misses.
+		//
+		// ObsWorkspaceTopbar (S13.1) is this bar's own presence, and it rides the
+		// tooltip: labelling the text would print the observable's name on screen.
+		// The ink is stated: a bare button over the bar's own background draws its
+		// label in the button ink, which on this surface is the ground's colour
+		// and reads as nothing.
+		b := u.Button(inst.Spec.Name).Style(s.NoShrink(true),
+			s.Padding(4, 2), s.MinHeight(20), s.BorderWidth(0),
+			s.Background(p.Panel), s.TextColor(p.Text), s.FontSize(typeLabel))
+		b.Tooltip(observableText(l, ObsWorkspaceTopbar))
+		b.OnClick(func() { a.screen.Set(screenInstances) })
+		u.Text("/").Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+		u.Text(a.breadcrumbTail(l, inst)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.Text))
+	})
+}
+
+// instanceSummary is the status bar's reading of the open instance: the name, the
+// protocol and the port, as the canvas draws it ("RTU-2 · 104 从站 · 2404").
+func instanceSummary(l i18n.Lang, inst *instance.Instance) string {
+	proto := "104"
+	if inst.Spec.Proto == instance.Proto101 {
+		proto = "101"
+	}
+	role := i18n.T(l, i18n.InstancesRoleMaster)
+	if inst.Spec.Role == instance.Slave {
+		role = i18n.T(l, i18n.InstancesRoleSlave)
+	}
+	return fmt.Sprintf("%s · %s %s · %d", inst.Spec.Name, proto, role, inst.Spec.Port)
+}
+
+// breadcrumbTail is what the breadcrumb says after the instance: the connection
+// the window is on, which for a station is its first master and for a client is
+// its own link.
+func (a *App) breadcrumbTail(l i18n.Lang, inst *instance.Instance) string {
+	if inst.Spec.Role == instance.Slave {
+		return i18n.Tf(l, i18n.SidebarMasterRow, 1)
+	}
+	return i18n.T(l, i18n.PaneInstances)
 }
 
 // brand is the canvas mark: a 22px square with the initials and the product
 // name beside it.
-func (a *App) brand(c *u.Context, p palette) {
-	u.Row(c).Shrink(0).Gap(8).AlignItems(u.Center).Children(func() {
-		u.Row(c).Width(22).Height(22).Shrink(0).Radius(6).Background(p.Accent).
-			Justify(u.Center).AlignItems(u.Center).Children(func() {
-			u.Text(c, "is").FontSize(11).Bold().TextColor(p.OnAccent)
-		})
-		u.Text(c, "iecscope").FontSize(typeBody).Bold().TextColor(p.Text)
-	})
-}
-
-// sessionTab is the one session this build opens. The canvas draws five tabs;
-// multi-session is F9.4, still P2, so the tab area shows the one that exists.
-func (a *App) sessionTab(c *u.Context, p palette) {
-	u.Row(c).Role(u.RoleTab).AccessSelected(true).
-		Height(tabHeight).Shrink(0).Padding(0, 10).Gap(7).Radius(8).
-		Background(p.RailActive).Border(1, p.OutlineVar).AlignItems(u.Center).Children(func() {
-		u.Text(c, "RTU-1").FontSize(typeCaption).Bold().TextColor(p.Accent)
-		u.Text(c, protocolPort(a.Sess.Proto())).FontSize(typeLabel).TextColor(p.RailInk)
-	})
-}
-
-// newSessionNote is the canvas's disabled "+" and its limit note. It is not a
-// button: a control that cannot do anything is worse than a label that says why.
-func (a *App) newSessionNote(c *u.Context, p palette) {
-	u.Row(c).Shrink(0).Gap(4).AlignItems(u.Center).Children(func() {
-		u.Row(c).Width(26).Height(26).Shrink(0).Radius(7).Border(1, p.Field).
-			Justify(u.Center).AlignItems(u.Center).Children(func() {
-			u.Text(c, "+").FontSize(15).TextColor(p.TextMuted)
-		})
-		u.Text(c, i18n.T(a.language(), i18n.SessionLimit)).FontSize(typeLabel).TextColor(p.TextMuted)
-	})
-}
-
-func protocolPort(proto trace.Protocol) string {
-	if proto == trace.Proto101 {
-		return "101"
+// titleBarLeft is the room the traffic lights take on the left of a hidden title
+// bar, so a topbar drawn under them starts where they end.
+//
+// The floor is macOS's own: AppKit places the three lights at x=9, 32 and 55,
+// 14 wide, so they end at 69. MyGo reports the same frame, but on the first pass
+// they have not been laid out and it reports zero — and a topbar that trusts that
+// zero puts its brand mark under the close button for good.
+func titleBarLeft(bar u.TitleBar) float32 {
+	if bar.Left > 69 {
+		return bar.Left
 	}
-	return "104"
+	return 69
+}
+
+func (a *App) brand(p palette) {
+	u.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+		u.Row().Style(s.Width(22), s.Height(22), s.NoShrink(true), s.Radius(6),
+			s.Background(p.Accent), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+			u.Text("is").Style(s.FontSize(11), s.FontWeight(s.Bold),
+				s.TextColor(p.OnAccent))
+		})
+		u.Text("iecscope").Style(s.FontSize(typeBody), s.FontWeight(s.Bold),
+			s.TextColor(p.Text))
+	})
 }
 
 // connectionChip is the canvas's status pill: a dot and the state, in the
-// container pair that belongs to it.
-func (a *App) connectionChip(c *u.Context, p palette, state session.State) {
-	ink, bg := p.TextMuted, p.Sunken
-	switch state {
-	case session.Ready:
-		ink, bg = p.OkInk, p.OkBG
-	case session.Degraded:
-		ink, bg = p.WarnInk, p.WarnBG
-	case session.Closed:
-		ink, bg = p.ErrInk, p.ErrBG
-	}
-	pill(c, stateLabel(a.language(), state), pillStyle{
-		Ink: ink, BG: bg, Height: 22, PadX: 9, Radius: 999,
-		Font: typeLabel, Dot: true, Bold: true,
+// container pair that belongs to it. The state is a function, not a value: a
+// session's state is not a signal, so the pill reads it through the frame
+// counter and follows it without the bar being rebuilt.
+func (a *App) connectionChip(p palette, state func() session.State) {
+	l := a.language()
+	u.DynamicOn(func() session.State { return state() }, func(st session.State) {
+		ink, bg := p.TextMuted, p.Sunken
+		switch st {
+		case session.Ready:
+			ink, bg = p.OkInk, p.OkBG
+		case session.Degraded:
+			ink, bg = p.WarnInk, p.WarnBG
+		case session.Closed:
+			ink, bg = p.ErrInk, p.ErrBG
+		}
+		pill(stateLabel(l, st), pillStyle{
+			Ink: ink, BG: bg, Height: 22, PadX: 9, Radius: 999,
+			Font: typeLabel, Dot: true, Bold: true,
+			Tooltip: observableText(l, ObsConnectionBarState),
+		})
 	})
 }
 
 // iconButton is the canvas's 30px topbar control. Label names it for assistive
 // technology and Tooltip says the same thing on hover.
-func (a *App) iconButton(c *u.Context, p palette, icon *u.SVG, name string, fn func()) {
-	if b := a.toolbarButton(c, p, icon, name); b.Clicked() {
-		fn()
-	}
+func (a *App) iconButton(p palette, icon *u.SVG, name string, fn func()) {
+	b := toolbarButton(p, icon, name)
+	b.OnClick(fn)
 }
 
 // moreMenu holds the screens the canvas does not draw yet: builder, redundancy
 // and the agent log. They stay reachable without putting four icons on a rail
 // the canvas gives five.
-func (a *App) moreMenu(c *u.Context, p palette) {
+func (a *App) moreMenu(p palette) {
 	l := a.language()
-	b := a.toolbarButton(c, p, iconMore, i18n.T(l, i18n.ActionMore))
-	b.PopoverMenuButton(func(m *u.Menu) {
-		if m.Item(i18n.T(l, i18n.PaneBuilder)).Chosen() {
-			a.panel = panelBuilder
+	// MenuBase rather than PopoverMenuButton: the latter wraps the element it is
+	// given, and the wrapper is what the toolbar squeezes to six pixels when the
+	// bar runs out of room. Here the trigger is the button, styled by the same
+	// helper as its neighbours, so its width is the width it asks for.
+	parts := u.MenuBase(a.moreOpenCell())
+	parts.Trigger.Style(s.Width(30), s.MinWidth(30), s.MaxWidth(30), s.Basis(30),
+		s.Height(30), s.NoShrink(true), s.Radius(8),
+		s.Justify(s.Center), s.Align(s.Center))
+	parts.Trigger.Label(i18n.T(l, i18n.ActionMore)).
+		Tooltip(i18n.T(l, i18n.ActionMore))
+	parts.Trigger.Children(func() {
+		u.Icon(iconMore).Style(
+			s.Width(17), s.MinWidth(17), s.MaxWidth(17),
+			s.Height(17), s.MinHeight(17), s.MaxHeight(17),
+			s.NoShrink(true), s.FontSize(17), s.TextColor(p.TextMuted))
+	})
+	parts.Popup(func(panel u.Element) {
+		panel.Style(s.Padding(4), s.Radius(8), s.Background(p.Panel),
+			s.BorderWidth(1), s.BorderColor(p.Hairline))
+		add := func(k i18n.Key, fn func()) {
+			parts.Item().Label(i18n.T(l, k)).OnClick(fn)
 		}
-		if m.Item(i18n.T(l, i18n.PaneRedundancy)).Chosen() {
-			a.panel = panelRedundancy
-		}
-		if m.Item(i18n.T(l, i18n.PaneLogs)).Chosen() {
-			a.panel = panelLogs
-			a.loadAudit()
-		}
+		_ = add
+		// Each entry clears the switch: these panes have no segment, and a
+		// switch left highlighting 命令 while 构造器 is on screen says the window
+		// is somewhere it is not.
+		parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(i18n.T(l, i18n.PaneBuilder)).
+			OnClick(func() { a.panel.Set(panelBuilder); a.viewCellSync() })
+		parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(i18n.T(l, i18n.PaneRedundancy)).
+			OnClick(func() { a.panel.Set(panelRedundancy); a.viewCellSync() })
+		parts.Item().Style(s.Padding(6, 10), s.Radius(6)).Label(i18n.T(l, i18n.PaneLogs)).
+			OnClick(func() {
+				a.panel.Set(panelLogs)
+				a.viewCellSync()
+				a.loadAudit()
+			})
 	})
 }
 
-func (a *App) strip(c *u.Context, p palette) {
+// moreOpenCell is the more menu's own open state: made with the window, so the
+// pane rebuilds that follow a frame do not lose which menu is showing.
+func (a *App) moreOpenCell() *u.Signal[bool] {
+	if a.moreOpen == nil {
+		a.moreOpen = u.NewSignal(false)
+	}
+	return a.moreOpen
+}
+
+// viewSwitch is the toolbar's view switch: the canvas's .seg-wrap with one
+// .seg per view, the chosen one on the panel background and in bolder ink.
+// It is a segmented control, not five loose buttons, so the track carries the
+// group and the selection reads as one of five rather than five unrelated
+// actions.
+func (a *App) viewSwitch(p palette, l i18n.Lang) {
+	labels := a.viewTabs_(l)
+	// The switch reads the pane it stands for, rather than keeping a second
+	// answer to the same question. It used to hold a cell of its own, kept in
+	// step by viewCellSync at every place that set the pane — and the places that
+	// forgot (the 更多 menu's three panes) left the highlight on a view that was
+	// no longer showing. One source, no step to forget.
+	//
+	// A choice sets the pane; the pane is what the segments draw from.
+	a.segmentedSignal(p, a.viewChoice(), i18n.T(l, i18n.PaneOverview), labels...).
+		Label(observableText(l, ObsViewSegmentSelected))
+}
+
+// viewChoice is the switch's value: the pane's slot, or -1 for a pane with no
+// segment. A press writes the pane, which is the only state there is.
+func (a *App) viewChoice() *u.Signal[int] {
+	if a.viewSwitchCell == nil {
+		a.viewSwitchCell = u.NewSignal(a.viewIndex())
+		u.Watch(func() int { return a.viewSwitchCell.Get() }, func(v, prev int) {
+			if v == prev || v < 0 || v >= len(viewTabs) {
+				return
+			}
+			a.panelMovedBy = viewPaneSwitch
+			a.panel.Set(viewTabs[v].id)
+		})
+	}
+	return a.viewSwitchCell
+}
+
+// viewCellSync brings the switch's cell in line with the pane when something
+// other than the switch moved it: a row opening its own view, a screen change.
+func (a *App) viewCellSync() {
+	if a.viewSwitchCell == nil {
+		return
+	}
+	// The pane is the truth: bring the switch's cell to whatever the pane now
+	// is, including -1 for a pane with no segment (the 更多 menu's panes), so
+	// the switch shows nothing chosen rather than a stale choice.
+	if idx := a.viewIndex(); idx != a.viewSwitchCell.Peek() {
+		a.viewSwitchCell.Set(idx)
+	}
+}
+
+// viewCell is the view switch's choice, made once with the window along with the
+// watch that turns it into the open pane.
+// paneMover names what moved the open pane last.
+type paneMover int
+
+const (
+	viewPaneNone paneMover = iota
+	viewPaneSwitch
+)
+
+func (a *App) strip(p palette) {
 	l := a.language()
-	params := a.Sess.Params()
-	state, _ := a.Sess.State()
-	u.Row(c).Height(stripHeight).Shrink(0).FillWidth().Background(p.Sunken).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 14).Gap(14).
-		AlignItems(u.Center).Children(func() {
-		u.Text(c, params.Addr).FontSize(typeCaption).Bold().TextColor(p.Text)
-		separator(c)
-		a.kv(c, p, "CA", fmt.Sprint(params.CA))
-		a.kv(c, p, "K", fmt.Sprint(params.Profile.K))
-		a.kv(c, p, "W", fmt.Sprint(params.Profile.W))
-		a.kv(c, p, "T0", duration(params.Profile.T0))
-		a.kv(c, p, "T1", duration(params.Profile.T1))
-		tls := i18n.T(l, i18n.MCPOff)
-		if params.Carrier.Kind == session.CarrierTLS {
-			tls = i18n.T(l, i18n.MCPOn)
+	// The strip reads the session the workspace is on (link), not the window's
+	// own: with an instance open, the endpoint, the state and the totals belong
+	// to that instance. Every value below is a binding over the frame counter —
+	// a session is not a signal, and a text built here would keep whatever the
+	// link said when the window opened.
+	u.Row().Style(s.Height(stripHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+		s.Background(p.Sunken),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
+		s.Padding(0, 14), s.Gap(14), s.Align(s.Center)).Children(func() {
+		// The toolbar's left half is the view switch (skeleton §2: B toolbar
+		// owns view.switch). Five segments, always all five: a view that only
+		// appears in a menu is the "five panels collapsed into one ≡" failure.
+		a.viewSwitch(p, l)
+		// 更多 sits beside the switch, not in the topbar: the board puts it here
+		// (.toolbar > .seg-wrap + .more), and it opens the panes that have no
+		// segment of their own.
+		a.moreMenu(p)
+		// The parameters are not in this bar. The canvas draws them in the status
+		// bar (Workspace-A: footer.status carries CA · K · W · T0), and the toolbar
+		// carries only the switch and the connection's own four actions. Having
+		// them in both places was two answers to one question.
+		// The spacer gives up its room first: it is the only element in the bar
+		// with nothing to show, and without a floor of its own the row squeezed
+		// the buttons at the end instead of the gap before them.
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+		// ActionInterrogate.Hint (S2.3): the wait is stated where the button
+		// that caused it is, so the operator sees the request went out.
+		u.Show(func() bool {
+			waiting, _ := a.progress()
+			return waiting
+		}, func() {
+			u.Text(observableText(l, ObsActionInterrogateHint)).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
+		})
+		// The spacer gives up its room first: it is the only element in the bar
+		// with nothing to show, and without a floor of its own the row squeezed
+		// the buttons at the end instead of the gap before them.
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+		// S14.14: below overflowAt the four actions do not fit beside the
+		// parameters, so they move into one button. Two Shows rather than one
+		// Dynamic: a Dynamic's children are laid out without the parent row's
+		// constraints, and the buttons inside it were squeezed to five pixels.
+		//
+		// Each Show wraps a DynamicOn over the frame counter, because the last
+		// action in the set is 连接 or 断开 depending on the session — and a Show
+		// only re-runs when its condition flips. Reading the state inside a Show
+		// that never flips meant the button kept whatever the link said when the
+		// bar was first built: a session that came up afterwards left 连接 on
+		// screen and 断开 nowhere. The counter is what the rest of the window
+		// already uses for values that move on their own.
+		u.Show(func() bool { return u.Current().Size().Get().Width >= overflowAt }, func() {
+			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+				a.stripActions(p, l)
+			})
+		})
+		u.Show(func() bool { return u.Current().Size().Get().Width < overflowAt }, func() {
+			u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
+				a.stripOverflow(p, l)
+			})
+		})
+	})
+}
+
+// stripActions is the toolbar's right half at full width.
+//
+// It asks the link for its state on every build rather than once, because the
+// trailing action is 连接 or 断开 depending on it: a session that came up after
+// the bar was drawn left the button saying 连接 forever, and 断开 never appeared
+// at all. The bar is built inside the live half of the frame (see strip), so
+// reading the state here is enough — the wrapper is what makes it rebuild.
+func (a *App) stripActions(p palette, l i18n.Lang) {
+	state, _ := a.link().State()
+	a.interrogateAction(p, l, state)
+	a.action(p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
+	a.recordAction(p, l)
+	a.stripConnect(p, l, state)
+}
+
+// stripOverflow is the same four behind one button. It is a popover, not a
+// menu of views: the views stay in the switch, and a view that moved in here
+// would be the "five panels collapsed into one" failure the switch exists to
+// prevent.
+func (a *App) stripOverflow(p palette, l i18n.Lang) {
+	// The anchor is the toolbar's own button, built by the shared helper so it
+	// matches the other three.
+	anchor := toolbarButton(p, iconMore, i18n.T(l, i18n.ActionMoreActions))
+	// The contract's id goes on the tooltip: a Label would replace the icon with
+	// the id's own text, and a button drawn as a word is a button whose width
+	// follows the word.
+	anchor.Tooltip(observableText(l, ObsToolbarOverflow))
+	// The anchor keeps its own width: PopoverMenuButton wraps the button it is
+	// given, and a wrapper with no floor is squeezed to the glyph when the bar
+	// runs out of room — a 6px press target an operator cannot hit.
+	anchor.Style(s.MinWidth(30), s.Width(30), s.NoShrink(true))
+	// Each item reads the session when it is pressed, not when the menu was
+	// built: a popover stays open across a dial, and a captured state would make
+	// 断开 call 连接's branch on a link that is already up.
+	anchor.PopoverMenuButton(func(m *u.Menu) {
+		m.Item(i18n.T(l, i18n.ActionInterrogate)).OnClick(func() {
+			st, _ := a.link().State()
+			a.interrogateAction(p, l, st)
+		})
+		m.Item(i18n.T(l, i18n.ActionClockSync)).OnClick(func() {
+			a.action(p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
+		})
+		m.Item(i18n.T(l, i18n.ActionRecord)).OnClick(func() { a.recordAction(p, l) })
+		m.Item(i18n.T(l, i18n.ActionDisconnect)).OnClick(func() {
+			st, _ := a.link().State()
+			a.stripConnect(p, l, st)
+		})
+	})
+}
+
+// stripConnect is the bar's trailing action: 断开 on a live link, 连接
+// otherwise, and a note for a station that has nothing to dial.
+func (a *App) stripConnect(p palette, l i18n.Lang, state session.State) {
+	if a.stationOpen() {
+		// A station answers masters; there is nothing for this window to dial.
+		// The bar draws the action the slot always holds, disabled, with the
+		// reason beside it: removing the button made the three before it move,
+		// and the operator then pressed the neighbour of the one they meant.
+		// (Workspace-A was corrected to draw exactly this, 2026-12-08.)
+		b := u.Button(i18n.T(l, i18n.ActionConnect)).Style(s.NoShrink(true))
+		b.Disabled(true)
+		u.Text(i18n.T(l, i18n.NoticeStationNoLink)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+	} else if state == session.Ready || state == session.Degraded {
+		// A live link offers 断开. Connecting is not live yet: the canvas keeps
+		// 连接 on the bar and disables it, so the click that started the dial
+		// has an answer on screen (S2.1) instead of a button that vanished
+		// before the link was up.
+		a.dangerAction(p, i18n.T(l, i18n.ActionDisconnect), a.disconnect)
+	} else {
+		a.connectAction(p, l, state)
+	}
+}
+
+// interrogateAction is the strip's interrogation button. While an answer is
+// running the button is disabled: a second C_IC_NA_1 would interleave a second
+// answer with the first, and the object count in S2.5 would then be two
+// stations' worth.
+func (a *App) interrogateAction(p palette, l i18n.Lang, state session.State) {
+	b := u.Button(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
+	// A binding: the button exists from the first frame, when the link is not up
+	// yet, and has to become pressable the moment the link is ready.
+	b.Disabled(func() bool {
+		_ = a.tick.Get()
+		st, _ := a.link().State()
+		return st != session.Ready || a.busyNow()
+	})
+	b.OnClick(func() {
+		if a.busy {
+			return
 		}
-		a.kv(c, p, "TLS", tls)
-		u.Row(c).Grow(1).Basis(0)
-		a.action(c, p, i18n.T(l, i18n.ActionInterrogate), a.interrogate)
-		a.action(c, p, i18n.T(l, i18n.ActionClockSync), a.clockSync)
-		a.recordAction(c, p, l)
-		if state == session.Idle || state == session.Closed {
-			a.action(c, p, i18n.T(l, i18n.ActionConnect), a.connect)
-		} else {
-			a.dangerAction(c, p, i18n.T(l, i18n.ActionDisconnect), a.disconnect)
+		a.setBusy(true)
+		go a.interrogate()
+	})
+}
+
+// connectAction is the strip's connect button. ActionConnect (S2.1) is the
+// button's name, and it reports itself disabled while the dial is in flight —
+// the state that says the click was taken.
+func (a *App) connectAction(p palette, l i18n.Lang, state session.State) {
+	// ActionConnect (S2.1) is this button: it reports itself disabled while the
+	// dial is in flight, and the contract's step watches exactly that.
+	//
+	// The session's state is the honest source here, not a.busy: busy is the
+	// window's own flag, and a frame drawn a moment after the dial started has
+	// busy set while the state has not moved yet. Either one being in flight is
+	// enough to disable the button.
+	b := u.Button(i18n.T(l, i18n.ActionConnect)).Style(s.NoShrink(true))
+	// ActionConnect (S2.1) is a widget id, not a message: it names the control
+	// the step watches for its disabled state, so it goes where a widget's id
+	// goes — on the tooltip, which does not replace the words the button shows.
+	b.Tooltip(ObsActionConnect)
+	// A binding, not a value: the dial starts on this press, and the button has
+	// to say so on the frame after it.
+	// The frame counter is read so the binding runs again every frame: a
+	// session's state is not a signal, and the counter is what stands for it.
+	b.Disabled(func() bool {
+		_ = a.tick.Get()
+		// busyCell, not the field: the field is cleared from a read operation's
+		// goroutine, and reading it here is a race. The cell is written through
+		// the window's queue like every other signal.
+		if a.busyNow() {
+			return true
 		}
+		st, _ := a.link().State()
+		return st == session.Connecting
+	})
+	b.OnClick(func() {
+		if a.busy || state == session.Connecting {
+			return
+		}
+		a.setBusy(true)
+		go a.connect()
 	})
 }
 
 // recordAction is the strip's record toggle. A recording belongs to the whole
 // window, so it lives here rather than in a pane.
-func (a *App) recordAction(c *u.Context, p palette, l i18n.Lang) {
+func (a *App) recordAction(p palette, l i18n.Lang) {
 	label := i18n.T(l, i18n.ActionRecord)
 	if a.rec != nil {
 		label = i18n.Tf(l, i18n.ActionStopRecord, a.rec.Frames())
 	}
-	if b := u.Button(c, label).Shrink(0); b.Clicked() {
-		a.toggleRecord()
-	}
+	b := u.Button(label).Style(s.NoShrink(true))
+	b.OnClick(func() { a.toggleRecord() })
 }
 
-func (a *App) kv(c *u.Context, p palette, k, v string) {
-	readout(c, p, k, v, readoutStyle{
-		LabelSize: typeLabel, ValueSize: typeData, BoldLabel: true,
-	})
-}
-
-// separator is the canvas's 18px rule; the framework's Divider already draws
-// the 1px line from the theme's border.
-func separator(c *u.Context) {
-	u.Divider(c).Height(18)
-}
-
-func (a *App) action(c *u.Context, p palette, label string, fn func()) {
-	if b := u.Button(c, label).Shrink(0); b.Clicked() && !a.busy {
-		a.busy = true
+func (a *App) action(p palette, label string, fn func()) {
+	b := u.Button(label).Style(s.NoShrink(true))
+	b.OnClick(func() {
+		if a.busy {
+			return
+		}
+		a.setBusy(true)
 		go fn()
-	}
+	})
 }
 
 // dangerAction is the disconnect button: the canvas outlines it in the error
 // colour instead of filling it.
-func (a *App) dangerAction(c *u.Context, p palette, label string, fn func()) {
-	b := u.Button(c, label).Shrink(0).Border(1, p.Danger).TextColor(p.Danger)
-	if b.Clicked() && !a.busy {
-		a.busy = true
+func (a *App) dangerAction(p palette, label string, fn func()) {
+	b := u.Button(label).Style(s.NoShrink(true),
+		s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
+	b.OnClick(func() {
+		if a.busy {
+			return
+		}
+		a.setBusy(true)
 		go fn()
-	}
+	})
 }
 
 // viewRows is what the ledger and the inspector both read: the filter's rows,
@@ -432,219 +1584,252 @@ func (a *App) viewRows() []ledger.Row {
 	return rows[:cut]
 }
 
-func (a *App) telegrams(c *u.Context, p palette, rows []ledger.Row) {
+func (a *App) telegrams(p palette, rows []ledger.Row) {
 	if len(rows) > visibleRows {
 		rows = rows[len(rows)-visibleRows:]
 	}
-	u.Column(c).Role(u.RoleTable).Grow(1).Basis(0).MinHeight(0).FillWidth().Background(p.Panel).
-		ObserveInput(func(ev u.InputEvent) { a.ledgerKey(ev, rows) }).Children(func() {
-		a.header(c, p)
-		u.Scroll(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
-			u.Column(c).FillWidth().Children(func() {
-				for i, r := range rows {
-					a.row(c, p, r, i)
-				}
-				// The selected row asked for the focus while it was built;
-				// the next key goes there.
-				a.focusRow = false
+
+	// The framework's Table, for the same reason the other two panes use it: it
+	// brings the arrow keys, Home and End, Page Up and Down, the row keys (which
+	// follow a frame as the ring wraps), Enter, and building only the rows in
+	// view. The hand-written version this replaces was about 80 lines of key
+	// handling and a row loop that drew every row it was given.
+	//
+	// SelectionColor keeps the canvas's selection fill rather than the theme's
+	// accent, and KeepAccent keeps it while the inspector holds the focus: the
+	// ledger is a log an operator reads while typing in another pane.
+	cols := []u.TableColumn{
+		{Title: i18n.T(a.language(), i18n.ColTime), Width: colTime},
+		{Title: i18n.T(a.language(), i18n.ColDir), Width: colDir},
+		{Title: i18n.T(a.language(), i18n.ColPath), Width: colPath},
+		{Title: i18n.T(a.language(), i18n.ColType), Width: colType},
+		{Title: i18n.T(a.language(), i18n.ColCause), Width: colCause},
+		{Title: i18n.T(a.language(), i18n.ColCA), Width: colCA},
+		{Title: i18n.T(a.language(), i18n.ColIOA), Width: colIOA},
+		{Title: i18n.T(a.language(), i18n.ColLength), Width: colLen},
+		// The summary takes the room the fixed columns leave, which the Table
+		// gives a width-0 column. It needs a floor: eight fixed columns on a
+		// narrow window leave it nothing, and a column of zero width is not drawn
+		// at all — its header would vanish with it.
+		{Title: i18n.T(a.language(), i18n.ColSummary), MinWidth: 80},
+	}
+
+	// selSeq stays the one truth: the inspector, the detail page and the firmware
+	// view all read it, so the table's index is brought in line with it before
+	// the build rather than the other way round.
+	a.ledgerSel = indexOfSeq(rows, a.selSeq)
+
+	// An empty ledger still draws its columns: the header is how an operator
+	// knows which columns exist before the first frame arrives, and a table that
+	// hid them would look like a different pane.
+	if len(rows) == 0 {
+		u.Row().Style(s.Grow(1), s.Basis(0), s.Align(s.Start)).Children(func() {
+			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 24),
+				s.Gap(4)).Children(func() {
+				u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+				u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 		})
+	}
+
+	// v1's table takes the rows and a key: the frame's sequence is its identity,
+	// which is what keeps the choice on a row when a filter drops others.
+	tbl := u.Table(rows, func(r ledger.Row) uint64 { return r.Seq }, cols,
+		func(r ledger.Row, col int) {
+			a.ledgerCell(p, r, col)
+		})
+	tbl.Style(s.Grow(1), s.Basis(0))
+	// The table's choice is the window's: bound to one signal, the row a press
+	// chooses is the row the inspector, the detail page and the firmware view
+	// read, and the table draws the selection from the same value.
+	// The table's choice is the window's: the signal carries it both ways, and
+	// the field is copied here — in the painter, not through a watch — because a
+	// watch registered per frame is a watch added again every frame.
+	tbl.Select(a.selCell())
+	// Enter (or a double click) opens the frame: the table hears the key and
+	// hands the row over, which is what S14.9's last step drives.
+	tbl.OnActivate(func(r ledger.Row) {
+		a.selSeq = r.Seq
+		if a.selSig != nil {
+			a.selSig.Set(r.Seq)
+		}
+		a.panel.Set(panelDetail)
+		a.viewCellSync()
+		a.bump()
 	})
+
+	// The key that moved the choice is the proof the table changed it: writing
+	// selSeq from the index every frame would undo a selection the table just
+	// made when the rows under it shift.
+	before := a.selSeq
+	if a.ledgerSel >= 0 && a.ledgerSel < len(rows) && rows[a.ledgerSel].Seq != before {
+		a.selSeq = rows[a.ledgerSel].Seq
+		a.focusRow = false
+	}
 }
 
-func (a *App) header(c *u.Context, p palette) {
-	l := a.language()
-	u.Row(c).Height(headerHeight).Shrink(0).FillWidth().Background(p.Sunken).
-		BorderWidth(0, 0, 0, 1).BorderColor(p.Hairline).Padding(0, 8).Children(func() {
-		a.cell(c, p, i18n.T(l, i18n.ColTime), colTime, true)
-		a.cell(c, p, i18n.T(l, i18n.ColDir), colDir, true)
-		a.cell(c, p, i18n.T(l, i18n.ColPath), colPath, true)
-		a.cell(c, p, i18n.T(l, i18n.ColType), colType, true)
-		a.cell(c, p, i18n.T(l, i18n.ColCause), colCause, true)
-		a.cell(c, p, i18n.T(l, i18n.ColCA), colCA, true)
-		a.cell(c, p, i18n.T(l, i18n.ColIOA), colIOA, true)
-		a.cell(c, p, i18n.T(l, i18n.ColLength), colLen, true)
-		u.Text(c, i18n.T(l, i18n.ColSummary)).FontSize(typeLabel).Bold().TextColor(p.TextMuted).Grow(1)
-	})
+// dataCell is one monospace data column: fixed width, single line, ellipsized.
+func (a *App) dataCell(p palette, text string, width float32) {
+	u.Text(text).Style(s.Width(width), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"),
+		s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text))
 }
 
-// dataCell is the monospace twin of cell. The canvas sets addresses, type names,
-// offsets, lengths and hex in the system monospaced face and keeps prose in the
-// UI face, so a column that is machine-read is drawn with this one.
-func (a *App) dataCell(c *u.Context, p palette, s string, width float32) {
-	u.Text(c, s).Width(width).Shrink(0).SingleLine().Ellipsis("…").
-		Font("monospace").FontSize(typeData).TextColor(p.Text)
-}
-
-func (a *App) cell(c *u.Context, p palette, s string, width float32, header bool) {
-	t := u.Text(c, s).Width(width).Shrink(0).SingleLine().Ellipsis("…")
+// cell is one column in a header row, or a plain text cell.
+func (a *App) cell(p palette, text string, width float32, header bool) {
+	t := u.Text(text).Style(s.Width(width), s.NoShrink(true), s.SingleLine(true), s.Ellipsis("…"))
 	if header {
-		t.FontSize(typeLabel).Bold().TextColor(p.TextMuted)
+		t.Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 		return
 	}
-	t.FontSize(typeData).TextColor(p.Text)
+	t.Style(s.FontSize(typeData), s.TextColor(p.Text))
 }
 
-// ledgerKey moves the selection with the keyboard. It observes the input of the
-// ledger, so it works while any row has the focus; Focus() on the new selected
-// row carries the ring and scrolls it into view.
-func (a *App) ledgerKey(ev u.InputEvent, rows []ledger.Row) {
-	if ev.Kind != u.InputKeyDown || ev.Mods != 0 || len(rows) == 0 {
-		return
+// indexOfSeq is the row holding a sequence, or -1. The ledger picks rows by
+// sequence because a filter can drop rows between frames and an index would then
+// name a different frame.
+func indexOfSeq(rows []ledger.Row, seq uint64) int {
+	if seq == 0 {
+		return -1
 	}
-	at := -1
 	for i, r := range rows {
-		if r.Seq == a.selSeq {
-			at = i
-			break
+		if r.Seq == seq {
+			return i
 		}
 	}
-	switch ev.Key {
-	case u.KeyDown:
-		if at < 0 {
-			at = len(rows) - 1
-		} else if at < len(rows)-1 {
-			at++
-		}
-		a.selectRow(rows[at].Seq)
-	case u.KeyUp:
-		if at < 0 {
-			at = len(rows) - 1
-		} else if at > 0 {
-			at--
-		}
-		a.selectRow(rows[at].Seq)
-	case u.KeyHome:
-		a.selectRow(rows[0].Seq)
-	case u.KeyEnd:
-		a.selectRow(rows[len(rows)-1].Seq)
-	case u.KeyEnter:
-		if at >= 0 {
-			a.panel = panelDetail
-		}
-	}
+	return -1
 }
 
-func (a *App) selectRow(seq uint64) {
-	a.selSeq = seq
-	a.focusRow = true
-}
-
-func (a *App) row(c *u.Context, p palette, r ledger.Row, index int) {
+// ledgerCell builds one cell of the ledger.
+func (a *App) ledgerCell(p palette, r ledger.Row, col int) {
 	ink := p.Rx
 	if r.Dir == ledger.Tx {
 		ink = p.Tx
 	}
-	// A row is a button so it can be selected: the inspector opens on the frame
-	// the operator clicked, and the detail page from its button.
-	selected := a.selSeq == r.Seq
-	pad := float32(8)
-	if selected {
-		// The bar takes the room the padding gives back, so the cells do not
-		// move when the selection changes.
-		pad = 8 - rowBar
-	}
-	btn := u.ButtonBase(c).Key(r.Seq).Role(u.RoleRow).AccessSelected(selected).
-		Height(rowHeight).Shrink(0).FillWidth().Padding(0, 0).
-		BorderWidth(0, 0, 1, 0).BorderColor(p.Hairline)
-	// Zebra follows the displayed row, not the sequence: a filter can leave
-	// only odd or only even sequences, and the canvas still alternates.
-	if index%2 == 1 {
-		btn = btn.Background(p.Sunken.Alpha(0.45))
-	}
-	if selected {
-		btn = btn.Background(p.Selection)
-		if a.focusRow {
-			btn = btn.Focus()
-		}
-	}
-	btn.Children(func() {
-		if selected {
-			u.Column(c).Width(rowBar).Height(rowHeight).Shrink(0).Background(p.Accent)
-		}
-		u.Row(c).Grow(1).Basis(0).Height(rowHeight).Padding(0, pad).Children(func() {
-			a.dataCell(c, p, r.At.Format("15:04:05.000"), colTime)
-			u.Text(c, r.Dir.String()).Width(colDir).Shrink(0).FontSize(typeLabel).Bold().TextColor(ink)
-			a.dataCell(c, p, pathLabel(r.Path), colPath)
-			a.typeBadge(c, p, r.Type)
-			a.dataCell(c, p, r.Cause, colCause)
-			a.dataCell(c, p, r.CA, colCA)
-			a.dataCell(c, p, r.IOA, colIOA)
-			a.dataCell(c, p, fmt.Sprint(r.Length), colLen)
-			u.Text(c, r.Summary).FontSize(typeData).TextColor(p.TextMuted).Grow(1).SingleLine().Ellipsis("…")
-		})
-	})
-	if btn.Clicked() {
-		a.selSeq = r.Seq
+	switch col {
+	case 0:
+		a.dataCell(p, r.At.Format("15:04:05.000"), colTime)
+	case 1:
+		u.Text(r.Dir.String()).Style(
+			s.FontSize(typeLabel), s.FontWeight(s.Bold),
+			s.TextColor(ink), s.SingleLine(true))
+	case 2:
+		a.dataCell(p, pathLabel(r.Path), colPath)
+	case 3:
+		a.typeBadge(p, r.Type)
+	case 4:
+		a.dataCell(p, r.Cause, colCause)
+	case 5:
+		a.dataCell(p, r.CA, colCA)
+	case 6:
+		a.dataCell(p, r.IOA, colIOA)
+	case 7:
+		a.dataCell(p, fmt.Sprint(r.Length), colLen)
+	case 8:
+		u.Text(r.Summary).Style(
+			s.FontSize(typeData), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
 	}
 }
 
 // typeBadge is the canvas's pill around the ASDU type. ui.Badge draws its own
 // fill from the theme's text alpha and ignores Background/TextColor, so the
 // shared pill is what keeps this one on surface-3.
-func (a *App) typeBadge(c *u.Context, p palette, name string) {
-	u.Row(c).Width(colType).Shrink(0).AlignItems(u.Center).Children(func() {
-		pill(c, name, pillStyle{
+func (a *App) typeBadge(p palette, name string) {
+	u.Row().Style(s.Width(colType), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+		pill(name, pillStyle{
 			Ink: p.Text, BG: p.Pressed, Height: 18, PadX: 5, Radius: 4,
 			Font: typeHint, Bold: true, Mono: true,
 		})
 	})
 }
 
-func (a *App) status(c *u.Context, p palette) {
+func (a *App) status(p palette) {
 	l := a.language()
-	state, _ := a.Sess.State()
-	errors, timeouts := a.resultCounts()
-	params := a.Sess.Params()
-	u.Row(c).Height(statusHeight).Shrink(0).FillWidth().Background(p.Panel).
-		BorderWidth(1, 0, 0, 0).BorderColor(p.Hairline).Padding(0, 12).Gap(14).
-		AlignItems(u.Center).Children(func() {
-		if a.paused {
-			a.statusChip(c, p, p.WarnInk, p.WarnBG, i18n.T(l, i18n.StatePaused))
-		} else {
-			a.statusChip(c, p, stateInk(state, p), p.Sunken, stateLabel(l, state))
-		}
-		separator(c)
-		a.pair(c, p, i18n.T(l, i18n.StatusTxRx), fmt.Sprintf("%d / %d", a.Rows.Tx(), a.Rows.Rx()))
-		a.pair(c, p, i18n.T(l, i18n.StatusErrors), fmt.Sprint(errors))
-		a.pair(c, p, i18n.T(l, i18n.StatusTimeouts), fmt.Sprint(timeouts))
-		separator(c)
-		// The total is the list's own count, filtered or not, so a filter can
-		// never make the window claim it holds fewer frames than it does.
-		u.Text(c, i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity)).
-			FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Text(c, i18n.Tf(l, i18n.StatusDropped, a.Rows.Dropped())).FontSize(typeLabel).TextColor(p.TextMuted)
-		u.Row(c).Grow(1).Basis(0)
-		// One line for whatever the operator needs told: a field that does not
-		// parse, how a replay ended, the last connection error.
-		if msg, bad := a.filterSummary(); msg != "" {
-			ink := p.Warning
-			if bad {
-				ink = p.Danger
+	errors, _ := a.resultCounts()
+
+	// The canvas's footer.status: state chip, who this is, the links, the
+	// parameters, then the readouts on the right. Ten sections was a bar that
+	// repeated the toolbar (the endpoint), the sidebar (the instance) and the
+	// table (the totals) — a status bar is the one line that says the window is
+	// alive, and the board keeps it to six things.
+	u.Row().Style(
+		s.Height(statusHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+		s.Background(p.Sunken),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline),
+		s.Padding(0, 12), s.Gap(10), s.Align(s.Center),
+	).Children(func() {
+		// 1. state: the pause chip while paused, the connection chip otherwise
+		// (S10.4 — ConnectionBar.State is the chip).
+		u.Show(func() bool { return a.pausedSig.Get() }, func() {
+			a.statusChip(p, p.WarnInk, p.WarnBG, i18n.T(l, i18n.StatePaused))
+		}, func() {
+			a.connectionChip(p, func() session.State {
+				_ = a.tick.Get()
+				st, _ := a.link().State()
+				return st
+			})
+		})
+		a.statusSep(p)
+
+		// 2. the instance: name · protocol role · port (the board's
+		//    "RTU-2 · 104 从站 · 2404").
+		u.Text(func() string {
+			_ = a.tick.Get()
+			inst, err := a.instances.Get(a.openID.Peek())
+			if err != nil {
+				return ""
 			}
-			u.Text(c, msg).FontSize(typeLabel).TextColor(ink).SingleLine().Ellipsis("…")
-		}
-		u.Text(c, i18n.T(l, i18n.StatusUTC)).FontSize(typeLabel).TextColor(p.TextMuted)
-		separator(c)
-		u.Text(c, fmt.Sprintf("K %d · W %d", params.Profile.K, params.Profile.W)).
-			FontSize(typeLabel).TextColor(p.TextMuted)
+			return instanceSummary(l, inst)
+		}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
+		a.statusSep(p)
+
+		// 3. how many of its masters are up.
+		u.Text(func() string {
+			_ = a.tick.Get()
+			inst, err := a.instances.Get(a.openID.Peek())
+			if err != nil || inst.Spec.Role != instance.Slave {
+				return ""
+			}
+			return i18n.Tf(l, i18n.StatusLinks, inst.Masters, inst.Masters)
+		}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
+		a.statusSep(p)
+
+		// 4. the parameters the frames are read with.
+		u.Text(func() string {
+			p := a.commandProfile()
+			return fmt.Sprintf("%s %d · K %d · W %d · T0 %s",
+				i18n.T(l, i18n.FieldCA), a.instanceCA(), p.K, p.W, p.T0)
+		}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted))
+
+		// 5. the readouts, pushed to the right end.
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+		u.Text(func() string {
+			_ = a.tick.Get()
+			return fmt.Sprintf("%s %d / %d · %s %d · %s",
+				i18n.T(l, i18n.StatusTxRx), a.Rows.Tx(), a.Rows.Rx(),
+				i18n.T(l, i18n.StatusErrors), errors,
+				i18n.Tf(l, i18n.StatusLedger, a.Rows.Len(), ledger.DefaultCapacity))
+		}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+			s.SingleLine(true))
+		a.statusSep(p)
+
+		// 6. the clock: a readout with no setting behind it.
+		u.Text(i18n.T(l, i18n.StatusUTC)).Style(
+			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
+}
+
+// statusSep is the bar's thin divider: the canvas's .status .sep.
+func (a *App) statusSep(p palette) {
+	u.Text("|").Style(s.FontSize(typeLabel), s.TextColor(p.Hairline))
 }
 
 // statusChip is the pill the status bar starts with. It takes a label and a
 // pair rather than a state so the paused case can reuse it.
-func (a *App) statusChip(c *u.Context, p palette, ink, bg u.Color, label string) {
-	pill(c, label, pillStyle{
+func (a *App) statusChip(p palette, ink, bg s.Color, label string) {
+	pill(label, pillStyle{
 		Ink: ink, BG: bg, Height: 18, PadX: 7, Radius: 999,
 		Font: typeLabel, Dot: true, Bold: true,
-	})
-}
-
-// pair is one "label value" group in the status bar: the label muted, the value
-// in the body colour.
-func (a *App) pair(c *u.Context, p palette, label, value string) {
-	readout(c, p, label, value, readoutStyle{
-		LabelSize: typeLabel, ValueSize: typeLabel, BoldValue: true,
 	})
 }
 
@@ -662,19 +1847,6 @@ func pathLabel(path string) string {
 		return "—"
 	}
 	return path
-}
-
-func stateInk(s session.State, p palette) u.Color {
-	switch s {
-	case session.Ready:
-		return p.Success
-	case session.Degraded:
-		return p.Warning
-	case session.Closed:
-		return p.Danger
-	default:
-		return p.TextMuted
-	}
 }
 
 // stateLabel names a connection state in the window's language. session.State
@@ -713,21 +1885,30 @@ func duration(d time.Duration) string {
 // takes the lock for the fields it reads or writes and never across the call that
 // waits, so the frame keeps drawing while the wire is busy.
 func (a *App) connect() {
+	// Everything this goroutine needs is read here, on the caller's thread: a
+	// signal or a field read from a goroutine races the frame that draws it.
+	a.mu.Lock()
+	sess := a.link()
+	profile := a.setName
+	a.mu.Unlock()
+
+	// The timeout bounds the handshake; the link itself is the session's until
+	// Disconnect (see Session.Connect: the caller's context is not the link's).
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	err := a.Sess.Connect(ctx, a.Sess.Params())
+	err := sess.Connect(ctx, sess.Params())
 
 	a.mu.Lock()
 	if err != nil {
 		a.notice = err.Error()
 	} else {
 		a.notice = ""
-		a.connectedWith = a.setName
+		a.connectedWith = profile
 		// The session now decodes with this profile's field widths, so the filter
 		// has to read frames the same way or its columns would drift.
 		a.applyFilter()
 	}
-	a.busy = false
+	a.setBusy(false)
 	a.mu.Unlock()
 	a.redraw()
 }
@@ -746,15 +1927,54 @@ func (a *App) disconnect() {
 	if err != nil {
 		a.notice = err.Error()
 	}
-	a.busy = false
+	a.setBusy(false)
 	a.mu.Unlock()
 	a.redraw()
 }
 
+// interrogate runs one station interrogation. It watches the answer's milestones
+// so the strip can say "waiting for ACT_CON" (S2.3), then "confirmed · receiving"
+// (S2.4), then the object count (S2.5) — the three things that tell an operator
+// the request went out, was taken, and finished.
 func (a *App) interrogate() {
+	// The flag is the window's, not the request's: whatever way this returns —
+	// an answer, a refusal, a panic in a frame request — the buttons have to
+	// come back.
+	defer func() {
+		a.mu.Lock()
+		a.setBusy(false)
+		a.mu.Unlock()
+		a.redraw()
+	}()
+
+	a.mu.Lock()
+	sess := a.link()
+	// The wait starts before the request does: S2.3's line means "the request
+	// went out and nothing has come back", which is true from the click, not
+	// from the first answer frame.
+	a.phase, a.objects, a.phaseSeen = session.PhaseSent, 0, true
+	a.reached = map[session.Phase]bool{session.PhaseSent: true}
+	a.mu.Unlock()
+	a.redraw()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	took, err := a.Sess.Interrogate(ctx)
+
+	// onPhase runs on the recorder goroutine, not this one. It parks the phase
+	// and asks for a frame; drawing here would read the window from a goroutine
+	// that does not own it.
+	onPhase := func(phase session.Phase, objects int) {
+		a.mu.Lock()
+		a.phase, a.objects = phase, objects
+		if a.reached == nil {
+			a.reached = make(map[session.Phase]bool)
+		}
+		a.reached[phase] = true
+		a.mu.Unlock()
+		a.redraw()
+	}
+
+	took, objects, err := sess.InterrogatePhases(ctx, onPhase)
 
 	a.mu.Lock()
 	if err != nil {
@@ -762,15 +1982,29 @@ func (a *App) interrogate() {
 	} else {
 		a.notice = i18n.Tf(a.language(), i18n.NoticeInterrogated, took.Milliseconds())
 	}
-	a.busy = false
+	// The summary stays up until the next interrogation starts, not until the
+	// poll returns. Clearing phaseSeen here meant the one frame that says 「总召完成
+	// · N 个」 competed with the poll's own exit: when the answer landed and the
+	// call returned in the same instant — which on loopback is most of the time —
+	// the phase was already hidden before any frame drew it, and the operator
+	// never saw that the interrogation finished. What ends the line is the next
+	// click, not this goroutine finishing.
+	a.phase = session.PhaseDone
+	a.objects = objects
+	a.phaseSeen = true
+	a.setBusy(false)
 	a.mu.Unlock()
 	a.redraw()
 }
 
 func (a *App) clockSync() {
+	a.mu.Lock()
+	sess := a.link()
+	a.mu.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	err := a.Sess.ClockSync(ctx)
+	err := sess.ClockSync(ctx)
 
 	a.mu.Lock()
 	if err != nil {
@@ -778,7 +2012,110 @@ func (a *App) clockSync() {
 	} else {
 		a.notice = i18n.T(a.language(), i18n.NoticeClockSync)
 	}
-	a.busy = false
+	a.setBusy(false)
 	a.mu.Unlock()
 	a.redraw()
+}
+
+// selCell is the ledger's chosen frame, as a signal: the table writes it and the
+// window reads it.
+func (a *App) selCell() *u.Signal[uint64] {
+	if a.selSig == nil {
+		a.selSig = u.NewSignal(a.selSeq)
+	}
+	return a.selSig
+}
+
+// paneKey is what the open pane is remade on. A pane shows state the window does
+// not own as signals — a session's phase, the points a station answered, the
+// ledger as it fills — so the key folds that state into one string. It is NOT the
+// frame counter: a table rebuilt every frame loses the focus its keys need, and
+// this key moves only when something the pane draws has actually changed.
+func (a *App) paneKey() string {
+	phase, objects := a.phase, a.objects
+	// The counter is read so this runs again: every value below is a plain field,
+	// and a key that reads no signal is a key that never changes. The counter is
+	// divided so the table is remade about once every twenty frames rather than
+	// every frame — often enough for a burst of frames, rare enough to keep the
+	// keyboard focus through a run of keys.
+	_ = a.tick.Get()
+	return fmt.Sprint(phase, "/", objects,
+		"/", a.Rows.Newest(), "/", a.Rows.Len(),
+		"/", a.paused, "/", a.pauseSeq,
+		"/", len(a.viewRows()))
+}
+
+// newWizardErrCells makes the wizard's refusal cells, one per field.
+func newWizardErrCells() map[string]*u.Signal[string] {
+	cells := make(map[string]*u.Signal[string], len(wizardFieldKeys))
+	for _, k := range wizardFieldKeys {
+		cells[k] = u.NewSignal("")
+	}
+	return cells
+}
+
+// setBusy writes the window's busy flag under its own lock.
+func (a *App) setBusy(v bool) {
+	a.busyMu.Lock()
+	a.busy = v
+	a.busyMu.Unlock()
+}
+
+// busyNow is the window's busy flag, read under its own lock.
+func (a *App) busyNow() bool {
+	a.busyMu.Lock()
+	defer a.busyMu.Unlock()
+	return a.busy
+}
+
+// commandGated reports whether 选择 is already pressed or a command is running.
+func (a *App) commandGated() bool {
+	a.cmdMu.Lock()
+	chosen := a.cmd.selected
+	a.cmdMu.Unlock()
+	return chosen || a.busyNow()
+}
+
+// commandChosen reports whether the station has confirmed the selection.
+func (a *App) commandChosen() bool {
+	a.cmdMu.Lock()
+	defer a.cmdMu.Unlock()
+	return a.cmd.selected
+}
+
+// setChosen writes the drawer's selection flag under its own lock.
+func (a *App) setChosen(v bool) {
+	a.cmdMu.Lock()
+	a.cmd.selected = v
+	a.cmdMu.Unlock()
+}
+
+// stationState reads one instance's station state under stationMu.
+func (a *App) stationState(id string) stationState {
+	a.stationMu.Lock()
+	defer a.stationMu.Unlock()
+	return a.station[id]
+}
+
+// phaseNow reads the interrogation's phase under the window's lock: a binding
+// runs outside the painter's lock, and the phase is written from the recorder's
+// goroutine.
+func (a *App) phaseNow() (session.Phase, int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.phase, a.objects
+}
+
+// cmdErrNow reads the drawer's refusal under its own lock.
+func (a *App) cmdErrNow() string {
+	a.cmdMu.Lock()
+	defer a.cmdMu.Unlock()
+	return a.cmd.err
+}
+
+// setCmdErr writes the drawer's refusal under the same lock.
+func (a *App) setCmdErr(msg string) {
+	a.cmdMu.Lock()
+	a.cmd.err = msg
+	a.cmdMu.Unlock()
 }
