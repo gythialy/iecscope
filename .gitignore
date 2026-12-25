@@ -24,3 +24,7 @@ coverage.html
 
 # the screenshot tool's default output
 /screenshots
+
+# Python bytecode (tools/realapp probes)
+__pycache__/
+*.pyc

@@ -149,6 +149,16 @@ canvas-audit:
 canvas-audit-quick:
 	@tools/canvas-audit/run.sh --quick
 
+## gate-real: S0 底座门 — 真机 smoke：行/按钮/输入框/chip 四类控件点下去有变化
+##
+## Launches the packaged .app over a throwaway HOME, presses one control of
+## each class and requires pixels inside the target region to change after the
+## press (the frame before the press already has the pointer hovering, so a
+## hover reaction never counts). Report: build/gate/<sha>/smoke.json.
+## Needs a real macOS desktop session — it posts Quartz clicks.
+gate-real: app
+	@python3 tools/realapp/probe/probe.py
+
 ## run: open the window
 run:
 	go run .
@@ -202,4 +212,4 @@ site:
 clean:
 	rm -rf $(dir $(BIN)) build/
 
-.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check design-check chrome field-parity chrome-parity run plan canvas-audit canvas-audit-quick e2e screenshots shot visual icons assets site clean
+.PHONY: help build app package dev dev-web vet-mygo test race lint fmt fmt-check vet check design-check chrome field-parity chrome-parity run plan canvas-audit canvas-audit-quick gate-real e2e screenshots shot visual icons assets site clean
