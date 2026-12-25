@@ -248,20 +248,18 @@ func (a *App) compareBody(p palette, l i18n.Lang, rows []ledger.Row,
 	u.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100))).Children(func() {
 		// The count line: how many frames, how many fields, how many differ.
-		u.Row().Style(s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken), s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
+		filterBand(p, s.Padding(0, 14), s.Gap(10), s.Align(s.Center),
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
 			u.Text(i18n.T(l, i18n.CompareTitle)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			u.Text(compareSummary(compared, len(frames), l)).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true)).
 				Label(observableText(l, ObsCompareSummary))
 			u.Row().Style(s.Grow(1), s.Basis(0))
-			b := u.Button(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
+			b := btn(i18n.T(l, i18n.ActionClear)).Style(s.NoShrink(true))
 			b.OnClick(func() { a.cmp = nil })
 		})
 
 		// The column headers: which frame each column is.
-		u.Row().Style(s.Height(headerHeight), s.NoShrink(true),
-			s.Width(s.Percent(100)), s.Background(p.Sunken), s.Padding(0, 8)).
+		headBand(p, s.Padding(0, 8)).
 			Children(func() {
 				a.cell(p, i18n.T(l, i18n.ColElement), 150, true)
 				for _, lb := range labels {
@@ -288,16 +286,19 @@ func (a *App) compareRow(p palette, l i18n.Lang, r comparedField, n int) {
 	if r.Differ {
 		ink, nameInk, bg = p.Danger, p.Danger, p.ErrBG
 	}
-	u.Row().Style(s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(bg), s.Padding(0, 8),
+	stateRow(bg, s.Width(s.Percent(100)), s.Padding(0, 8),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline)).Children(func() {
 		name := u.Text(compareRowLabel(r.Key)).Style(s.Width(150), s.NoShrink(true), s.FontSize(typeLabel),
 			s.TextColor(nameInk), s.SingleLine(true), s.Ellipsis("…"))
-		// S15.2 watches the information element be the only marked row when the
-		// frames differ only in their time tag. The tag is not a field of its
-		// own: g60870's trace reports it inside "information element", so that
-		// is the row the id can honestly go on.
-		if r.Key.Name == fieldInformationElement {
+		// S15.2/S17.5 watch the information element be the only marked row when
+		// the frames differ only in their time tag. The tag is not a field of
+		// its own: g60870's trace reports it inside "information element", so
+		// that is the row the id can honestly go on.
+		//
+		// Only while it differs: the observable's property is "marked", and an
+		// id that was there on every comparison would answer yes for a row with
+		// no mark on it.
+		if r.Differ && r.Key.Name == fieldInformationElement {
 			name.Label(observableText(l, ObsCompareTimeTag))
 		}
 		for i := range n {

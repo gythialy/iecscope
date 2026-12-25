@@ -28,8 +28,26 @@ var ErrInvalid = errors.New("dataset: the dataset does not hold together")
 // still read in the editor, and it keeps one answer from being unbounded.
 const MaxBlockPoints = 1000
 
+// Kind is what sort of problem a refusal is. A screen puts a problem where it
+// belongs by reading this rather than by matching on its message, which is
+// prose and may be reworded.
+type Kind int
+
+// The kinds the editor draws in their own place.
+const (
+	// KindOther is every problem without a place of its own: overlap, size, a
+	// rule that cannot run.
+	KindOther Kind = iota
+	// KindType is a block whose ASDU type does not belong to its category.
+	KindType
+	// KindContiguity is one type broken into runs by another inside a category.
+	KindContiguity
+)
+
 // Problem is one thing wrong with a dataset, said where it is.
 type Problem struct {
+	// Kind is what sort of problem this is.
+	Kind Kind
 	// Category and IOA name the place. IOA is zero for a block-level problem
 	// that is not about one address.
 	Category Category
@@ -66,7 +84,7 @@ func validateCategory(cat Category, blocks []Block) []Problem {
 
 	for _, b := range blocks {
 		if !TypeAllowed(cat, b.Type) {
-			out = append(out, Problem{Category: cat, Message: fmt.Sprintf(
+			out = append(out, Problem{Kind: KindType, Category: cat, Message: fmt.Sprintf(
 				"%s 不属于这一类，可用 %s", b.Type, joinTypes(Allowed(cat)))})
 			continue
 		}
@@ -96,12 +114,13 @@ func validateCategory(cat Category, blocks []Block) []Problem {
 		}
 	}
 
-	// Contiguity: two blocks of one type may not touch. Blocks that merely share a
-	// type are legal — a station that answers 1001–1003 and 1012 has a real gap at
-	// 1004–1011, and a table built from that answer has to keep it (S8.2). What is
-	// illegal is the pair that could have been one block: adjacent ranges of the
-	// same type, which is the fingerprint of an address set back to an earlier
-	// type.
+	// Contiguity: one type inside one category is one run. A hole of addresses
+	// the dataset does not describe is legal — a station that answers 1001–1003
+	// and 1012 has a real gap at 1004–1011, and a table built from that answer
+	// has to keep it (S8.2). What is illegal is a run broken by another type: the
+	// type comes back after an address that belongs to a different one, which is
+	// the fingerprint of an address set back to an earlier type (F13.6). Adjacent
+	// ranges of one type are illegal too: they could have been one block.
 	byType := make(map[TypeID][]Block)
 	for _, b := range sorted {
 		byType[b.Type] = append(byType[b.Type], b)
@@ -118,18 +137,36 @@ func validateCategory(cat Category, blocks []Block) []Problem {
 		}
 		for i := 1; i < len(group); i++ {
 			prev, cur := group[i-1], group[i]
-			if cur.From != prev.To+1 {
-				// A real gap: two separate runs of the same type, which an
+			if cur.From != prev.To+1 && !occupiedBetween(sorted, t, prev.To, cur.From) {
+				// A real hole: two separate runs of the same type, which an
 				// interrogation can produce and an operator may keep.
 				continue
 			}
-			out = append(out, Problem{Category: cat, IOA: cur.From, Message: fmt.Sprintf(
-				"%d–%d 的 %s 与 %d–%d 分开", cur.From, cur.To, t, prev.From, prev.To)})
+			out = append(out, Problem{
+				Kind: KindContiguity, Category: cat, IOA: cur.From,
+				Message: fmt.Sprintf("%d–%d 的 %s 与 %d–%d 分开",
+					cur.From, cur.To, t, prev.From, prev.To),
+			})
 		}
 	}
 
 	out = append(out, validateRules(cat, blocks)...)
 	return out
+}
+
+// occupiedBetween reports whether a block of another type covers an address
+// strictly between lo and hi. It is what tells a legal hole in one type's run
+// from a run another type broke.
+func occupiedBetween(blocks []Block, t TypeID, lo, hi uint32) bool {
+	for _, b := range blocks {
+		if b.Type == t {
+			continue
+		}
+		if b.From <= hi-1 && b.To >= lo+1 {
+			return true
+		}
+	}
+	return false
 }
 
 // validateRules checks that every rule can run: a period, an operation its

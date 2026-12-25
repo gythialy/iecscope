@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>S2 三方向对照 · slice-01</title>
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;padding:24px 28px;background:#111417;color:#e8ecef;font-family:-apple-system,"PingFang SC",sans-serif;width:2108px;}
+  h1{font-size:18px;font-weight:700;margin:0 0 4px;letter-spacing:.01em;}
+  .sub{font-size:12px;color:#9aa6ad;margin-bottom:18px;}
+  .grid{display:grid;grid-template-columns:repeat(3,660px);gap:24px;}
+  .card{background:#181d21;border:1px solid #2a3238;border-radius:6px;overflow:hidden;}
+  .cap{padding:10px 12px 12px;}
+  .cap h2{font-size:14px;font-weight:700;margin:0 0 4px;}
+  .cap p{font-size:11.5px;line-height:1.6;color:#a8b3b9;margin:0;}
+  .cap .k{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:10.5px;color:#7f8b92;margin-top:6px;}
+  img{display:block;width:660px;height:413px;border-bottom:1px solid #2a3238;}
+</style>
+</head>
+<body>
+  <h1>S2 视觉方向 · 三选一（slice-01 代表屏：对象读值，1440×900）</h1>
+  <div class="sub">同一骨架（侧栏 240 / 顶栏 44 / 工具栏 40 / 状态栏 28 / 行高 30 / 检查器 388）与同一真实内容，只有视觉语言不同</div>
+  <div class="grid">
+    <div class="card">
+      <img src="a-instrument.png" alt="方向 A">
+      <div class="cap"><h2>A · 仪表台（现状延续）</h2>
+        <p>冷灰工作台 + 白色圆角面板，青蓝主色，密度沿用现有 token。与已实现界面一致，改动量最小。</p>
+        <div class="k">浅色主行 · r 12/8/6 · 主色 #00658e</div></div>
+    </div>
+    <div class="card">
+      <img src="b-nightbench.png" alt="方向 B">
+      <div class="cap"><h2>B · 暗房控制台</h2>
+        <p>石墨底 + 高亮青色，紧圆角、无投影，表格行用细线分隔，数值与状态在暗底上对比更强。</p>
+        <div class="k">深色主行 · r 5/4/3 · 主色 #58c8ea</div></div>
+    </div>
+    <div class="card">
+      <img src="c-sheet.png" alt="方向 C">
+      <div class="cap"><h2>C · 图纸（Engineering Sheet）</h2>
+        <p>暖纸底 + 墨线分栏，直角、零投影，页签改为下划线，朱红只用于选中与主操作。</p>
+        <div class="k">浅暖主行 · r 0 · 主色 #a83a18</div></div>
+    </div>
+  </div>
+</body>
+</html>

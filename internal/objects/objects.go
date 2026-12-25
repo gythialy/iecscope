@@ -27,6 +27,10 @@ type Entry struct {
 	Time    time.Time
 	COT     iec.Cause
 	Updates int
+	// Changed says the latest observation carried a different value from
+	// the one before it. A first sighting counts as a change: the row went
+	// from nothing to a value.
+	Changed bool
 }
 
 // QualityString renders the set flags, or "—" when the value is clean.
@@ -60,12 +64,16 @@ func New() *Store { return &Store{byID: make(map[uint32]Entry)} }
 // becomes the current value for its IOA. A command or a system ASDU is not a
 // point value — folding one in would blank the address it names, which is how
 // a table lost its state the moment the operator sent a command.
-func (s *Store) Observe(a *iec.ASDU) {
+//
+// It reports whether any row's value changed: the ledger marks a frame with
+// that, so a repeat of the same value is counted but not highlighted.
+func (s *Store) Observe(a *iec.ASDU) bool {
 	if a == nil || a.Type.Category() != iec.CatMonitor {
-		return
+		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	changed := false
 	for _, o := range a.Objects {
 		ioa := o.Addr()
 		prev, seen := s.byID[ioa]
@@ -79,8 +87,13 @@ func (s *Store) Observe(a *iec.ASDU) {
 			e.Time = prev.Time
 		}
 		e.Value, e.Quality, e.Time = describe(o, e.Quality, e.Time)
+		e.Changed = !seen || e.Value != prev.Value
+		if e.Changed {
+			changed = true
+		}
 		s.byID[ioa] = e
 	}
+	return changed
 }
 
 // Get returns the current entry of one address. The second return is false when
@@ -117,22 +130,26 @@ func (s *Store) Len() int {
 	return len(s.byID)
 }
 
+// CSVHeader is the export's columns, in the order the points table reads
+// them: the address, then what the row carries. The table's 名称 and 来源 are
+// not here because the store does not hold them; the common address is not
+// here because the table does not show it.
+var CSVHeader = []string{"IOA", "Type", "Value", "Quality", "TimeUTC", "COT", "Updates"}
+
 // WriteCSV writes the fixed header and one row per object. Times are UTC and
 // RFC 3339; an unknown time tag is an empty cell rather than a zero date.
 func (s *Store) WriteCSV(w io.Writer) error {
 	rows := s.Snapshot()
 	cw := csv.NewWriter(w)
-	header := []string{"CA", "IOA", "Type", "Value", "Quality", "TimeUTC", "COT", "Updates"}
-	if err := cw.Write(header); err != nil {
+	if err := cw.Write(CSVHeader); err != nil {
 		return err
 	}
 	for _, e := range rows {
 		stamp := ""
 		if !e.Time.IsZero() {
-			stamp = e.Time.UTC().Format(time.RFC3339Nano)
+			stamp = e.Time.UTC().Format(time.RFC3339)
 		}
 		rec := []string{
-			strconv.Itoa(int(e.CA)),
 			strconv.Itoa(int(e.IOA)),
 			e.Type.String(),
 			e.Value,

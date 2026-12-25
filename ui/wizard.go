@@ -214,8 +214,13 @@ func (a *App) openWizard() {
 			delete(a.textFields, name)
 		}
 	}
+	// Every wizard seg cell lives under the wizard. prefix (wizard.proto,
+	// wizard.role, wizard.dataset, wizard.<field>…): clear by prefix so a new
+	// control cannot leak a stale choice into the next draft. The dataset
+	// picker used to key by its localized label, which orphaned a cell per
+	// language (I2); it is wizard.dataset now.
 	for name := range a.segCells {
-		if name == "wizard.proto" || name == "wizard.role" || strings.HasPrefix(name, i18n.T(a.language(), i18n.WizardDataset)) {
+		if strings.HasPrefix(name, "wizard.") {
 			delete(a.segCells, name)
 			delete(a.segFields, name)
 		}
@@ -224,15 +229,6 @@ func (a *App) openWizard() {
 	// The dialog is shown by this cell: a draft that is open but whose cell is
 	// false never draws, which is the wizard that "does not open".
 	a.dialogCell("wizard").Set(true)
-	a.bump()
-}
-
-// openWizardFor opens the draft on a role, which is what the first-launch
-// screen's two doors do: an operator who pressed 新建主站 has already answered
-// step 1's second question, and asking it again is a form that did not listen.
-func (a *App) openWizardFor(role instance.Role) {
-	a.openWizard()
-	a.wi.role = role
 	a.bump()
 }
 
@@ -255,15 +251,9 @@ func (a *App) wizardDialog(p palette, l i18n.Lang) {
 			return
 		}
 		u.Overlay(func() {
-			u.Box().Style(
-				s.Width(s.Percent(100)), s.Height(s.Percent(100)),
-				s.Background(s.RGBA(15, 21, 24, 0.42)),
-				s.Align(s.Center), s.Justify(s.Center),
-			).Children(func() {
-				u.Column().Style(
-					s.Width(760), s.Padding(18, 20), s.Radius(14),
-					s.Background(p.Panel),
-					s.BorderWidth(1), s.BorderColor(p.Hairline), s.Gap(14),
+			scrimBox(s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				surfaceCard(p,
+					s.Width(760), s.Padding(18, 20), s.Gap(14),
 				).Children(func() {
 					a.wizardHeader(p, l)
 					// The step is a cell too: the marks, the fields and the footer
@@ -302,7 +292,8 @@ func (a *App) wizardHeader(p palette, l i18n.Lang) {
 			}
 			names := a.stepKeysAt()
 			return observableText(l, ObsWizardSubtitle, n, len(wizardSteps), i18n.T(l, names[n-1]))
-		}).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		}).Description(ObsWizardSubtitle).
+			Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 	})
 	u.Row().Style(s.Width(s.Percent(100)), s.Gap(8), s.Align(s.Center)).Children(func() {
 		for i, key := range steps {
@@ -310,15 +301,10 @@ func (a *App) wizardHeader(p palette, l i18n.Lang) {
 			u.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				// The mark and the word follow the step: done, current or ahead
 				// are three states of the same cell.
-				u.Row().Style(s.Width(22), s.Height(22), s.Radius(11), s.NoShrink(true),
-					s.Justify(s.Center), s.Align(s.Center)).
-					Style(s.Dynamic(func() s.Attr {
-						n := a.wi.stepCell.Get()
-						if number < n || number == n {
-							return s.Of(s.Background(p.Accent))
-						}
-						return s.Of(s.Background(p.Sunken))
-					})).Children(func() {
+				stepMarker(p, func() bool {
+					n := a.wi.stepCell.Get()
+					return number < n || number == n
+				}).Children(func() {
 					u.Text(func() string {
 						if number < a.wi.stepCell.Get() {
 							return "✓"
@@ -341,8 +327,7 @@ func (a *App) wizardHeader(p palette, l i18n.Lang) {
 				}))
 			})
 			if i < len(steps)-1 {
-				u.Row().Style(s.Height(1), s.Grow(1), s.Basis(0),
-					s.Background(p.Hairline))
+				dividerRow(p, s.Grow(1), s.Basis(0))
 			}
 		}
 	})
@@ -379,13 +364,12 @@ func (a *App) wizardRole(p palette, l i18n.Lang) {
 			a.wi.proto = instance.Proto104
 		}
 	})
-	name, note := i18n.WizardProto104, i18n.WizardProto104Note
+	name := i18n.WizardProto104
 	if a.wi.proto == instance.Proto101 {
-		name, note = i18n.WizardProto101, i18n.WizardProto101Note
+		name = i18n.WizardProto101
 	}
 	u.Column().Style(s.Gap(2)).Children(func() {
 		u.Text(i18n.T(l, name)).Style(s.FontSize(typeCaption), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text(i18n.T(l, note)).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 	})
 
 	if a.wi.role == instance.Master {
@@ -458,11 +442,7 @@ func (a *App) wizardCarrier(p palette, l i18n.Lang) {
 				s.Padding(10, 0, 0, 0)).Children(func() {
 				u.Text(i18n.T(l, i18n.WizardAccept)).Style(
 					s.FontSize(typeCaption), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(l, i18n.WizardAcceptHint)).Style(
-					s.FontSize(typeHint), s.TextColor(p.TextMuted))
-				u.Row().Style(s.Padding(8, 10), s.Radius(fieldRadius),
-					s.Background(p.Sunken),
-					s.BorderWidth(1), s.BorderColor(p.Hairline)).Children(func() {
+				well(p, fieldRadius, u.Row().Style(s.Padding(8, 10))).Children(func() {
 					u.Textf("K %d · W %d · T0 %s · T1 %s · T2 %s · T3 %s",
 						prof.K, prof.W, duration(prof.T0), duration(prof.T1),
 						duration(prof.T2), duration(prof.T3)).Style(
@@ -513,7 +493,7 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 				labels[i] = d.name
 			}
 			u.Row().Style(s.NoShrink(true)).Children(func() {
-				a.segmented(p, &a.wi.dataset, i18n.T(l, i18n.WizardDataset), labels...)
+				a.segmentedKey(p, &a.wi.dataset, "wizard.dataset", i18n.T(l, i18n.WizardDataset), labels...)
 			})
 		})
 		u.Row().Style(s.Grow(1), s.Basis(0))
@@ -525,19 +505,16 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 				s.SingleLine(true), s.Ellipsis("…")).Tooltip(dir)
 		})
 	})
-	u.Text(i18n.T(l, i18n.WizardDatasetHint)).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted))
 
 	// The CSV import (F5.5, S8.5). A refusal lands in the same place a wrong
 	// number does, and it names the line: an operator with a 300-row file needs
 	// to know which row, not that one of them is wrong.
-	u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Gap(8), s.Align(s.Center)).Children(func() {
+	noteLine(s.Gap(8), s.Align(s.Center)).Children(func() {
 		// The path is typed rather than picked: a file picker is the window's
 		// business, and the parse with its refusal is what the step asserts.
-		pathIn := u.TextInput(a.textCell(&a.wi.csvPath, "wi.csvPath"))
+		pathIn := compactInput(a.textCell(&a.wi.csvPath, "wi.csvPath"), s.Width(280))
 		pathIn.Label(observableText(l, ObsWizardCsvPath))
-		pathIn.Style(s.Width(280), s.Height(26))
-		importBtn := u.Button(i18n.T(l, i18n.ActionImportCSV)).Style(s.NoShrink(true)).
+		importBtn := btn(i18n.T(l, i18n.ActionImportCSV)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsWizardImportCSV))
 		importBtn.OnClick(func() { a.importCSV() })
 		if a.wi.csvError != "" {
@@ -550,10 +527,10 @@ func (a *App) wizardData(p palette, l i18n.Lang) {
 	// The summary follows the choices, so it is a binding, not a value: the
 	// body runs once, and a text built from the form here would be frozen at
 	// what the form held when the dialog first opened.
-	datasetCell := a.segCell(&a.wi.dataset, i18n.T(l, i18n.WizardDataset))
-	u.Row().Style(s.Width(s.Percent(100)), s.Padding(12, 14), s.Radius(cardRadius),
-		s.Background(p.Sunken),
-		s.BorderWidth(1), s.BorderColor(p.Hairline), s.Align(s.Center)).Children(func() {
+	datasetCell := a.segCell(&a.wi.dataset, "wizard.dataset")
+	well(p, cardRadius, u.Row().Style(
+		s.Width(s.Percent(100)), s.Padding(12, 14), s.Align(s.Center),
+	)).Children(func() {
 		u.Column().Style(s.Gap(3)).Children(func() {
 			a.wizardLabel(p, i18n.WizardSummaryTitle)
 			// A 101 line summarizes the line, not a dataset: what the operator
@@ -609,19 +586,19 @@ func (a *App) wizardFooter(p palette, l i18n.Lang) {
 	u.Row().Style(s.Width(s.Percent(100)), s.Gap(8), s.Align(s.Center),
 		s.Padding(12, 0, 0, 0),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline)).Children(func() {
-		cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+		cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 		cancel.OnClick(func() { a.closeWizard() })
 		u.Row().Style(s.Grow(1), s.Basis(0))
 		// Back and forward follow the step, so both branches are Show: a plain
 		// if here would pick one as the dialog was first made and keep it.
 		u.Show(func() bool { return a.wi.stepCell.Get() > 1 }, func() {
-			prev := u.Button(i18n.T(l, i18n.ActionPrevStep)).Style(s.NoShrink(true))
+			prev := btn(i18n.T(l, i18n.ActionPrevStep)).Style(s.NoShrink(true))
 			prev.OnClick(func() { a.wizardBack() })
 		})
 		u.Show(func() bool { return a.wi.stepCell.Get() < len(wizardSteps) }, func() {
 			// A step whose fields do not hold is not a step the operator can
 			// leave: the fields already say which one, so the button says no.
-			next := u.PrimaryButton(i18n.T(l, i18n.ActionNextStep)).Style(s.NoShrink(true))
+			next := primaryBtn(i18n.T(l, i18n.ActionNextStep)).Style(s.NoShrink(true))
 			// The button is never disabled: a step that cannot be left is told so
 			// when 下一步 is pressed, with the field named. Disabling it here would
 			// have to judge the draft inside a binding — and a binding may not
@@ -629,7 +606,7 @@ func (a *App) wizardFooter(p palette, l i18n.Lang) {
 			next.OnClick(func() { a.wizardNext() })
 			next.OnClick(func() { a.wizardNext() })
 		}, func() {
-			create := u.PrimaryButton(i18n.T(l, i18n.WizardSaveStart)).Style(s.NoShrink(true))
+			create := primaryBtn(i18n.T(l, i18n.WizardSaveStart)).Style(s.NoShrink(true))
 			create.OnClick(func() { a.wizardSave() })
 		})
 	})
@@ -979,9 +956,8 @@ func (a *App) wizardInput(p palette, title i18n.Key, value *string, key string, 
 	l := a.language()
 	u.Column().Style(s.Gap(3)).Children(func() {
 		u.Text(i18n.T(l, title)).Style(s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
-		in := u.TextInput(a.textCell(value, "wi."+key))
+		in := fieldInput(a.textCell(value, "wi."+key), s.Width(width))
 		in.Label(i18n.T(l, title))
-		in.Style(s.Width(width), s.Height(28))
 		// The refusal is a cell too: it is written when 下一步 judges the step,
 		// which is after this input was made.
 		// The cell is made with the window; a key with none shows no line.
@@ -1000,7 +976,7 @@ func (a *App) wizardChoices(p palette, title i18n.Key, value *int, labels ...str
 	u.Column().Style(s.Gap(3)).Children(func() {
 		a.wizardLabel(p, title)
 		u.Row().Style(s.NoShrink(true)).Children(func() {
-			a.segmented(p, value, i18n.T(a.language(), title), labels...)
+			a.segmentedKey(p, value, "wizard."+string(title), i18n.T(a.language(), title), labels...)
 		})
 	})
 }

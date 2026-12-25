@@ -33,3 +33,33 @@ jobs:
           fi
       - name: go test -race
         run: go test -race ./...
+      # The design face of the build: every screen's fields against the board it
+      # was drawn on, and the four shared regions against the frame board. Both
+      # read files only — no browser, no server — which is what lets them run on
+      # every push instead of going stale like a screenshot folder.
+      #
+      # A red here is a finding, not a flake: on 2026-12-08 it is five screens
+      # whose fields drifted from the canvas and one toolbar action the window
+      # cannot draw at all (see docs/verification/).
+      - name: design parity
+        run: make design-check
+
+  # S0 base gate: one row, button, input and chip must change the window's
+  # pixels when pressed in the packaged app (tools/realapp/probe). macOS only:
+  # it posts Quartz clicks and captures the window with screencapture, so the
+  # runner needs a signed-in desktop session with Accessibility granted. A
+  # hosted macos runner that cannot deliver synthetic input fails the preflight
+  # with that reason instead of passing on an unchanged frame.
+  gate-real:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: build the app
+        run: make app
+      - name: gate-real
+        run: make gate-real

@@ -203,6 +203,18 @@ type Options struct {
 	// SelectBeforeOperate makes a command need select-then-execute. The default
 	// is direct execute, which is what a simulation of a simple station wants.
 	SelectBeforeOperate bool
+	// MaxMasters is how many masters may be connected at once. Zero means no
+	// ceiling. A master past it is disconnected on accept, and the sessions
+	// already served are left alone: the ceiling refuses the new one, it does
+	// not evict an old one.
+	MaxMasters int
+	// Clock is the served station's clock policy: whether a C_CS_NA_1
+	// request adjusts the station clock or only records the deviation, and
+	// which clock that deviation is measured on. The zero value records
+	// every request against the process's wall clock and never moves it; a
+	// test injects a virtual clock here so a three-minute offset is a value
+	// it sets, not a wait it sleeps through.
+	Clock station.ClockOptions
 	// Observe hears every inbound ASDU, tagged with the master that sent it.
 	// Nil observes nothing. It runs on the session's goroutine, so a slow
 	// observer slows that master and nobody else.
@@ -248,6 +260,15 @@ type Outstation struct {
 	points   []Point
 	sessions []*station.Outstation
 	served   int
+	// pending counts the connections accepted but not yet in sessions: the
+	// ceiling has to see them, or two masters arriving together both read the
+	// same free slot.
+	pending int
+	// refused counts the masters the ceiling turned away, and refusedAt is the
+	// ceiling that did it. The window draws them: a silent refusal is a master
+	// that "just does not work".
+	refused   int
+	refusedAt int
 	// labels ties a session to the letter it was accepted under, so an observer
 	// and the window name the same master.
 	labels map[*station.Outstation]string
@@ -322,6 +343,28 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 		_ = c.Close()
 		return
 	}
+	// The ceiling is judged before the session is made: a master that will not
+	// be served should not see a link come up first. The masters already
+	// connected are untouched by it.
+	if max := o.opts.MaxMasters; max > 0 && len(o.sessions)+o.pending >= max {
+		o.refused++
+		o.refusedAt = max
+		o.mu.Unlock()
+		_ = c.Close()
+		return
+	}
+	o.pending++
+	// The slot is reserved until the session is in the list; every path out of
+	// this function before that has to release it.
+	inList := false
+	defer func() {
+		if inList {
+			return
+		}
+		o.mu.Lock()
+		o.pending--
+		o.mu.Unlock()
+	}()
 	points := clonePoints(o.points)
 	o.mu.Unlock()
 
@@ -341,6 +384,7 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 		Files:     o.opts.Files,
 		QueueSize: o.opts.QueueSize,
 		Command:   station.CommandOptions{Mode: o.commandMode()},
+		Clock:     o.opts.Clock,
 		OnASDU:    observe,
 	})
 	if err != nil {
@@ -361,6 +405,8 @@ func (o *Outstation) serve(ctx context.Context, c *apci.Conn) {
 		return
 	}
 	o.sessions = append(o.sessions, st)
+	o.pending--
+	inList = true
 	if o.labels == nil {
 		o.labels = make(map[*station.Outstation]string)
 	}
@@ -507,6 +553,26 @@ func (o *Outstation) LastWrite() uint32 {
 	return o.lastPoint
 }
 
+// LastClock is the newest served session's clock exchange: the station's own
+// time when the request arrived, the time the master asked for, and the
+// deviation between them. Zero when no master has sent C_CS_NA_1 yet.
+//
+// It is the station side of the answer. A master only sees its own time tag
+// echoed back, so a window that wants to say what the station's clock reads
+// has to ask the station it runs, which is what this is for.
+func (o *Outstation) LastClock() station.ClockResult {
+	o.mu.Lock()
+	var st *station.Outstation
+	if n := len(o.sessions); n > 0 {
+		st = o.sessions[n-1]
+	}
+	o.mu.Unlock()
+	if st == nil {
+		return station.ClockResult{}
+	}
+	return st.LastClock()
+}
+
 // commandMode maps the select-before-operate switch onto g60870's mode.
 func (o *Outstation) commandMode() station.CommandMode {
 	if o.opts.SelectBeforeOperate {
@@ -618,6 +684,15 @@ func (o *Outstation) Sessions() int {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return len(o.sessions)
+}
+
+// Refusals reports how many masters the ceiling turned away and the ceiling
+// that did it (0 when none is configured). The window draws it, because a
+// master that is refused without a word looks like a broken address.
+func (o *Outstation) Refusals() (count, ceiling int) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.refused, o.refusedAt
 }
 
 // Served reports how many masters have connected since Listen.

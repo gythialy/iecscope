@@ -16,6 +16,7 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
 	"github.com/gythialy/iecscope/internal/ledger"
 	"github.com/gythialy/iecscope/internal/redundancy"
@@ -28,16 +29,15 @@ import (
 // instance list, because the panes it exists to draw live there.
 func panelApp() *App {
 	a := New(ledger.New(256), session.New(ledger.New(256)), nil, testManager())
+	// Host independence: the seed is System now, so pin the concrete
+	// default directly here (SeedSystemLanguage only resolves System) —
+	// every pane test asserts in Chinese unless it says otherwise.
+	a.lang.Set(i18n.Default)
 	a.screen.Set(screenWorkspace)
 	// The window's queue, as a real one has: what a goroutine posts runs on the
 	// test's own thread, which is what keeps a pane out of a goroutine.
 	var mu sync.Mutex
 	var queue []func()
-	a.SetUpdater(func(fn func()) {
-		mu.Lock()
-		queue = append(queue, fn)
-		mu.Unlock()
-	})
 	a.drain = func() {
 		for {
 			mu.Lock()
@@ -225,13 +225,10 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 			t.Fatalf("the file pane does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
 		}
 	}
-	if !tt.HasText("还没有目录：先按 IOA 列一次。") {
-		t.Fatalf("the empty directory hint is missing:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	// The pane states what the progress line can show: an upload knows its total,
-	// a download does not, because the station never announces one.
-	if !hasPrefix(tt.Texts(), "上传按已发/总长的比例显示") {
-		t.Fatalf("the progress note is missing:\n%s", strings.Join(tt.Texts(), "\n"))
+	// Unconnected, the empty listing names the missing connection instead of
+	// the list-first hint (item 8): guidance, never a gate on List itself.
+	if !tt.HasText("没有已连接的主站，请先连接") {
+		t.Fatalf("the no-master guidance is missing:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
 
 	// A directory read without a master is one result line, not a silent no-op.
@@ -239,17 +236,21 @@ func TestObjectsAndFilesPanes(t *testing.T) {
 	if err := tt.Click("列目录"); err != nil {
 		t.Fatalf("click 列目录: %v", err)
 	}
-	waitIdle(t, func() bool { return state(a, func() bool { return a.file.busy }) })
+	waitIdle(t, func() bool { return a.fileBusyNow() })
 	if got := len(a.files.Results()); got <= before {
 		t.Fatalf("the pane recorded %d result lines, want more than %d", got, before)
 	}
 	if r := a.files.Results(); r[len(r)-1].Out.String() != "失败" {
 		t.Fatalf("the refused read is %s, want a failure line", r[len(r)-1].Out)
 	}
-	frame(a, tt)
-	if !tt.HasText("filetransfer: no connected master") {
-		t.Fatalf("the refusal is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
+	// The refusal text lands on screen via the window queue, not in the
+	// click's own frame: poll frames until it shows (waitFrame paradigm,
+	// 10s bound) instead of asserting on the single next frame, which raced
+	// the drain. No assertion weakened — the same text must appear.
+	refusal := i18n.T(i18n.Default, i18n.ErrFileNoMaster)
+	waitFrame(t, tt, "the refusal to reach the screen", func() bool {
+		return tt.HasText(refusal)
+	})
 }
 
 // TestLedgerMarksTheConnection is #16's ledger half: the row says which
@@ -264,16 +265,12 @@ func TestLedgerMarksTheConnection(t *testing.T) {
 	// view it is looking at rather than leaning on the default.
 	a.panel.Set(panelLedger)
 	tt := settle(t, a, a.View)
-	if !tt.HasText("链路") {
-		t.Fatalf("the ledger has no connection column:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	if !tt.HasText("B") {
-		t.Fatalf("the plane a frame came through is not on screen:\n%s", strings.Join(tt.Texts(), "\n"))
-	}
-	// A row from a single-plane session says so rather than leaving the cell
-	// blank, which would read as a defect.
-	if !tt.HasText("—") {
-		t.Fatalf("an unmarked row has no placeholder:\n%s", strings.Join(tt.Texts(), "\n"))
+	// The ledger's first column is the frame sequence (#); the redundancy
+	// plane moved to a filter criterion, not a column (P1-2).
+	for _, want := range []string{"#", "1", "2", "3"} {
+		if !tt.HasText(want) {
+			t.Fatalf("the ledger does not mark %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
+		}
 	}
 }
 
@@ -439,35 +436,37 @@ func TestSimulationPatrolPaneRunsAHiddenPatrol(t *testing.T) {
 
 // access reads one element of the accessibility tree by the name it announces.
 //
-// v1's Tester.Access returns the whole tree; a step still asks whether a named
-// control is there and says what it is, so the lookup stays in one place.
+// Tester.AccessAll is the tree (v1.0.0-beta.16 removed the Tester.Access that
+// handed out the framework's own platform tree); a step still asks whether a
+// named control is there and says what it is, so the lookup stays in one place.
 type accessInfo struct {
 	Label, Value, Description string
 	Bounds                    u.Rect
 	Checked, Disabled         bool
 }
 
-// The two state bits the tests ask about. platform.AccessStates is internal to
-// the framework, so its values are mirrored here: 1<<1 is disabled and 1<<2 is
-// checked, which the framework's own constant block fixes.
-const (
-	stateDisabled = 1 << 1
-	stateChecked  = 1 << 2
-)
+// readAccess is one node of the accessibility tree in the local shape the steps
+// compare. Bounds is UnclippedBounds: the element's laid-out box, which is what
+// the platform node read before beta.16 — AccessInfo.Bounds is that box cut by
+// the scroll containers and clips around it, and the steps measure a control
+// that is in the window's layout whether or not a clip hides part of it.
+// Checked is the framework's own boolean, and Selected beside it: the one state
+// bit reads as Checked on a check box, switch or radio, and as Selected on a
+// tab, list row or grid cell (tester_access accessInfo).
+func readAccess(a u.AccessInfo) accessInfo {
+	return accessInfo{
+		Label: a.Name, Value: a.Value, Description: a.Description,
+		Bounds:   a.UnclippedBounds,
+		Checked:  a.Checked || a.Selected,
+		Disabled: a.Disabled,
+	}
+}
 
 func access(t *testing.T, tt *u.Tester, name string) (accessInfo, bool) {
 	t.Helper()
-	for _, n := range tt.Access().Nodes {
-		if n.Label == name {
-			return accessInfo{
-				Label: n.Label, Value: n.Value, Description: n.Description,
-				Bounds: u.Rect{
-					X: float32(n.Bounds.X), Y: float32(n.Bounds.Y),
-					W: float32(n.Bounds.W), H: float32(n.Bounds.H),
-				},
-				Disabled: uint32(n.States)&stateDisabled != 0,
-				Checked:  uint32(n.States)&stateChecked != 0,
-			}, true
+	for _, n := range tt.AccessAll() {
+		if n.Name == name {
+			return readAccess(n), true
 		}
 	}
 	return accessInfo{}, false
@@ -478,14 +477,9 @@ func access(t *testing.T, tt *u.Tester, name string) (accessInfo, bool) {
 // for the group rather than for one segment.
 func accessByRole(t *testing.T, tt *u.Tester, role u.AccessRole, name string) (accessInfo, bool) {
 	t.Helper()
-	for _, n := range tt.Access().Nodes {
-		if n.Role == role && n.Label == name {
-			return accessInfo{
-				Label: n.Label, Value: n.Value, Description: n.Description,
-				Bounds:   u.Rect{X: float32(n.Bounds.X), Y: float32(n.Bounds.Y), W: float32(n.Bounds.W), H: float32(n.Bounds.H)},
-				Checked:  uint32(n.States)&stateChecked != 0,
-				Disabled: uint32(n.States)&stateDisabled != 0,
-			}, true
+	for _, n := range tt.AccessAll() {
+		if n.Role == role && n.Name == name {
+			return readAccess(n), true
 		}
 	}
 	return accessInfo{}, false

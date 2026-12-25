@@ -4,10 +4,10 @@ go 1.27.3
 
 require (
 	github.com/creack/pty v1.1.24
-	github.com/egoist/mygo v1.0.0-beta.9
+	github.com/egoist/mygo v1.0.0-beta.16
 	github.com/gythialy/g60870 v0.2.1
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

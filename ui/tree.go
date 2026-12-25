@@ -16,10 +16,6 @@ import (
 // (骨架 §2: list.instance and list.connection). A master and an idle station
 // have no children, and draw none.
 
-// connRowHeight is a connection row's height; it is shorter than an instance's,
-// because its row carries a name and nothing else.
-const connRowHeight = 24
-
 // connRowsShown is how many of a station's masters get a row before the rest
 // collapse into one line (骨架 §6: four or more fold to 主站-1（+7）).
 const connRowsShown = 3
@@ -47,11 +43,15 @@ func (a *App) treeDetail(l i18n.Lang, inst *instance.Instance) string {
 	if inst.Spec.Role == instance.Slave {
 		role = i18n.T(l, i18n.InstancesRoleSlave)
 	}
-	// The canvas's own line: protocol, role, then the port the row is about
-	// (Workspace-A: .side-item .meta "104 从站 · 2404"). CA is not on it.
+	// The canvas's own line: protocol, role, then the endpoint the row is
+	// about (Workspace-A: .side-item .meta "104 从站 · 2404"). A 101 row has
+	// no port: its endpoint is the device node, and printing port 0 there
+	// said nothing. CA is not on it either way.
 	proto := "104"
+	where := fmt.Sprint(inst.Spec.Port)
 	if inst.Spec.Proto == instance.Proto101 {
 		proto = "101"
+		where = inst.Spec.Device
 	}
-	return i18n.Tf(l, i18n.InstancesTreeDetail, proto, role, fmt.Sprint(inst.Spec.Port))
+	return i18n.Tf(l, i18n.InstancesTreeDetail, proto, role, where)
 }

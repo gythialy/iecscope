@@ -16,6 +16,7 @@ import (
 
 	"github.com/gythialy/g60870/capture"
 	"github.com/gythialy/g60870/iec"
+	"github.com/gythialy/g60870/link"
 	"github.com/gythialy/g60870/profile"
 	"github.com/gythialy/g60870/sdk"
 
@@ -120,6 +121,16 @@ type Session struct {
 	params   Params
 	master   *sdk.Master
 	cancel   context.CancelFunc
+
+	// reconnectOn and reconnectGap are the window's auto-reconnect policy
+	// (S23.3). manualClose is set by Disconnect so a deliberate close is
+	// never read as a drop; timer is the pending re-dial it cancels.
+	reconnectOn   bool
+	reconnectGap  time.Duration
+	replayInit    bool
+	replayInitSet bool
+	manualClose   bool
+	timer         *time.Timer
 	// stopper is how Disconnect tears down a master this session did not dial.
 	// It is set by Attach and nil for a master Connect built.
 	stopper func(context.Context) error
@@ -132,6 +143,13 @@ type Session struct {
 	// The milestones of an interrogation are frames, not return values, so the
 	// only place they can be counted is where the frames arrive.
 	observer atomic.Pointer[func(*iec.ASDU)]
+
+	// protocolErr is the newest refusal the station sent, as one line, and
+	// protocolHandler is who hears about it. A refusal arrives on the frame
+	// reader's goroutine, which is why the handler is told there rather than
+	// the window polling for it between frames.
+	protocolErr     atomic.Pointer[string]
+	protocolHandler atomic.Pointer[func(string)]
 
 	// sources is where each point's current value came from. It has its own
 	// lock because the recorder goroutine writes it on every frame while a
@@ -148,6 +166,10 @@ func New(rows *ledger.Buffer) *Session {
 
 // Objects returns the information object table this session maintains.
 func (s *Session) Objects() *objects.Store { return s.points }
+
+// Rows returns the ledger this session fills: the one counter source the
+// status surfaces read, so 收发 cannot disagree between panes.
+func (s *Session) Rows() *ledger.Buffer { return s.rows }
 
 // Source is where one point's value came from: an interrogation answer, a
 // spontaneous change, a read, or the value this window last sent. The panel shows
@@ -252,12 +274,55 @@ func (s *Session) Master() *sdk.Master {
 	return s.master
 }
 
+// SetReconnect installs the window's reconnect policy on this session: while
+// enabled, a link that drops on its own is re-dialled after the backoff, so
+// the operator does not have to. replayInit says whether that re-dial
+// replays the initialisation sequence or skips to a live link. Disconnect
+// stops it, because a deliberate close is not a drop. A zero backoff is a
+// minute, the sheet's own default.
+func (s *Session) SetReconnect(enabled bool, backoff time.Duration, replayInit ...bool) {
+	if backoff <= 0 {
+		backoff = time.Minute
+	}
+	ri := true
+	if len(replayInit) > 0 {
+		ri = replayInit[0]
+	}
+	s.mu.Lock()
+	s.reconnectOn, s.reconnectGap, s.replayInit, s.replayInitSet = enabled, backoff, ri, true
+	if !enabled && s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	s.mu.Unlock()
+}
+
 // Connect dials and runs the initialisation sequence. It returns once the
 // session is ready or has failed; the frames arrive on the recorder goroutine.
+// A failed dial leaves the session closed and no watcher running. A
+// successful dial starts the watcher, which only acts when the reconnect
+// policy is on: a first connect's own drop must still be named.
 func (s *Session) Connect(ctx context.Context, p Params) error {
+	return s.dial(ctx, p, false)
+}
+
+// dial is Connect with the reconnect policy's one difference: a redialed
+// dial's initialisation is the one the policy asked for (replayInit), while
+// a first connect always runs the full sequence — the switch says
+// 重连后重放初始化， and a first connect that skipped its interrogation
+// would come up with an empty point table.
+func (s *Session) dial(ctx context.Context, p Params, redialed bool) error {
 	if s.Master() != nil {
 		return errors.New("session: already connected")
 	}
+	// A manual Connect after a Disconnect is the operator asking for a link
+	// again: the close guard left by that Disconnect (manualClose) would
+	// otherwise abort this handshake as "closed during connect" before it is
+	// cleared on success. A Disconnect that lands during this dial sets it
+	// again, and the post-handshake check still honours it.
+	s.mu.Lock()
+	s.manualClose = false
+	s.mu.Unlock()
 	if p.Profile == (profile.Profile{}) {
 		p.Profile = profile.IEC104
 	}
@@ -278,7 +343,24 @@ func (s *Session) Connect(ctx context.Context, p Params) error {
 	}
 
 	runCtx, cancel := context.WithCancel(ctx)
-	opts, err := p.Carrier.masterOptions(runCtx, p, rec)
+	// replayInit is a tri-state in disguise: the zero session never had the
+	// policy installed, and its dials must replay like every dial before
+	// the switch existed. Only a redial with an explicit
+	// SetReconnect(..., false) skips. The snapshot is taken under the lock:
+	// SetReconnect writes these fields under mu, and an unlocked read here
+	// is a data race the moment the sheet is saved mid-dial.
+	s.mu.Lock()
+	replay := true
+	if redialed && s.replayInitSet {
+		replay = s.replayInit
+	}
+	s.mu.Unlock()
+	opts, err := p.Carrier.masterOptions(runCtx, p, rec, replay)
+	// The dispatcher hands every decoded ASDU here before waking the waiter
+	// an exchange is blocked on, so the milestone observer sees ACT_CON and
+	// ACT_TERM in wire order — the recorder's drain could deliver them
+	// after InterrogatePhases had already returned and cleared it.
+	opts.OnASDU = s.observeASDU
 	if err != nil {
 		cancel()
 		_ = rec.Close()
@@ -301,10 +383,103 @@ func (s *Session) Connect(ctx context.Context, p Params) error {
 	}
 
 	s.mu.Lock()
+	if s.manualClose {
+		// The operator closed during the handshake: honour it instead of
+		// installing a master nobody asked to keep.
+		s.mu.Unlock()
+		cancel()
+		_ = m.Stop(context.Background())
+		_ = rec.Close()
+		s.set(Closed, "link closed")
+		return errors.New("session: closed during connect")
+	}
+	s.manualClose = false
 	s.master, s.cancel = m, cancel
 	s.mu.Unlock()
 	s.set(Ready, "")
+	// Every dial is watched, first or redialed: the watcher only acts when
+	// the policy is on, and a first connect's drop inside a later switch-on
+	// must still be named. The manualClose/head guards keep it from
+	// re-dialling a deliberate close.
+	go s.watchLink(m, runCtx)
 	return nil
+}
+
+// watchLink waits for one master's dispatcher to end and, when the link died
+// on its own rather than through Disconnect, names the drop and — while the
+// reconnect policy is on — re-dials after the backoff. The caller's context
+// is not the watcher: Connect's caller bounds the handshake, then lets go,
+// so a cancelled handshake context must not read as a deliberate close.
+// manualClose, set only by Disconnect, is the one witness of that.
+func (s *Session) watchLink(m *sdk.Master, runCtx context.Context) {
+	_ = runCtx
+	// The dispatcher is the one consumer of Recv, and it ends when the link
+	// closes or the context is cancelled; the link state is the only public
+	// witness of the first, so poll it rather than steal Recv from it.
+	for {
+		s.mu.Lock()
+		manual := s.manualClose
+		head := s.master
+		s.mu.Unlock()
+		if manual || head != m {
+			return
+		}
+		if c := m.Conn(); c == nil || c.State() == link.StateDown {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	s.mu.Lock()
+	if s.master != m {
+		s.mu.Unlock()
+		return
+	}
+	s.master, s.cancel = nil, nil
+	enabled, backoff, manual := s.reconnectOn, s.reconnectGap, s.manualClose
+	if manual || !enabled || backoff <= 0 {
+		s.mu.Unlock()
+		s.set(Closed, "link closed")
+		return
+	}
+	// The timer is armed under the lock, so a Disconnect racing this cannot
+	// miss the cancel: it either stops this timer or has already set
+	// manualClose, which the callback re-checks before dialling.
+	s.timer = time.AfterFunc(backoff, func() { s.redial() })
+	s.mu.Unlock()
+	s.set(Closed, "link closed")
+}
+
+// redial is one reconnect attempt. A failed dial is not the end: the station
+// may simply still be down, and the policy's promise is that the network
+// coming back within the backoff window leaves the session ready again —
+// so a miss re-arms the same backoff until the operator closes manually or
+// turns the switch off.
+func (s *Session) redial() {
+	s.mu.Lock()
+	if s.manualClose || !s.reconnectOn || s.master != nil {
+		s.timer = nil
+		s.mu.Unlock()
+		return
+	}
+	backoff := s.reconnectGap
+	s.timer = nil
+	s.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	err := s.dial(ctx, s.Params(), true)
+	cancel()
+	if err == nil {
+		return // dial started its own watcher for the new master
+	}
+	// Still down: re-arm, unless something stopped us meanwhile.
+	s.mu.Lock()
+	if s.manualClose || !s.reconnectOn || s.master != nil {
+		s.mu.Unlock()
+		return
+	}
+	s.timer = time.AfterFunc(backoff, func() { s.redial() })
+	s.mu.Unlock()
+	s.set(Closed, describe(err))
 }
 
 // Attach installs a master this session did not dial, so a link built by another
@@ -331,6 +506,11 @@ func (s *Session) Attach(m *sdk.Master, stop func(context.Context) error) error 
 // Disconnect stops the session. The ledger keeps every frame it already has.
 func (s *Session) Disconnect(ctx context.Context) error {
 	s.mu.Lock()
+	s.manualClose = true
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
 	m, cancel, stop := s.master, s.cancel, s.stopper
 	s.master, s.cancel, s.stopper = nil, nil, nil
 	s.mu.Unlock()
@@ -362,8 +542,9 @@ func (s *Session) Interrogate(ctx context.Context) (time.Duration, error) {
 
 // InterrogatePhases is Interrogate with the milestones reported as they arrive:
 // ACT_CON (PhaseConfirmed) and ACT_TERM (PhaseDone, carrying how many objects
-// the station answered with). onPhase may be nil. It runs on the recorder
-// goroutine, so a caller that draws must hand the work to its own frame.
+// the station answered with). onPhase may be nil. It runs on the master's
+// dispatcher goroutine, so a caller that draws must hand the work to its own
+// frame.
 //
 // The count is the number of information objects across the answer's data
 // ASDUs, not the number of frames: one ASDU can carry many objects, and S2.5
@@ -427,6 +608,33 @@ func (s *Session) ClockSync(ctx context.Context) error {
 	return nil
 }
 
+// ReadClock asks the station for its clock and returns its answer.
+//
+// C_CS_NA_1 is the only clock message the protocol has: the request carries a
+// time tag and the station answers it with a confirmation. The tag sent here
+// is t, so a station that only echoes the request still has its own reading
+// compared with ours on its side; a station that fills the answer in with its
+// clock tells us directly. Either way the exchange is the read: a station that
+// never answers leaves the caller with a timeout rather than a locked window.
+func (s *Session) ReadClock(ctx context.Context, t time.Time) (*iec.ASDU, error) {
+	m := s.Master()
+	if m == nil {
+		return nil, errors.New("session: not connected")
+	}
+	req := &iec.ASDU{
+		Type:    iec.CCSNA1,
+		Cause:   iec.Cause{Reason: iec.COTRequest},
+		CA:      s.commonAddress(),
+		Objects: []iec.Object{&iec.ClockSync{IOA: 0, T: iec.CP56From(t)}},
+	}
+	got, err := m.Exchange(ctx, req, func(a *iec.ASDU) bool { return a.Type == iec.CCSNA1 })
+	if err != nil {
+		s.set(Degraded, describe(err))
+		return nil, err
+	}
+	return got, nil
+}
+
 // describe keeps the first line of a wrapped protocol error: the UI has one
 // line for it and the rest belongs in the log.
 func describe(err error) string {
@@ -447,24 +655,66 @@ func (s *Session) tap(e capture.Entry) { s.TapOn("", e) }
 func (s *Session) TapOn(plane string, e capture.Entry) {
 	r, asdu := s.recorded(e)
 	r.Path = plane
-	s.rows.Append(r)
 	if asdu != nil {
-		s.points.Observe(asdu)
+		// The table says whether this frame changed a value; the ledger row
+		// carries that answer so a repeat is counted without being marked.
+		r.Changed = s.points.Observe(asdu)
 		// Provenance is read off the cause of transmission: an answer to an
 		// interrogation, a change the station volunteered, or the echo of a
 		// command. Only received frames say where the value came from.
 		if r.Dir == ledger.Rx {
 			s.recordSources(asdu)
 		}
-		// The milestones of an interrogation (ACT_CON, each data ASDU,
-		// ACT_TERM) only exist as frames, so the operation watching the answer
-		// reads them here. Only received frames count: the request's own
-		// ACT_CON-shaped header would otherwise confirm itself.
-		if f := s.observer.Load(); f != nil && r.Dir == ledger.Rx {
-			(*f)(asdu)
+		// A refusal is the station's answer about the link, not about the row:
+		// it goes to the log as well, where it outlives the ledger's buffer.
+		if r.Dir == ledger.Rx {
+			if line, refused := ProtocolError(asdu.Cause); refused {
+				s.noteProtocolError(line)
+			}
 		}
 	}
+	s.rows.Append(r)
 	s.ping()
+}
+
+// observeASDU feeds one decoded inbound ASDU to the operation watching for
+// it, if any. It is called from the master's OnASDU, which the dispatcher
+// runs before it wakes the waiter an exchange is blocked on — so a
+// milestone is never lost to the waiter's own return, the way it was when
+// the tap (fed by the recorder's drain goroutine) raced the waiter and
+// delivered ACT_CON and ACT_TERM after InterrogatePhases had already
+// cleared the observer.
+func (s *Session) observeASDU(a *iec.ASDU) {
+	if f := s.observer.Load(); f != nil {
+		(*f)(a)
+	}
+}
+
+// OnProtocolError installs what hears about a negative answer. It is called on
+// the goroutine that read the frame, so a handler must not touch the frame's
+// tree; writing to a log is what it is for.
+func (s *Session) OnProtocolError(fn func(string)) {
+	if fn == nil {
+		s.protocolHandler.Store(nil)
+		return
+	}
+	s.protocolHandler.Store(&fn)
+}
+
+// LastProtocolError is the newest refusal line, or "" before the first one.
+func (s *Session) LastProtocolError() string {
+	if p := s.protocolErr.Load(); p != nil {
+		return *p
+	}
+	return ""
+}
+
+// noteProtocolError keeps the line and tells the handler, if one is installed.
+func (s *Session) noteProtocolError(line string) {
+	s.protocolErr.Store(&line)
+	if f := s.protocolHandler.Load(); f != nil {
+		(*f)(line)
+	}
 }
 
 // recordSources stamps every object of one received ASDU with where its value
@@ -535,7 +785,22 @@ func row(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 	if e.Dir == capture.DirOut {
 		r.Dir = ledger.Tx
 	}
-	if len(e.PDU) < 6 || e.PDU[0] != 0x68 {
+	if len(e.PDU) < 2 || e.PDU[0] != 0x68 {
+		r.Type, r.Cause = "非 104 帧", fmt.Sprintf("%d 字节", len(e.PDU))
+		r.Summary = hexHead(e.PDU)
+		return r, nil
+	}
+	if want, cut := truncated(e.PDU); cut {
+		r.Truncated = true
+		if len(e.PDU) > 6 {
+			r.Type = typeLabel(iec.TypeID(e.PDU[6]))
+		} else {
+			r.Type = "截断帧"
+		}
+		r.Summary = fmt.Sprintf("长度不符 · 声明 %d 字节，实收 %d 字节", want, len(e.PDU))
+		return r, nil
+	}
+	if len(e.PDU) < 6 {
 		r.Type, r.Cause = "非 104 帧", fmt.Sprintf("%d 字节", len(e.PDU))
 		r.Summary = hexHead(e.PDU)
 		return r, nil
@@ -552,7 +817,7 @@ func row(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 			r.Summary = hexHead(e.PDU[6:])
 			return r, nil
 		}
-		r.Type = a.Type.String()
+		r.Type = typeLabel(a.Type)
 		r.Cause = a.Cause.String()
 		r.CA = fmt.Sprint(a.CA)
 		if n := len(a.Objects); n > 0 {
@@ -561,7 +826,13 @@ func row(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 				r.Summary = fmt.Sprintf("%d 个对象", n)
 			}
 		}
-		if r.Summary == "" {
+		if unknownType(a.Type) {
+			// An unassigned type has no known object shape, so the
+			// decoder's reading of it is a guess. The bytes are the fact:
+			// the summary is the ASDU's first eight, as an operator
+			// compares them with a device's manual.
+			r.Summary = hexHead(e.PDU[6:])
+		} else if r.Summary == "" {
 			r.Summary = summarize(a)
 		}
 		return r, a
@@ -575,6 +846,34 @@ func row(e capture.Entry, fl iec.FieldLengths) (ledger.Row, *iec.ASDU) {
 		r.Cause = fmt.Sprintf("N(R) %d", binary.LittleEndian.Uint16(e.PDU[4:6])>>1)
 	}
 	return r, nil
+}
+
+// unknownType reports whether the standard assigns the type identifier no
+// meaning. g60870 names such a type TYPE_NN; the ledger shows the byte instead.
+func unknownType(t iec.TypeID) bool {
+	return strings.HasPrefix(t.String(), "TYPE_")
+}
+
+// typeLabel names an ASDU type the way the ledger shows it: the standard
+// mnemonic when one exists, the hex identifier when it does not. 0xNN is what
+// an operator matches against a device's manual; TYPE_NN is the decoder's
+// private numbering.
+func typeLabel(t iec.TypeID) string {
+	if !unknownType(t) {
+		return t.String()
+	}
+	return fmt.Sprintf("0x%02X", uint8(t))
+}
+
+// truncated reports whether the frame's own length octet claims more bytes
+// than arrived, and how many it claimed. A short frame is still kept: its
+// header and the bytes that did arrive are what an operator has.
+func truncated(pdu []byte) (want int, cut bool) {
+	if len(pdu) < 2 || pdu[0] != 0x68 {
+		return 0, false
+	}
+	want = int(pdu[1]) + 2
+	return want, len(pdu) < want
 }
 
 // doublePointName names the two-bit state; 0 and 3 are not a position.

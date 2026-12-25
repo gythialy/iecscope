@@ -101,6 +101,7 @@ type patrolForm struct {
 	running bool
 	cancel  context.CancelFunc
 	report  sim.Report
+	cycle   int
 	done    bool
 	msg     string
 }
@@ -117,22 +118,17 @@ func (a *App) simulationPanel(p palette) {
 	l := a.language()
 	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
-		u.Column().Style(
-			s.Width(520), s.NoShrink(true), s.Height(s.Percent(100)), s.MinHeight(0),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+		paneCard(p, s.Width(520), s.NoShrink(true), s.MinHeight(0),
 			s.Padding(14, 14), s.Gap(6),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.SimTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.SimHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 			redField(p, i18n.T(l, i18n.FieldListenAddr), a.textCell(&a.simF.addr, "sim.addr"))
 			redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.simF.ca, "sim.ca"))
-			u.Row().Style(s.Height(30), s.NoShrink(true),
-				s.Width(s.Percent(100))).Children(func() {
+			formRow(s.Width(s.Percent(100))).Children(func() {
 				if a.sim == nil {
-					start := u.Button(i18n.T(l, i18n.ActionStartSim)).Style(s.NoShrink(true))
+					start := btn(i18n.T(l, i18n.ActionStartSim)).Style(s.NoShrink(true))
 					start.OnClick(func() {
 						if a.simF.busy {
 							return
@@ -142,7 +138,7 @@ func (a *App) simulationPanel(p palette) {
 					})
 					return
 				}
-				stop := u.Button(i18n.T(l, i18n.ActionStopSim)).Style(s.NoShrink(true))
+				stop := btn(i18n.T(l, i18n.ActionStopSim)).Style(s.NoShrink(true))
 				stop.OnClick(func() {
 					if a.simF.busy {
 						return
@@ -179,29 +175,28 @@ func (a *App) simulationPanel(p palette) {
 // a row that exists updates it, so the same four fields add and change.
 func (a *App) simEditor(p palette) {
 	l := a.language()
-	u.Row().Style(s.Height(24), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	headingRow().Children(func() {
 		u.Text(i18n.T(l, i18n.SimEditor)).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Text("  "+i18n.T(l, i18n.SimEditorHint)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text("IOA").Style(s.Width(40), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(a.textCell(&a.simF.ioa, "sim.ioa")).Style(s.Width(96), s.Height(28), s.NoShrink(true))
+		fieldInput(a.textCell(&a.simF.ioa, "sim.ioa"), s.Width(96), s.NoShrink(true))
 		u.Text(i18n.T(l, i18n.ColValue)).Style(s.Width(24), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(a.textCell(&a.simF.value, "sim.value")).Style(s.Width(96), s.Height(28), s.NoShrink(true))
+		fieldInput(a.textCell(&a.simF.value, "sim.value"), s.Width(96), s.NoShrink(true))
 		u.Text(i18n.T(l, i18n.FieldGroup)).Style(s.Width(24), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(a.textCell(&a.simF.group, "sim.group")).Style(s.Width(48), s.Height(28), s.NoShrink(true))
+		fieldInput(a.textCell(&a.simF.group, "sim.group"), s.Width(48), s.NoShrink(true))
 	})
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.MinHeight(30),
-		s.Width(s.Percent(100))).Children(func() {
+	formRow(s.MinHeight(30), s.Width(s.Percent(100))).Children(func() {
 		kind := simKinds[a.simF.kind%len(simKinds)]
-		cycle := u.Button(simKindName(l, kind)).Style(s.NoShrink(true))
+		cycle := btn(simKindName(l, kind)).Style(s.NoShrink(true))
 		cycle.OnClick(func() { a.simF.kind = (a.simF.kind + 1) % len(simKinds) })
-		add := u.Button(i18n.T(l, i18n.ActionAddPoint)).Style(s.NoShrink(true))
+		add := btn(i18n.T(l, i18n.ActionAddPoint)).Style(s.NoShrink(true))
 		add.OnClick(func() {
 			if a.simF.busy {
 				return
@@ -222,8 +217,6 @@ func (a *App) simTable(p palette) {
 	u.Text(i18n.Tf(l, i18n.SimCount, len(points))).Style(
 		s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 	if len(points) == 0 {
-		u.Text(i18n.T(l, i18n.SimEmpty)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		return
 	}
 	u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
@@ -231,8 +224,7 @@ func (a *App) simTable(p palette) {
 		u.Column().Style(s.Width(s.Percent(100))).Children(func() {
 			for _, point := range points {
 				row := point
-				btn := u.ButtonBase().Style(
-					s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+				btn := rowButton(s.Width(s.Percent(100)),
 					s.Padding(0, 6),
 					s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline))
 				btn.Children(func() {
@@ -267,15 +259,11 @@ func (a *App) simTable(p palette) {
 // patrolPanel is F10.2's half: the target, the plan, and what the last run did.
 func (a *App) patrolPanel(p palette) {
 	l := a.language()
-	u.Column().Style(
-		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
-		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-		s.Padding(14, 14), s.Gap(6),
+	panelFill(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100)), s.Padding(14, 14), s.Gap(6),
 	).Children(func() {
 		u.Text(i18n.T(l, i18n.PatrolTitle)).Style(
 			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text(i18n.T(l, i18n.PatrolHint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 		redField(p, i18n.T(l, i18n.FieldPatrolAddr), a.textCell(&a.patrol.addr, "patrol.addr"))
 		redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.patrol.ca, "patrol.ca"))
@@ -284,25 +272,21 @@ func (a *App) patrolPanel(p palette) {
 		redField(p, i18n.T(l, i18n.FieldExpect), a.textCell(&a.patrol.expect, "patrol.expect"))
 		redField(p, i18n.T(l, i18n.FieldLogPath), a.textCell(&a.patrol.log, "patrol.log"))
 
-		u.Row().Style(s.Height(30), s.NoShrink(true),
-			s.Width(s.Percent(100))).Children(func() {
+		formRow(s.Width(s.Percent(100))).Children(func() {
 			if !a.patrol.running {
-				start := u.Button(i18n.T(l, i18n.ActionStartPatrol)).Style(s.NoShrink(true))
+				start := btn(i18n.T(l, i18n.ActionStartPatrol)).Style(s.NoShrink(true))
 				start.OnClick(func() { a.startPatrol() })
 				return
 			}
-			stop := u.Button(i18n.T(l, i18n.ActionStopPatrol)).Style(s.NoShrink(true))
+			stop := btn(i18n.T(l, i18n.ActionStopPatrol)).Style(s.NoShrink(true))
 			stop.OnClick(func() {
 				if a.patrol.cancel != nil {
 					a.patrol.cancel()
 				}
 			})
-			u.Text(i18n.T(l, i18n.PatrolRunning)).Style(
+			u.Text(observableText(l, ObsPatrolState, a.patrol.cycle)).Description(ObsPatrolState).Style(
 				s.FontSize(typeLabel), s.TextColor(p.Warning))
 		})
-		u.Text(i18n.T(l, i18n.PatrolExpect)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"))
 
 		if msg := a.patrol.msg; msg != "" {
 			u.Text(msg).Style(s.FontSize(typeLabel), s.TextColor(p.Danger),
@@ -315,6 +299,9 @@ func (a *App) patrolPanel(p palette) {
 			}
 			u.Text(a.patrol.report.String()).Style(
 				s.FontSize(typeData), s.FontWeight(s.Bold), s.TextColor(ink))
+			u.Text(observableText(l, ObsPatrolFailureLog, a.patrol.report.Deviations)).Description(ObsPatrolFailureLog).Style(
+				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+				s.SingleLine(true), s.Ellipsis("…"))
 			u.Text(i18n.Tf(l, i18n.PatrolExitCode, a.patrol.report.Code)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 				s.SingleLine(true), s.Ellipsis("…"))
@@ -391,6 +378,9 @@ func (a *App) startSim() {
 	// F10.1's "an explicit empty answer, not silence".
 	point, perr := a.pointFromForm()
 	addr := strings.TrimSpace(a.simF.addr)
+	// The ceiling the settings page configured: a station serves at most that
+	// many masters and refuses the next one by name.
+	masters := a.global.MasterCeiling
 	a.mu.Unlock()
 	if perr != nil {
 		a.simNotice(perr.Error())
@@ -399,9 +389,10 @@ func (a *App) startSim() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	o, err := sim.Listen(ctx, sim.Options{
-		Addr:   addr,
-		CA:     uint16(ca),
-		Points: []sim.Point{point},
+		Addr:       addr,
+		CA:         uint16(ca),
+		Points:     []sim.Point{point},
+		MaxMasters: masters,
 	})
 	if err != nil {
 		cancel()
@@ -543,6 +534,7 @@ func (a *App) startPatrol() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.patrol.cancel = cancel
 	a.patrol.running = true
+	a.patrol.cycle = 0
 	a.patrol.done = false
 	a.patrol.msg = ""
 	a.patrol.log = path
@@ -554,6 +546,12 @@ func (a *App) startPatrol() {
 		Iterations: rounds,
 		Expect:     expect,
 		Log:        f,
+		OnCycle: func(n int) {
+			a.mu.Lock()
+			a.patrol.cycle = n
+			a.mu.Unlock()
+			a.redraw()
+		},
 	}
 	go func() {
 		report, perr := sim.Patrol(ctx, opts)

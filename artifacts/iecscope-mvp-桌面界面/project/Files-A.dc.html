@@ -1,25 +1,24 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>文件 · 风格 A</title>
+<title>Files · style A</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="ui.css">
 <style>
-  .filews{flex:1 1 auto;display:grid;grid-template-columns:1fr 300px;min-height:0;min-width:0;overflow:hidden;}
-  .fmain{display:flex;flex-direction:column;min-height:0;min-width:0;}
+  .filews{flex:1 1 auto;display:grid;grid-template-columns:1fr 388px;gap:12px;min-height:0;min-width:0;overflow:hidden;background:var(--bg);padding:12px;box-sizing:border-box;}
+  .fmain{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;}
   .fhead{display:flex;align-items:center;gap:8px;height:38px;flex:0 0 auto;padding:0 12px;white-space:nowrap;
          border-bottom:1px solid var(--line);background:var(--surface);}
   .fhead b{font-size:var(--fs-sm);font-weight:700;}
   .fhead .sp{flex:1 1 auto;}
   .ftbl{flex:1 1 auto;min-height:0;overflow:auto;}
-  .prog{height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden;width:120px;}
+  .prog{height:4px;border-radius:var(--r-xs);background:var(--surface-3);overflow:hidden;width:120px;}
   .prog i{display:block;height:100%;background:var(--accent);}
-  .fside{display:flex;flex-direction:column;gap:12px;padding:16px;border-left:1px solid var(--line);
-         background:var(--surface);overflow:auto;}
-  .fside .sec{padding:0;border:0;background:transparent;box-shadow:none;}
+  .fside{display:flex;flex-direction:column;gap:12px;padding:0;
+         background:var(--bg);overflow:auto;box-sizing:border-box;}
 </style>
 </head>
 <body class="light">
@@ -34,7 +33,7 @@
             </div>
             <div class="side-head"><span>实例</span><span class="grow"></span>
               <button class="add" aria-label="新建实例"><svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></button></div>
-            <div class="side-item parent-open" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item parent-open" role="option" tabindex="0">
               <span class="twist">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-2</span><span class="meta">104 从站 · 2404</span></span>
@@ -43,41 +42,38 @@
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
-            <div class="side-item child on" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item child on" role="option" tabindex="0">
               <i class="dot live"></i><span class="nm">主站-1</span>
-              <span class="when mono">51234</span>
               <span class="row-act">
                 <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
                 <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
               </span>
             </div>
-            <div class="side-item child" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item child" role="option" tabindex="0">
               <i class="dot live"></i><span class="nm">主站-2</span>
-              <span class="when mono">49812</span>
               <span class="row-act">
                 <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
                 <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
               </span>
             </div>
-            <div class="side-item child" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item child" role="option" tabindex="0">
               <i class="dot"></i><span class="nm">主站-3</span>
-              <span class="when mono">5120</span>
               <span class="row-act">
                 <button class="ra" aria-label="断开"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4"/><path d="M6.5 7.5h11v3a5.5 5.5 0 0 1-5.5 5.5 5.5 5.5 0 0 1-5.5-5.5z"/><path d="M12 16v4.5"/></svg></button>
                 <button class="ra" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
               </span>
             </div>
             <button class="fold">展开其余 5 个连接…</button>
-            <div class="side-item" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
-              <span class="fold-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="6" rx="1.6"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
               <span class="row-act">
                 <button class="ra" aria-label="停止"><svg viewBox="0 0 24 24"><path d="M12 4.5v7"/><path d="M7.6 7.2a6.4 6.4 0 1 0 8.8 0"/></svg></button>
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
-            <div class="side-item" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">RTU-1</span><span class="meta">104 主站 · 192.168.5.10</span></span>
@@ -86,7 +82,7 @@
                 <button class="ra danger" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/><path d="M4.5 7.5h15"/><path d="M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/></svg></button>
               </span>
             </div>
-            <div class="side-item" role="option" tabindex="0">
+            <div data-component="row.list" class="side-item" role="option" tabindex="0">
               <span class="twist spacer">▾</span>
               <span class="fold-ico"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>
               <span class="lines"><span class="name">SITE-A</span><span class="meta">101 主站 · ttyUSB0</span></span>
@@ -101,76 +97,91 @@
         <nav class="crumb">
           <a href="#">RTU-2</a><span class="sep">/</span><span class="cur">主站-1</span>
         </nav>
-        <div class="tb-right"><button class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
-          <button class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
-          <button class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
+        <div class="tb-right"><button data-component="button.icon" class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
+          <button data-component="button.icon" class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
+          <button data-component="button.icon" class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button></div>
       </header>
       <div class="toolbar">
         <div class="seg-wrap">
-          <button class="seg">概览</button>
-          <button class="seg">报文</button>
-          <button class="seg">对象</button>
-          <button class="seg">命令</button>
-          <button class="seg on">文件</button>
+          <button data-component="seg.view" class="seg">概览</button>
+          <button data-component="seg.view" class="seg">报文</button>
+          <button data-component="seg.view" class="seg">对象</button>
+          <button data-component="seg.view" class="seg">命令</button>
+          <button data-component="seg.view" class="seg on">文件</button>
         </div>
-        <button class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+        <button data-component="button.icon" class="more" aria-label="更多" title="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
 
       </div>
       <main class="filews">
         <section class="fmain">
           <div class="fhead">
             <b>文件传输</b>
-            <span class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>全部方向</span>
+            <span data-component="chip.status" class="pill"><svg viewBox="0 0 24 24"><path d="M4 5.5h16l-6.2 7.6V20l-3.6-2.2v-4.7z"/></svg>全部方向</span>
             <span class="sp"></span>
-            <button class="act"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>导出</button>
-            <button class="act"><svg viewBox="0 0 24 24"><path d="M4.5 7.5h15M6.5 7.5 7.4 19a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-11.5"/><path d="M9.5 7.5V6a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v1.5"/></svg>清空</button>
+            <button data-component="button.primary" class="btn">导出</button>
+            <button data-component="button.primary" class="btn">清空</button>
+          </div>
+          <!-- 传输表单行（2026-12-26 补画，差异 6-2）：S24 要的是「读目录 → 下载 / 上传」三件事，
+               旧板只有结果表，真机上的 IOA / 目录 / 文件 三个输入与「列目录」没有落脚处。
+               按钮归属：下载 / 上传 跟着表单（它们是这次传输的动词）；重试该段 留在右栏的
+               「当前失败」卡里（它是那一行的动作，不是整屏的动词）；全部方向 是筛选，回到 chip。
+               组件归属（2026-12-26，P1 收口）：列目录 这一行里与 30 高的输入框、下载/上传 同排，
+               按「一行里只放一档」它是 30 的文本按钮 → button.primary（.btn）；「选择… / 重新导入」
+               那种长在行里的文字链才是 button.text（.linkbtn，26）。 -->
+          <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface);">
+            <span class="field-inline"><span>IOA</span><input class="input" value="0" aria-label="信息对象地址 IOA"></span>
+            <span class="field-inline"><span>目录</span><input class="input" value="触摸屏根" aria-label="站端目录"></span>
+            <span class="field-inline"><span>文件</span><input class="input" value="" placeholder="firmware-v3.bin" aria-label="文件名"></span>
+            <button data-component="button.primary" class="btn">列目录</button>
+            <button data-component="button.primary" class="btn">下载</button>
+            <button data-component="button.primary" class="btn">上传</button>
           </div>
           <div class="ftbl">
             <table>
               <thead><tr>
-                <th style="width:20%">文件</th><th style="width:10%">大小</th>
-                <th style="width:8%">向</th><th style="width:10%">状态</th>
-                <th style="width:22%">进度</th><th style="width:14%">对端</th>
-                <th>备注</th>
+                <th data-component="table.head" style="width:20%">文件</th><th data-component="table.head" style="width:10%">大小</th>
+                <th data-component="table.head" style="width:8%">向</th><th data-component="table.head" style="width:10%">结果</th>
+                <th data-component="table.head" style="width:22%">进度</th><th data-component="table.head" style="width:14%">对端</th>
+                <th data-component="table.head">备注</th>
               </tr></thead>
               <tbody>
-                <tr><td class="mono nw">cfg-2404.bin</td><td class="mono nw">2.4 KB</td>
-                  <td class="tx">TX</td><td style="color:var(--ok)">完成</td>
-                  <td><div class="prog"><i style="width:100%"></i></div></td>
-                  <td class="mono nw">主站-1</td><td style="color:var(--text-2)">配置下发</td></tr>
-                <tr><td class="mono nw">points.csv</td><td class="mono nw">18 KB</td>
-                  <td class="rx">RX</td><td style="color:var(--ok)">完成</td>
-                  <td><div class="prog"><i style="width:100%"></i></div></td>
-                  <td class="mono nw">主站-1</td><td style="color:var(--text-2)">点表回收</td></tr>
-                <tr><td class="mono nw">firmware-v3.bin</td><td class="mono nw">412 KB</td>
-                  <td class="tx">TX</td><td style="color:var(--accent)">传输中</td>
-                  <td><div class="prog"><i style="width:62%"></i></div></td>
-                  <td class="mono nw">主站-2</td><td style="color:var(--text-2)">固件升级</td></tr>
-                <tr><td class="mono nw">log-20261207.dat</td><td class="mono nw">1.1 MB</td>
-                  <td class="rx">RX</td><td style="color:var(--danger)">失败</td>
-                  <td><div class="prog"><i style="width:0"></i></div></td>
-                  <td class="mono nw">主站-2</td><td style="color:var(--danger)">段 3 超时</td></tr>
-                <tr><td class="mono nw">cfg-2405.bin</td><td class="mono nw">2.4 KB</td>
-                  <td class="tx">TX</td><td style="color:var(--text-2)">排队</td>
-                  <td><div class="prog"><i style="width:0"></i></div></td>
-                  <td class="mono nw">主站-3</td><td style="color:var(--text-2)">等空闲</td></tr>
-                <tr><td class="mono nw">points-rtu3.csv</td><td class="mono nw">16 KB</td>
-                  <td class="rx">RX</td><td style="color:var(--ok)">完成</td>
-                  <td><div class="prog"><i style="width:100%"></i></div></td>
-                  <td class="mono nw">主站-3</td><td style="color:var(--text-2)">点表回收</td></tr>
-                <tr><td class="mono nw">diag-20261206.log</td><td class="mono nw">84 KB</td>
-                  <td class="rx">RX</td><td style="color:var(--ok)">完成</td>
-                  <td><div class="prog"><i style="width:100%"></i></div></td>
-                  <td class="mono nw">主站-1</td><td style="color:var(--text-2)">诊断日志</td></tr>
-                <tr><td class="mono nw">cfg-backup.bin</td><td class="mono nw">6.1 KB</td>
-                  <td class="tx">TX</td><td style="color:var(--ok)">完成</td>
-                  <td><div class="prog"><i style="width:100%"></i></div></td>
-                  <td class="mono nw">主站-2</td><td style="color:var(--text-2)">配置备份</td></tr>
+                <tr><td data-component="table.row" class="mono nw">cfg-2404.bin</td><td data-component="table.row" class="mono nw">2.4 KB</td>
+                  <td data-component="table.row" class="tx">TX</td><td data-component="table.row" style="color:var(--ok)">完成</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:100%"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-1</td><td data-component="table.row" style="color:var(--text-2)">配置下发</td></tr>
+                <tr><td data-component="table.row" class="mono nw">points.csv</td><td data-component="table.row" class="mono nw">18 KB</td>
+                  <td data-component="table.row" class="rx">RX</td><td data-component="table.row" style="color:var(--ok)">完成</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:100%"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-1</td><td data-component="table.row" style="color:var(--text-2)">点表回收</td></tr>
+                <tr><td data-component="table.row" class="mono nw">firmware-v3.bin</td><td data-component="table.row" class="mono nw">412 KB</td>
+                  <td data-component="table.row" class="tx">TX</td><td data-component="table.row" style="color:var(--accent)">传输中</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:62%"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-2</td><td data-component="table.row" style="color:var(--text-2)">固件升级</td></tr>
+                <tr><td data-component="table.row" class="mono nw">log-20261207.dat</td><td data-component="table.row" class="mono nw">1.1 MB</td>
+                  <td data-component="table.row" class="rx">RX</td><td data-component="table.row" style="color:var(--danger)">失败</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:0"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-2</td><td data-component="table.row" style="color:var(--danger)">段 3 超时</td></tr>
+                <tr><td data-component="table.row" class="mono nw">cfg-2405.bin</td><td data-component="table.row" class="mono nw">2.4 KB</td>
+                  <td data-component="table.row" class="tx">TX</td><td data-component="table.row" style="color:var(--text-2)">排队</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:0"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-3</td><td data-component="table.row" style="color:var(--text-2)">等空闲</td></tr>
+                <tr><td data-component="table.row" class="mono nw">points-rtu3.csv</td><td data-component="table.row" class="mono nw">16 KB</td>
+                  <td data-component="table.row" class="rx">RX</td><td data-component="table.row" style="color:var(--ok)">完成</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:100%"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-3</td><td data-component="table.row" style="color:var(--text-2)">点表回收</td></tr>
+                <tr><td data-component="table.row" class="mono nw">diag-20261206.log</td><td data-component="table.row" class="mono nw">84 KB</td>
+                  <td data-component="table.row" class="rx">RX</td><td data-component="table.row" style="color:var(--ok)">完成</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:100%"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-1</td><td data-component="table.row" style="color:var(--text-2)">诊断日志</td></tr>
+                <tr><td data-component="table.row" class="mono nw">cfg-backup.bin</td><td data-component="table.row" class="mono nw">6.1 KB</td>
+                  <td data-component="table.row" class="tx">TX</td><td data-component="table.row" style="color:var(--ok)">完成</td>
+                  <td data-component="table.row"><div class="prog"><i style="width:100%"></i></div></td>
+                  <td data-component="table.row" class="mono nw">主站-2</td><td data-component="table.row" style="color:var(--text-2)">配置备份</td></tr>
               </tbody>
             </table>
           </div>
           <div style="flex:0 0 auto;padding:12px 14px;border-top:1px solid var(--line);
-                      background:var(--surface-2);font-size:10.5px;color:var(--text-2);">
+                      background:var(--surface-2);font-size:11px;color:var(--text-2);">
             共 8 个文件 · 完成 5 · 传输中 1 · 排队 1 · 失败 1（可续传）
           </div>
         </section>
@@ -188,21 +199,34 @@
           <div class="sec">
             <div class="sec-h" style="margin-bottom:8px"><b>当前失败</b></div>
             <div class="preview" style="margin:0">
-              <div style="color:var(--danger);font-size:10.5px">对端无响应 · 段 3 重传超时</div>
-              <div style="color:var(--text-2);font-size:10.5px">可点该行重试，不必重传整个文件。</div>
+              <div style="color:var(--danger);font-size:11px">对端无响应 · 段 3 重传超时</div>
+              <div style="color:var(--text-2);font-size:11px">可点该行重试，不必重传整个文件。</div>
             </div>
-            <button class="btn" style="width:100%;margin-top:8px;justify-content:center">重试该段</button>
+            <button data-component="button.primary" class="btn" style="width:100%;margin-top:8px;justify-content:center">重试该段</button>
+          </div>
+          <!-- 回放卡（2026-12-26 补画，差异 6-7）：实现已经在这里放了回放入口（files.go#filesPanel
+               的右栏，注释写明「Replay used to live on the ledger's filter bar」），旧板没画。
+               口径：本轮按实现在位补板；S18.2 的 board 仍是 telegramsa，归属下一轮 S18 定
+               （候选：报文屏工具条），搬到哪儿都得先有板。 -->
+          <div class="sec">
+            <div class="sec-h" style="margin-bottom:8px"><b>回放</b></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <input class="input" value="" placeholder="录制目录或 .cap" aria-label="录制目录或 .cap 文件" style="flex:1 1 auto;min-width:0">
+              <input class="input mono" value="1" aria-label="回放速度" style="width:44px;text-align:right">
+              <button data-component="button.primary" class="btn">开始</button>
+            </div>
+            <div style="color:var(--text-2);font-size:11px;margin-top:6px">137 帧 · 回放中命令被禁用（S18.2 / S18.3）。</div>
           </div>
         </aside>
       </main>
     </div>
   </div>
     <footer class="status">
-      <span class="chip"><i></i>listening</span>
+      <span class="state-chip"><i></i>listening</span>
       <span class="sep">|</span>
       <span><b>RTU-2</b> · 104 从站 · 2404</span>
       <span class="sep">|</span>
-      <span>连接 <b>2/2</b></span>
+      <span><b>2 个主站已连接</b></span>
       <span class="sep">|</span>
       <span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
       <span class="grow"></span>

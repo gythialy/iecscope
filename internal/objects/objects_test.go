@@ -73,7 +73,7 @@ func TestCSVHeaderAndRows(t *testing.T) {
 	if lines := strings.Count(empty.String(), "\n"); lines != 1 {
 		t.Fatalf("empty table wrote %d lines, want 1 (the header)", lines)
 	}
-	if !strings.HasPrefix(empty.String(), "CA,IOA,Type,Value,Quality,TimeUTC,COT,Updates") {
+	if !strings.HasPrefix(empty.String(), "IOA,Type,Value,Quality,TimeUTC,COT,Updates") {
 		t.Fatalf("header = %q", empty.String())
 	}
 
@@ -85,7 +85,7 @@ func TestCSVHeaderAndRows(t *testing.T) {
 	if got := strings.Count(out.String(), "\n"); got != 2 {
 		t.Fatalf("one object wrote %d lines, want 2", got)
 	}
-	if !strings.Contains(out.String(), ",7,M_SP_NA_1,合,") {
+	if !strings.Contains(out.String(), "7,M_SP_NA_1,合,") {
 		t.Fatalf("row = %q", out.String())
 	}
 }

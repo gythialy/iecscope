@@ -1,581 +1,730 @@
 {
-  "v": 3,
-  "createdOnFiles": {
-    "v": 1,
-    "at": "2026-12-01T09:07:00Z"
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-01T09:07:00Z"
+ },
+ "title": "iecscope · Desktop UI",
+ "launch": {
+  "view": "canvas",
+  "page": "style-a"
+ },
+ "pages": [
+  {
+   "id": "style-a",
+   "name": "① Style A · main window"
   },
-  "title": "iecscope · MVP 桌面界面",
-  "launch": {
-    "view": "canvas",
-    "page": "style-a"
+  {
+   "id": "flows",
+   "name": "② Flows · 31 scenarios (S1–S32, no S9)"
   },
-  "pages": [
-    {
-      "id": "style-a",
-      "name": "① 风格 A · 主界面"
-    },
-    {
-      "id": "flows",
-      "name": "② 流程 · S1–S13"
-    },
-    {
-      "id": "app",
-      "name": "③ 应用页 · 资产与向导"
-    },
-    {
-      "id": "windows",
-      "name": "④ 独立窗口 · 设置"
-    },
-    {
-      "id": "specs",
-      "name": "⑤ 规格与标注"
-    }
-  ],
-  "order": [
-    "Overview-A.dc.html",
-    "Workspace-A.dc.html",
-    "OverviewEdit-A.dc.html",
-    "Objects-A.dc.html",
-    "Telegrams-A.dc.html",
-    "Files-A.dc.html",
-    "InstanceSettings-A.dc.html",
-    "SidebarMenus-A.dc.html",
-    "Flow-S1.dc.html",
-    "Flow-S2.dc.html",
-    "Flow-S3.dc.html",
-    "Flow-S4.dc.html",
-    "Flow-S5.dc.html",
-    "Flow-S6.dc.html",
-    "Flow-S7.dc.html",
-    "Flow-S8.dc.html",
-    "Flow-S9.dc.html",
-    "Flow-S10.dc.html",
-    "Flow-S11.dc.html",
-    "Flow-S12.dc.html",
-    "Flow-S13.dc.html",
-    "Flow-S14.dc.html",
-    "Flow-S15.dc.html",
-    "Flow-S16.dc.html",
-    "Instances-A.dc.html",
-    "Wizard1-A.dc.html",
-    "Wizard2-A.dc.html",
-    "Wizard3-A.dc.html",
-    "Assets-A.dc.html",
-    "DatasetEditor-A.dc.html",
-    "Detail-A.dc.html",
-    "Settings-A.dc.html",
-    "SettingsAppearance-A.dc.html",
-    "SettingsData-A.dc.html",
-    "SettingsRecords-A.dc.html",
-    "SettingsAgent-A.dc.html",
-    "Dynamics-Spec.dc.html",
-    "SendStates.dc.html",
-    "Simulation-A.dc.html",
-    "Spec-Answering.dc.html",
-    "Workspace-Dark.dc.html",
-    "Palettes-A.dc.html"
-  ],
-  "notes": {
-    "style-a-title": {
-      "x": 0,
-      "y": 20,
-      "kind": "title1",
-      "text": "① 风格 A · 主界面",
-      "maxW": 4600,
-      "page": "style-a"
-    },
-    "style-a-desc": {
-      "x": 0,
-      "y": 74,
-      "kind": "body",
-      "text": "风格 A 的六个视图 + 抽屉 + 菜单 + 动态说明。这套是基准，改代码照它。",
-      "maxW": 4600,
-      "page": "style-a"
-    },
-    "style-pick-title": {
-      "x": 0,
-      "y": 20,
-      "kind": "title1",
-      "text": "② 风格候选 · 四选一",
-      "maxW": 4600,
-      "page": "style-pick"
-    },
-    "style-pick-desc": {
-      "x": 0,
-      "y": 74,
-      "kind": "body",
-      "text": "同一套结构，换主题/密度。选定后其余三个删掉，不留死板。",
-      "maxW": 4600,
-      "page": "style-pick"
-    },
-    "flows-title": {
-      "x": 0,
-      "y": 20,
-      "kind": "title1",
-      "text": "③ 流程 · S1–S14",
-      "maxW": 4600,
-      "page": "flows"
-    },
-    "flows-desc": {
-      "x": 0,
-      "y": 74,
-      "kind": "body",
-      "text": "每个场景一块板：动作 → 前置状态 → 可观察结果。对应契约 flows。",
-      "maxW": 4600,
-      "page": "flows"
-    },
-    "screens-light-title": {
-      "x": 0,
-      "y": 20,
-      "kind": "title1",
-      "text": "④ 屏 · Light",
-      "maxW": 4600,
-      "page": "screens-light"
-    },
-    "screens-light-desc": {
-      "x": 0,
-      "y": 74,
-      "kind": "body",
-      "text": "既有设计的亮色屏：连接、账本、观察、设置、向导、实例、点面板、资产、数据集。",
-      "maxW": 4600,
-      "page": "screens-light"
-    },
-    "screens-dark-title": {
-      "x": 0,
-      "y": 20,
-      "kind": "title1",
-      "text": "⑤ 屏 · Dark",
-      "maxW": 4600,
-      "page": "screens-dark"
-    },
-    "screens-dark-desc": {
-      "x": 0,
-      "y": 74,
-      "kind": "body",
-      "text": "上页的暗色对应屏。",
-      "maxW": 4600,
-      "page": "screens-dark"
-    },
-    "specs-title": {
-      "x": 0,
-      "y": 20,
-      "kind": "title1",
-      "text": "⑥ 规格与标注",
-      "maxW": 4600,
-      "page": "specs"
-    },
-    "specs-desc": {
-      "x": 0,
-      "y": 74,
-      "kind": "body",
-      "text": "动态交互标注、发送四态、导航地图、图例、状态与边界。",
-      "maxW": 4600,
-      "page": "specs"
-    },
-    "Overview-A.dc.html-note": {
-      "x": 0,
-      "y": 1060,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 概览 = 默认视图进入工作区先看到「这个实例现在什么状态」，再切去命令。只读字段与抽屉里可改的字段一一对应；连接类字段（角色/CA/端口）标只读，因为角色建时定死，改角色只能复制为新实例。",
-      "maxW": 1360
-    },
-    "OverviewEdit-A.dc.html-note": {
-      "x": 3040,
-      "y": 1060,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 只读 / 编辑两种状态概览默认是查看态，所有值是文字，不是输入框——这样一眼能分清「这是数据」还是「这是表单」。点「修改」后同一屏变成编辑态：可改字段变输入控件，只读字段（角色/CA 之外的状态量）保持灰底。取消恢复查看态，保存回到查看态并提示。",
-      "maxW": 1360
-    },
-    "Workspace-A.dc.html-note": {
-      "x": 1520,
-      "y": 1060,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 报文区可拖拽左命令 340px 由 ui.Split 的 divider 控制，用户可拉宽；报文列自适应用剩余宽度。报文行双列（command + log）结构不变，切到「报文」视图时 log 占满。",
-      "maxW": 1360
-    },
-    "Objects-A.dc.html-note": {
-      "x": 0,
-      "y": 2160,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · AI/AO/DI/DO 归这里四类点是「对象」视图的内容，命令族（系统/过程/参数/反向/构造器）在「命令」视图——两组不在同一层，之前平铺在一排正是错乱的根源。同一 IOA 可同时存在于两类（DI 1001 与 AI 1001 是不同对象）。",
-      "maxW": 1360
-    },
-    "Telegrams-A.dc.html-note": {
-      "x": 3040,
-      "y": 2160,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 报文全屏 = 命令视图的右列展开同一份数据、同一套筛选；两块板只是同一组件的两种宽度。底部详情条只在有选中行时出现，不选中时不占高度。",
-      "maxW": 1360
-    },
-    "Files-A.dc.html-note": {
-      "x": 0,
-      "y": 3260,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 失败可续传失败不整文件重传：按段续传，失败原因写在该行与右侧面板，不弹窗。进度条只在「传输中」出现，完成态直接显示完成，不保留一条满格进度条占用视线。",
-      "maxW": 1360
-    },
-    "InstanceSettings-A.dc.html-note": {
-      "x": 1520,
-      "y": 3260,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 设置是抽屉不是整屏入口有两个：概览页的「修改」，与侧栏右键「实例设置…」。抽屉宽 420，左侧内容变暗但不卸载——因为改参数时用户常要回头核对报文。左侧报文表被抽屉盖住的部分不参与排布，所以本板只画到可见列为止。",
-      "maxW": 1360
-    },
-    "SidebarMenus-A.dc.html-note": {
-      "x": 3040,
-      "y": 3260,
-      "kind": "body",
-      "page": "style-a",
-      "text": "标注 · 右键菜单 = 完整动作集悬停浮出的按钮只放 2 个高频动作，右键给全集——两者读同一份命令表，不各写一套。危险项永远置底，单独一段，不与普通项混排。",
-      "maxW": 1360
-    }
+  {
+   "id": "app",
+   "name": "③ App pages · assets and wizard"
   },
-  "boards": {
-    "Flow-S1.dc.html": {
-      "x": 0,
-      "y": 120,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S1 · 两个从站实例同时在跑",
-      "page": "flows"
-    },
-    "Flow-S2.dc.html": {
-      "x": 1280,
-      "y": 120,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S2 · 主站连接并总召",
-      "page": "flows"
-    },
-    "Flow-S3.dc.html": {
-      "x": 2560,
-      "y": 120,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S3 · 选择-执行遥控",
-      "page": "flows"
-    },
-    "Flow-S4.dc.html": {
-      "x": 0,
-      "y": 1380,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S4 · 从站应答多主站",
-      "page": "flows"
-    },
-    "Flow-S5.dc.html": {
-      "x": 1280,
-      "y": 1380,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S5 · 规则驱动",
-      "page": "flows"
-    },
-    "Flow-S6.dc.html": {
-      "x": 2560,
-      "y": 1380,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S6 · 数据集保存与拷贝",
-      "page": "flows"
-    },
-    "Flow-S7.dc.html": {
-      "x": 0,
-      "y": 2640,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S7 · 配置复用与冲突",
-      "page": "flows"
-    },
-    "Flow-S8.dc.html": {
-      "x": 1280,
-      "y": 2640,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S8 · 点表导入",
-      "page": "flows"
-    },
-    "Flow-S9.dc.html": {
-      "x": 2560,
-      "y": 2640,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S9 · 实例上限",
-      "page": "flows"
-    },
-    "Flow-S10.dc.html": {
-      "x": 0,
-      "y": 3900,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S10 · 101 串口连装置",
-      "page": "flows"
-    },
-    "Flow-S11.dc.html": {
-      "x": 1280,
-      "y": 3900,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S11 · 四类强制",
-      "page": "flows"
-    },
-    "Flow-S12.dc.html": {
-      "x": 2560,
-      "y": 3900,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S12 · 实例数据目录",
-      "page": "flows"
-    },
-    "Flow-S13.dc.html": {
-      "x": 0,
-      "y": 5160,
-      "w": 1200,
-      "h": 1100,
-      "title": "Flow S13 · open instance workspace by click",
-      "page": "flows"
-    },
-    "Dynamics-Spec.dc.html": {
-      "x": 0,
-      "y": 120,
-      "w": 1520,
-      "h": 760,
-      "title": "动态交互标注 · 验收项对照",
-      "page": "specs"
-    },
-    "SendStates.dc.html": {
-      "x": 1600,
-      "y": 120,
-      "w": 960,
-      "h": 420,
-      "title": "发送按钮 · 四态",
-      "page": "specs"
-    },
-    "Overview-A.dc.html": {
-      "x": 0,
-      "y": 120,
-      "w": 1440,
-      "h": 900,
-      "title": "概览 · 风格 A",
-      "page": "style-a"
-    },
-    "Workspace-A.dc.html": {
-      "x": 1520,
-      "y": 120,
-      "w": 1440,
-      "h": 900,
-      "title": "命令 · 风格 A",
-      "page": "style-a"
-    },
-    "Objects-A.dc.html": {
-      "x": 0,
-      "y": 1180,
-      "w": 1440,
-      "h": 900,
-      "title": "对象 · 风格 A",
-      "page": "style-a"
-    },
-    "Telegrams-A.dc.html": {
-      "x": 1520,
-      "y": 1180,
-      "w": 1440,
-      "h": 900,
-      "title": "报文 · 风格 A",
-      "page": "style-a"
-    },
-    "Files-A.dc.html": {
-      "x": 3040,
-      "y": 1180,
-      "w": 1440,
-      "h": 900,
-      "title": "文件 · 风格 A",
-      "page": "style-a"
-    },
-    "InstanceSettings-A.dc.html": {
-      "x": 0,
-      "y": 2240,
-      "w": 1440,
-      "h": 900,
-      "title": "实例设置抽屉 · 风格 A",
-      "page": "style-a"
-    },
-    "SidebarMenus-A.dc.html": {
-      "x": 1520,
-      "y": 2240,
-      "w": 1440,
-      "h": 900,
-      "title": "侧栏菜单 · 风格 A",
-      "page": "style-a"
-    },
-    "OverviewEdit-A.dc.html": {
-      "x": 3040,
-      "y": 120,
-      "w": 1440,
-      "h": 900,
-      "title": "概览 · 编辑态 · 风格 A",
-      "page": "style-a",
-      "is_interactive": true
-    },
-    "Instances-A.dc.html": {
-      "x": 0,
-      "y": 120,
-      "w": 1440,
-      "h": 900,
-      "title": "实例列表",
-      "page": "app"
-    },
-    "Wizard1-A.dc.html": {
-      "x": 1520,
-      "y": 120,
-      "w": 1440,
-      "h": 900,
-      "title": "新建实例 · 1 协议与角色",
-      "page": "app",
-      "is_interactive": true
-    },
-    "Wizard2-A.dc.html": {
-      "x": 3040,
-      "y": 120,
-      "w": 1440,
-      "h": 900,
-      "title": "新建实例 · 2 载体与参数",
-      "page": "app"
-    },
-    "Wizard3-A.dc.html": {
-      "x": 0,
-      "y": 1180,
-      "w": 1440,
-      "h": 900,
-      "title": "新建实例 · 3 数据与目录",
-      "page": "app"
-    },
-    "Settings-A.dc.html": {
-      "x": 0,
-      "y": 120,
-      "w": 840,
-      "h": 702,
-      "title": "设置 · 网络",
-      "page": "windows"
-    },
-    "SettingsAppearance-A.dc.html": {
-      "x": 920,
-      "y": 120,
-      "w": 840,
-      "h": 548,
-      "title": "设置 · 外观",
-      "page": "windows"
-    },
-    "SettingsData-A.dc.html": {
-      "x": 1840,
-      "y": 120,
-      "w": 840,
-      "h": 742,
-      "title": "设置 · 数据与时标",
-      "page": "windows"
-    },
-    "SettingsRecords-A.dc.html": {
-      "x": 2760,
-      "y": 120,
-      "w": 840,
-      "h": 609,
-      "title": "设置 · 录制",
-      "page": "windows"
-    },
-    "SettingsAgent-A.dc.html": {
-      "x": 3680,
-      "y": 120,
-      "w": 840,
-      "h": 671,
-      "title": "设置 · Agent 访问",
-      "page": "windows"
-    },
-    "Assets-A.dc.html": {
-      "x": 1520,
-      "y": 1180,
-      "w": 1440,
-      "h": 900,
-      "title": "资产库",
-      "page": "app"
-    },
-    "DatasetEditor-A.dc.html": {
-      "x": 3040,
-      "y": 1180,
-      "w": 1440,
-      "h": 900,
-      "title": "数据集编辑器",
-      "page": "app"
-    },
-    "Detail-A.dc.html": {
-      "x": 0,
-      "y": 2240,
-      "w": 1440,
-      "h": 900,
-      "title": "报文详情",
-      "page": "app"
-    },
-    "Flow-S14.dc.html": {
-      "x": 1280,
-      "y": 5160,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S14",
-      "page": "flows"
-    },
-    "Flow-S15.dc.html": {
-      "x": 2560,
-      "y": 5160,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S15",
-      "page": "flows"
-    },
-    "Flow-S16.dc.html": {
-      "x": 0,
-      "y": 6420,
-      "w": 1200,
-      "h": 1100,
-      "title": "流程 S16",
-      "page": "flows"
-    },
-    "Simulation-A.dc.html": {
-      "x": 3200,
-      "y": 120,
-      "w": 1200,
-      "h": 1100,
-      "title": "应答 · 规格对照（旧）",
-      "page": "specs"
-    },
-    "Spec-Answering.dc.html": {
-      "x": 3200,
-      "y": 1380,
-      "w": 1200,
-      "h": 1100,
-      "title": "应答行为规格对照",
-      "page": "specs"
-    },
-    "Workspace-Dark.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "命令 · 风格 A · 暗色",
-      "page": "style-a"
-    },
-    "Palettes-A.dc.html": {
-      "x": 3200,
-      "y": 2640,
-      "w": 1440,
-      "h": 1500,
-      "title": "配色 · 亮/暗 token 对照",
-      "page": "specs"
-    }
+  {
+   "id": "windows",
+   "name": "④ Separate windows · settings"
   },
-  "designSystems": []
+  {
+   "id": "specs",
+   "name": "⑤ Specs and annotations"
+  }
+ ],
+ "order": [
+  "Overview-A.dc.html",
+  "Workspace-A.dc.html",
+  "OverviewEdit-A.dc.html",
+  "Objects-A.dc.html",
+  "Telegrams-A.dc.html",
+  "Telegrams-Narrow-A.dc.html",
+  "Files-A.dc.html",
+  "InstanceSettings-A.dc.html",
+  "SidebarMenus-A.dc.html",
+  "Flow-S1.dc.html",
+  "Flow-S2.dc.html",
+  "Flow-S3.dc.html",
+  "Flow-S4.dc.html",
+  "Flow-S5.dc.html",
+  "Flow-S6.dc.html",
+  "Flow-S7.dc.html",
+  "Flow-S8.dc.html",
+  "Flow-S10.dc.html",
+  "Flow-S11.dc.html",
+  "Flow-S12.dc.html",
+  "Flow-S13.dc.html",
+  "Flow-S14.dc.html",
+  "Flow-S15.dc.html",
+  "Flow-S16.dc.html",
+  "Flow-S17.dc.html",
+  "Flow-S18.dc.html",
+  "Flow-S19.dc.html",
+  "Flow-S20.dc.html",
+  "Flow-S21.dc.html",
+  "Flow-S22.dc.html",
+  "Flow-S23.dc.html",
+  "Flow-S24.dc.html",
+  "Flow-S25.dc.html",
+  "Flow-S26.dc.html",
+  "Flow-S27.dc.html",
+  "Flow-S28.dc.html",
+  "Flow-S29.dc.html",
+  "Flow-S30.dc.html",
+  "Flow-S32.dc.html",
+  "Flow-S31.dc.html",
+  "Instances-A.dc.html",
+  "Wizard1-A.dc.html",
+  "Wizard2-A.dc.html",
+  "Wizard2-101-A.dc.html",
+  "Wizard3-A.dc.html",
+  "Assets-A.dc.html",
+  "DatasetEditor-A.dc.html",
+  "Detail-A.dc.html",
+  "Workspace-Min-1080-A.dc.html",
+  "Settings-A.dc.html",
+  "SettingsAppearance-A.dc.html",
+  "SettingsData-A.dc.html",
+  "SettingsRecords-A.dc.html",
+  "SettingsAgent-A.dc.html",
+  "Wizard-Failure-A.dc.html",
+  "Dynamics-Spec.dc.html",
+  "SendStates.dc.html",
+  "Spec-Answering.dc.html",
+  "Palettes-A.dc.html",
+  "Workspace101-A.dc.html"
+ ],
+ "notes": {
+  "style-a-title": {
+   "x": 0,
+   "y": -223,
+   "kind": "title1",
+   "text": "① Style A · main window",
+   "maxW": 4600,
+   "page": "style-a"
+  },
+  "style-a-desc": {
+   "x": 0,
+   "y": 74,
+   "kind": "body",
+   "text": "风格 A 的六个视图 + 抽屉 + 菜单 + 动态说明。这套是基准，改代码照它。",
+   "maxW": 4600,
+   "page": "style-a"
+  },
+  "flows-title": {
+   "x": 0,
+   "y": -103,
+   "kind": "title1",
+   "text": "② Flows · S1–S32 (S9 retired)",
+   "maxW": 4600,
+   "page": "flows"
+  },
+  "flows-desc": {
+   "x": 0,
+   "y": 74,
+   "kind": "body",
+   "text": "每个场景一块板：动作 → 前置状态 → 可观察结果。对应契约 flows。",
+   "maxW": 4600,
+   "page": "flows"
+  },
+  "specs-title": {
+   "x": 0,
+   "y": -103,
+   "kind": "title1",
+   "text": "⑤ Specs and annotations",
+   "maxW": 4600,
+   "page": "specs"
+  },
+  "specs-desc": {
+   "x": 0,
+   "y": 74,
+   "kind": "body",
+   "text": "动态交互标注、发送四态、导航地图、图例、状态与边界。",
+   "maxW": 4600,
+   "page": "specs"
+  },
+  "Overview-A-dc-html-note": {
+   "x": 0,
+   "y": 1060,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 概览 = 默认视图进入工作区先看到「这个实例现在什么状态」，再切去命令。只读字段与抽屉里可改的字段一一对应；连接类字段（角色/CA/端口）标只读，因为角色建时定死，改角色只能复制为新实例。",
+   "maxW": 1360
+  },
+  "OverviewEdit-A-dc-html-note": {
+   "x": 3040,
+   "y": 1060,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 只读 / 编辑两种状态概览默认是查看态，所有值是文字，不是输入框——这样一眼能分清「这是数据」还是「这是表单」。点「修改」后同一屏变成编辑态：可改字段变输入控件，只读字段（角色/CA 之外的状态量）保持灰底。取消恢复查看态，保存回到查看态并提示。",
+   "maxW": 1360
+  },
+  "Workspace-A-dc-html-note": {
+   "x": 1520,
+   "y": 1060,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 报文区可拖拽左命令 340px 由 ui.Split 的 divider 控制，用户可拉宽；报文列自适应用剩余宽度。报文行双列（command + log）结构不变，切到「报文」视图时 log 占满。",
+   "maxW": 1360
+  },
+  "Objects-A-dc-html-note": {
+   "x": 0,
+   "y": 2160,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · AI/AO/DI/DO 归这里四类点是「对象」视图的内容，命令族（系统/过程/参数/反向/构造器）在「命令」视图——两组不在同一层，之前平铺在一排正是错乱的根源。同一 IOA 可同时存在于两类（DI 1001 与 AI 1001 是不同对象）。",
+   "maxW": 1360
+  },
+  "Telegrams-A-dc-html-note": {
+   "x": 1520,
+   "y": 2160,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 报文全屏 = 命令视图的右列展开同一份数据、同一套筛选；两块板只是同一组件的两种宽度。底部详情条只在有选中行时出现，不选中时不占高度。筛选条：CA / IOA 输入框 + COT 七段快选 + 高级过滤 + 命中/账本 + 暂停/清空（按 CA 与 IOA 过滤 → Filter.HitCount，S19.4 / S19.5 / S18；filterbar.go 的 filterRow + cotQuickBar）。右栏「针对选中对象」四个动作画成 .ins-acts 按钮网格（读点位 / 过滤此 IOA / 拍照值 / 复制 hex），与 inspectorActions 的 btn 一致。",
+   "maxW": 1360
+  },
+  "Files-A-dc-html-note": {
+   "x": 3040,
+   "y": 2160,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 失败可续传失败不整文件重传：按段续传，失败原因写在该行与右侧面板，不弹窗。进度条只在「传输中」出现，完成态直接显示完成，不保留一条满格进度条占用视线。",
+   "maxW": 1360
+  },
+  "InstanceSettings-A-dc-html-note": {
+   "x": 0,
+   "y": 3260,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 设置是抽屉不是整屏入口有两个：概览页的「修改」，与侧栏右键「实例设置…」。抽屉宽 420，左侧内容变暗但不卸载——因为改参数时用户常要回头核对报文。左侧报文表被抽屉盖住的部分不参与排布，所以本板只画到可见列为止。",
+   "maxW": 1360
+  },
+  "SidebarMenus-A-dc-html-note": {
+   "x": 1520,
+   "y": 3260,
+   "kind": "body",
+   "page": "style-a",
+   "text": "标注 · 右键菜单 = 完整动作集悬停浮出的按钮只放 2 个高频动作，右键给全集——两者读同一份命令表，不各写一套。危险项永远置底，单独一段，不与普通项混排。",
+   "maxW": 1360
+  },
+  "alma-parity-shell": {
+   "x": 0,
+   "y": 4000,
+   "kind": "body",
+   "page": "specs",
+   "maxW": 4600,
+   "text": "设计说明 · 不进实现 · 主体框架（2026-12-25）\n顶栏 A 44：左 app.brand（红绿灯留白之后），工作区里是 app.breadcrumb（实例名可点回列表 + 连接段跟着选中的连接，S31.3 / S31.4），右三枚 30 图标钮 app.theme / app.help / app.settings（S31.1 / S31.2 / S32.1）。\n工具条 B 40：左 view.switch 五段（seg.view 28）+ 段选旁的「更多」面板入口（S31.7），右四动作总召 / 校时 / 录制 / 连接-断开（宽 <1180 收进 toolbar.overflow，S14.14）。\n状态栏 D 28：只读一行，不放按钮、不接焦点（S31.5）；状态胶囊的语义在 S10.4，不在这里重复。\n按钮档位：文本 30（.btn）/ 紧凑 26（.tb、.fold、.linkbtn）/ 行内 22（.ra、.add），段选另算 28。细则见 docs/design/alma-parity-interactions.md。"
+  },
+  "alma-parity-sidebar": {
+   "x": 0,
+   "y": 4300,
+   "kind": "body",
+   "page": "specs",
+   "maxW": 4600,
+   "text": "设计说明 · 不进实现 · 侧栏（2026-12-25）\n结构自上而下：红绿灯行（.side-top，可拖窗）→ 「实例」行（list.root：标题 + 到顶说明 + 22 的 list.new 加号）→ 树（list.instance：twist + 图标 + 名字/副标题，悬停露 2 个 22 动作）→ 连接子行（list.connection：点它选中、右键菜单、悬停露断开/更多）→ 「展开其余 N 个连接…」（list.connection.more，data-when=\"masters>3\"，高 26）→ 侧栏脚的 list.assets。\n键盘：Tab 进列表得焦点环（S14.39），↑↓ 走行、Home/End 到首尾（S14.18），Enter/Space 打开，F2 或双击就地改名（S14.23），Shift+F10 开菜单（S14.30）。\n宽度：默认 240、可拖 200–400、双击复位（S14.12 / S14.13）。空态一句话（S14.21）。"
+  },
+  "alma-parity-settings": {
+   "x": 0,
+   "y": 4650,
+   "kind": "body",
+   "page": "specs",
+   "maxW": 4600,
+   "text": "设计说明 · 不进实现 · 设置窗口（2026-12-25）\n独立窗口 760×700：系统标题栏 38（应用只留白不画）、导航 176（分组标题 + 五个 30 高的 navitem，选中项只有主色文字与主色图标、无底块）、内容列 584（页标题 + 一句话说明 + 组卡）、底栏 52（左取消右保存）。\n交互：顶栏设置钮开窗（S32.1）→ 落「网络」（S32.2）→ 每页有页标题（S32.3）→ 点导航切页且草稿留着（S32.4）→ 步进器 1–64 夹住（S32.5）→ Tab 顺序导航到页再到页脚（S32.6）→ Esc 丢草稿关窗、组字中只取消组字（S32.7）→ 取消丢草稿（S32.8）→ 保存提交（S32.9）→ 被拒就地一行原因（S32.10）→ 关窗后主窗不变（S32.11）→ 与主窗同一主题真源（S32.12）。\n组卡是描边卡 + 组标题下一条分隔线（.grp / .grp-h），不是 sunken 填底（7-3）。"
+  },
+  "alma-parity-not-imported": {
+   "x": 0,
+   "y": 5000,
+   "kind": "body",
+   "page": "specs",
+   "maxW": 4600,
+   "text": "设计说明 · 不进实现 · 不进口（复刻边界，2026-12-26）\n这一轮复刻 Alma 的边界：主体框架 / 侧栏 / 设置窗只落 01 已批的交互（S31 / S14 / S32）。下面这些是 Alma 有、iecscope 没有的 —— 一个字都不进口，要单独走变更单由用户逐条批。\n侧栏七项：多选批量（多选几行一起断开/删除）· 搜索与过滤框 · 分组（站点分组）· 置顶 · 拖拽排序 · 折叠成窄条 rail · 行尾更多菜单（三点菜单里那几项）；另加「选中行的滑动高亮」（Alma sidebar.go:345 sbGlideRow，300ms）—— 选中态是重底 + 发丝边，换选是即时状态变更，过渡只是过渡，不收。\n设置窗：iecscope 五页（网络 / 数据与时标 / 录制 / 外观与语言 / Agent 访问）之外的页（活动 / 模型 / Agents / About …）不进口 —— F9.6 写明「设置窗五页，不含业务项」。\n逐条理由见 docs/design/alma-parity-interactions.md §8；侧栏七项在 docs/product/decisions/2026-12-25-sidebar-gap-closure.md §4 G 已判「需用户变更单」。"
+  }
+ },
+ "boards": {
+  "Flow-S1.dc.html": {
+   "x": 0,
+   "y": 120,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S1 · two server instances running",
+   "page": "flows"
+  },
+  "Flow-S2.dc.html": {
+   "x": 1280,
+   "y": 120,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S2 · client connects and interrogates",
+   "page": "flows"
+  },
+  "Flow-S3.dc.html": {
+   "x": 2560,
+   "y": 120,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S3 · select-then-execute one command",
+   "page": "flows"
+  },
+  "Flow-S4.dc.html": {
+   "x": 0,
+   "y": 1380,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S4 · a 104 outstation answers several masters",
+   "page": "flows"
+  },
+  "Flow-S5.dc.html": {
+   "x": 1280,
+   "y": 1380,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S5 · rules drive values",
+   "page": "flows"
+  },
+  "Flow-S6.dc.html": {
+   "x": 2560,
+   "y": 1380,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S6 · dataset saved and copied into an instance",
+   "page": "flows"
+  },
+  "Flow-S7.dc.html": {
+   "x": 0,
+   "y": 2640,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S7 · profile reuse with conflict interception",
+   "page": "flows"
+  },
+  "Flow-S8.dc.html": {
+   "x": 1280,
+   "y": 2640,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S8 · client point table imported from the station",
+   "page": "flows"
+  },
+  "Flow-S10.dc.html": {
+   "x": 0,
+   "y": 3900,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S10 · 101 serial session against a field device",
+   "page": "flows"
+  },
+  "Flow-S11.dc.html": {
+   "x": 1280,
+   "y": 3900,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S11 · force a value on any of the four categories",
+   "page": "flows"
+  },
+  "Flow-S12.dc.html": {
+   "x": 2560,
+   "y": 3900,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S12 · an instance keeps its own data directory",
+   "page": "flows"
+  },
+  "Flow-S13.dc.html": {
+   "x": 0,
+   "y": 5160,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S13 · open instance workspace by click",
+   "page": "flows"
+  },
+  "Dynamics-Spec.dc.html": {
+   "x": 0,
+   "y": 120,
+   "w": 1520,
+   "h": 760,
+   "title": "Dynamic interaction annotations · acceptance mapping",
+   "page": "specs"
+  },
+  "SendStates.dc.html": {
+   "x": 1600,
+   "y": 120,
+   "w": 960,
+   "h": 420,
+   "title": "Send button · four states",
+   "page": "specs"
+  },
+  "Overview-A.dc.html": {
+   "x": 0,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "title": "Overview · style A",
+   "page": "style-a"
+  },
+  "Workspace-A.dc.html": {
+   "x": 1520,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "title": "Commands · style A",
+   "page": "style-a"
+  },
+  "Objects-A.dc.html": {
+   "x": 0,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Objects · style A",
+   "page": "style-a"
+  },
+  "Telegrams-A.dc.html": {
+   "x": 1520,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Telegrams · style A",
+   "page": "style-a"
+  },
+  "Files-A.dc.html": {
+   "x": 3040,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Files · style A",
+   "page": "style-a"
+  },
+  "InstanceSettings-A.dc.html": {
+   "x": 0,
+   "y": 2240,
+   "w": 1440,
+   "h": 900,
+   "title": "Instance settings drawer · style A",
+   "page": "style-a"
+  },
+  "SidebarMenus-A.dc.html": {
+   "x": 1520,
+   "y": 2240,
+   "w": 1440,
+   "h": 900,
+   "title": "Sidebar menus · style A",
+   "page": "style-a",
+   "is_interactive": true
+  },
+  "OverviewEdit-A.dc.html": {
+   "x": 3040,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "title": "Overview · edit mode · style A",
+   "page": "style-a",
+   "is_interactive": true
+  },
+  "Instances-A.dc.html": {
+   "x": 0,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "title": "Instance list",
+   "page": "app"
+  },
+  "Wizard1-A.dc.html": {
+   "x": 1520,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "title": "New instance · 1 protocol and role",
+   "page": "app",
+   "is_interactive": true
+  },
+  "Wizard2-A.dc.html": {
+   "x": 3040,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "title": "New instance · 2 carrier and parameters",
+   "page": "app"
+  },
+  "Wizard3-A.dc.html": {
+   "x": 0,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "New instance · 3 data and directory",
+   "page": "app"
+  },
+  "Settings-A.dc.html": {
+   "x": 0,
+   "y": 120,
+   "w": 840,
+   "h": 702,
+   "title": "Settings · network",
+   "page": "windows"
+  },
+  "SettingsAppearance-A.dc.html": {
+   "x": 920,
+   "y": 120,
+   "w": 840,
+   "h": 702,
+   "title": "Settings · appearance",
+   "page": "windows"
+  },
+  "SettingsData-A.dc.html": {
+   "x": 1840,
+   "y": 120,
+   "w": 840,
+   "h": 702,
+   "title": "Settings · data and timestamps",
+   "page": "windows"
+  },
+  "SettingsRecords-A.dc.html": {
+   "x": 2760,
+   "y": 120,
+   "w": 840,
+   "h": 702,
+   "title": "Settings · recording",
+   "page": "windows"
+  },
+  "SettingsAgent-A.dc.html": {
+   "x": 3680,
+   "y": 120,
+   "w": 840,
+   "h": 702,
+   "title": "Settings · agent access",
+   "page": "windows"
+  },
+  "Assets-A.dc.html": {
+   "x": 1520,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Asset library",
+   "page": "app"
+  },
+  "DatasetEditor-A.dc.html": {
+   "x": 3040,
+   "y": 1180,
+   "w": 1440,
+   "h": 900,
+   "title": "Dataset editor",
+   "page": "app"
+  },
+  "Detail-A.dc.html": {
+   "x": 0,
+   "y": 2240,
+   "w": 1440,
+   "h": 900,
+   "title": "Telegram detail",
+   "page": "app"
+  },
+  "Flow-S14.dc.html": {
+   "x": 1280,
+   "y": 5160,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S14 · sidebar and toolbar dynamic interactions",
+   "page": "flows"
+  },
+  "Flow-S15.dc.html": {
+   "x": 2560,
+   "y": 5160,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S15 · two frames compared field by field",
+   "page": "flows"
+  },
+  "Flow-S16.dc.html": {
+   "x": 0,
+   "y": 6420,
+   "w": 1200,
+   "h": 1100,
+   "title": "Flow S16 · a block's range, its initial values and its own rule",
+   "page": "flows"
+  },
+  "Spec-Answering.dc.html": {
+   "x": 3200,
+   "y": 1380,
+   "w": 1440,
+   "h": 900,
+   "title": "Answering behaviour spec mapping",
+   "page": "specs"
+  },
+  "Palettes-A.dc.html": {
+   "x": 3200,
+   "y": 2640,
+   "w": 1440,
+   "h": 1500,
+   "title": "Palette · light/dark token mapping",
+   "page": "specs"
+  },
+  "Flow-S17.dc.html": {
+   "x": 0,
+   "y": 7940,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S17 · locate a frame's byte offset"
+  },
+  "Flow-S18.dc.html": {
+   "x": 1280,
+   "y": 7940,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S18 · record and replay a session"
+  },
+  "Flow-S19.dc.html": {
+   "x": 2560,
+   "y": 7940,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S19 · the ledger and its filters"
+  },
+  "Flow-S20.dc.html": {
+   "x": 0,
+   "y": 9200,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S20 · clock sync and clock read"
+  },
+  "Flow-S21.dc.html": {
+   "x": 1280,
+   "y": 9200,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S21 · counters, parameters, monitoring telegram, manual hex"
+  },
+  "Flow-S22.dc.html": {
+   "x": 2560,
+   "y": 9200,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S22 · link/application parameters and saved sets"
+  },
+  "Flow-S23.dc.html": {
+   "x": 0,
+   "y": 10460,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S23 · 104 TLS and automatic reconnect"
+  },
+  "Flow-S24.dc.html": {
+   "x": 1280,
+   "y": 10460,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S24 · directory, download, upload"
+  },
+  "Flow-S25.dc.html": {
+   "x": 2560,
+   "y": 10460,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S25 · redundancy switchover",
+   "is_interactive": true
+  },
+  "Flow-S26.dc.html": {
+   "x": 0,
+   "y": 11720,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S26 · a declarative plan runs and locates the failure"
+  },
+  "Flow-S27.dc.html": {
+   "x": 1280,
+   "y": 11720,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S27 · unattended master patrol",
+   "is_interactive": true
+  },
+  "Flow-S28.dc.html": {
+   "x": 2560,
+   "y": 11720,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S28 · agent goes connect then await then command, no window"
+  },
+  "Flow-S29.dc.html": {
+   "x": 0,
+   "y": 12980,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S29 · language, global settings, application log"
+  },
+  "Flow-S30.dc.html": {
+   "x": 1280,
+   "y": 12980,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S30 · row fields, change highlighting, CSV export, type mapping"
+  },
+  "Wizard-Failure-A.dc.html": {
+   "x": 4560,
+   "y": 120,
+   "w": 1440,
+   "h": 900,
+   "page": "windows",
+   "title": "New instance · failure states (refused / T1 timeout / port taken / serial busy)"
+  },
+  "Workspace-Min-1080-A.dc.html": {
+   "x": 1260,
+   "y": 3300,
+   "w": 1080,
+   "h": 720,
+   "page": "app",
+   "title": "Workspace · min window 1080×720"
+  },
+  "Wizard2-101-A.dc.html": {
+   "x": 2480,
+   "y": 3300,
+   "w": 1440,
+   "h": 900,
+   "title": "New instance · 2 · 101 serial line",
+   "page": "app"
+  },
+  "Workspace101-A.dc.html": {
+   "x": 0,
+   "y": 4380,
+   "w": 1440,
+   "h": 900,
+   "title": "Commands · 101 serial · SITE-A",
+   "page": "app"
+  },
+  "Telegrams-Narrow-A.dc.html": {
+   "x": 0,
+   "y": 3300,
+   "w": 1180,
+   "h": 900,
+   "title": "Telegrams · narrow <1280",
+   "page": "style-a"
+  },
+  "Flow-S31.dc.html": {
+   "x": 0,
+   "y": 14240,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S31 · the frame: topbar entries, read-only status bar, minimum width"
+  },
+  "Flow-S32.dc.html": {
+   "x": 1280,
+   "y": 14240,
+   "w": 1200,
+   "h": 1100,
+   "page": "flows",
+   "title": "Flow S32 · the settings window: open, navigate, step, commit, close"
+  }
+ },
+ "designSystems": []
 }

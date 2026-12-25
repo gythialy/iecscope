@@ -30,6 +30,11 @@ func (a *App) openDrawer(entry pointRow) {
 		return
 	}
 	a.cmd.kind = kindForType(entry.Type)
+	a.cmd.kindSeg = kindSegIndex(a.cmd.kind)
+	// The kind segment's cell follows in this handler (never in a body).
+	if c, ok := a.segCells["cmd.kind"]; ok {
+		c.Set(a.cmd.kindSeg)
+	}
 	a.cmd.ioa = fmt.Sprint(entry.IOA)
 	a.cmd.value = entry.Value
 	a.cmd.sbe = true
@@ -46,8 +51,10 @@ func (a *App) openDrawer(entry pointRow) {
 }
 
 // closeDrawer closes it, keeping the point's value and the last result. S3.5 is
-// about exactly that: the drawer goes, the value stays.
+// about exactly that: the drawer goes, the value stays. The selection is cleared:
+// a reservation confirmed for one point must not arm the next point's drawer.
 func (a *App) closeDrawer() {
+	a.setChosen(false)
 	a.cmd.open = false
 	a.bump()
 }
@@ -92,7 +99,7 @@ func (a *App) commandBar(p palette, l i18n.Lang) {
 		u.Text(i18n.Tf(l, i18n.CommandDrawerTitle, a.cmd.ioa)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
 
-		sbe := u.Button(i18n.T(l, i18n.CmdSBE)).Style(s.NoShrink(true))
+		sbe := btn(i18n.T(l, i18n.CmdSBE)).Style(s.NoShrink(true))
 		sbe.OnClick(func() {
 			a.cmd.sbe = !a.cmd.sbe
 			a.setChosen(false)
@@ -102,15 +109,27 @@ func (a *App) commandBar(p palette, l i18n.Lang) {
 		// Disabled is set on the element before it is asked whether it was
 		// pressed, so the frame that draws a dead button is also the frame that
 		// refuses the press.
-		selectBtn := u.Button(i18n.T(l, i18n.CommandSelect)).Style(s.NoShrink(true))
-		selectBtn.Disabled(func() bool { return !a.cmd.sbe || a.cmd.selected })
-		selectBtn.OnClick(func() { a.doSelect() })
+		selectBtn := btn(i18n.T(l, i18n.CommandSelect)).Style(s.NoShrink(true))
+		selectBtn.Disabled(func() bool { return !a.cmd.sbe || a.commandNotReady() })
+		selectBtn.OnClick(func() {
+			if a.busyNow() {
+				return
+			}
+			a.setBusy(true)
+			a.doSelect()
+		})
 
-		execBtn := u.Button(i18n.T(l, i18n.CommandExecute)).Style(s.NoShrink(true))
-		execBtn.Disabled(func() bool { return a.cmd.sbe && !a.cmd.selected })
-		execBtn.OnClick(func() { a.doExecute(false) })
+		execBtn := btn(i18n.T(l, i18n.CommandExecute)).Style(s.NoShrink(true))
+		execBtn.Disabled(func() bool { return !a.commandChosen() || a.commandNotReady() })
+		execBtn.OnClick(func() {
+			if a.busyNow() {
+				return
+			}
+			a.setBusy(true)
+			a.doExecute(false)
+		})
 
-		closeBtn := u.Button(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
+		closeBtn := btn(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
 		closeBtn.OnClick(func() { a.closeDrawer() })
 
 		// The drawer's two lines: what it is waiting for (S3.3) and what came
@@ -119,8 +138,8 @@ func (a *App) commandBar(p palette, l i18n.Lang) {
 			u.Text(observableText(l, ObsCommandDrawerState)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted), s.SingleLine(true))
 		}
-		if a.cmd.result != "" {
-			u.Text(a.cmd.result).Style(
+		if res := a.lastCommandLine(l); res != "" {
+			u.Text(res).Description(ObsCommandDrawerResult).Style(
 				s.FontSize(typeLabel), s.TextColor(p.Text), s.SingleLine(true))
 		}
 		if a.cmd.err != "" {

@@ -24,7 +24,7 @@ import (
 
 // startStation brings an outstation with an explicit point table up on an
 // ephemeral loopback port. loopback_test.go's startOutstation answers with the
-// four monitor kinds of the MVP table; the counter and parameter tests need their
+// four monitor kinds of the point table; the counter and parameter tests need their
 // own table, and a second listener keeps the two tests independent.
 func startStation(t *testing.T, ctx context.Context, points []station.Point) *outstation {
 	t.Helper()

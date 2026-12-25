@@ -11,11 +11,13 @@ import (
 	s "github.com/egoist/mygo/style"
 )
 
-// canvasCSS is the source of truth for colour, committed with the boards.
-const canvasCSS = "../artifacts/iecscope-mvp-桌面界面/project/board.css"
+// canvasCSS is the source of truth for colour: generated from the contract.
+// board.css used to carry a copy; it now only holds the shadow.
+const canvasCSS = "../artifacts/iecscope-mvp-桌面界面/project/tokens.css"
 
-// readTokens parses the two colour blocks of board.css into scheme → token →
-// "#rrggbb". Comments and non-colour values (the shadow) are skipped.
+// readTokens parses tokens.css into scheme → token → "#rrggbb": :root is the
+// light scheme, the inner :root:not([data-theme="light"]) under the dark media
+// query is the dark one. Comments and non-colour values are skipped.
 func readTokens(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	f, err := os.Open(canvasCSS)
@@ -30,10 +32,10 @@ func readTokens(t *testing.T) map[string]map[string]string {
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		switch line {
-		case ".light {":
+		case ":root {":
 			scheme = "light"
 			continue
-		case ".dark {":
+		case `:root:not([data-theme="light"]) {`:
 			scheme = "dark"
 			continue
 		case "}":
@@ -218,7 +220,12 @@ func TestScaleMatchesTheCanvas(t *testing.T) {
 		{"status", statusHeight, "状态栏 28", 28},
 		{"row", rowHeight, "列表行 30", 30},
 		{"tableRow", tableRowHeight, "表格行 24", 24},
-		{"body", typeBody, "正文 13", 13},
+		// The scale's three steps the canvas fixes by name: a settings page's
+		// heading (ui.css .pane-h 17), body copy (body{font-size:var(--fs)} 14)
+		// and the hint under a field (11, which is also the floor).
+		{"pageTitle", typePageTitle, "页标题 17 (.pane-h)", 17},
+		{"body", typeBody, "正文 14 (--fs)", 14},
+		{"hint", typeHint, "提示 11", 11},
 	}
 	for _, c := range cases {
 		if c.got != c.expected {

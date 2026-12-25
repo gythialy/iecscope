@@ -93,11 +93,14 @@ type screenDump struct {
 // that runs the full width, so its counters sit to the left of the sidebar's
 // edge and would otherwise be counted as sidebar rows.
 func regionOf(x, y, w, h, width, height float32) string {
-	// The resizer is the sidebar's right edge, so its 4px are the sidebar's.
+	// The sidebar is the split's first pane and the divider between the panes
+	// is one DIP, so the content column starts at sidebarWidth+1. (It used to
+	// be a hand-made 4px handle, and this read +4; the framework's Split is the
+	// edge now.)
 	switch {
 	case y >= height-statusHeight-1:
 		return "statusbar"
-	case x < sidebarWidth+4:
+	case x < sidebarWidth+1:
 		return "sidebar"
 	case y+h <= topbarHeight+1:
 		return "topbar"
@@ -135,15 +138,18 @@ func TestDumpStructure(t *testing.T) {
 		t.Skip("structure dump is for the parity gate")
 	}
 
+	// Panel name is the board id: Objects-A.dc.html → objectsa. The parity gate
+	// keys on that and reads its partition from the slice scope, so a near miss
+	// cannot pass as coverage.
 	screens := []struct {
 		name  string
 		panel panel
 	}{
-		{"overview", panelOverview},
-		{"ledger", panelLedger},
-		{"objects", panelObjects},
-		{"commands", panelCommands},
-		{"files", panelFiles},
+		{"overviewa", panelOverview},
+		{"telegramsa", panelLedger},
+		{"objectsa", panelObjects},
+		{"workspacea", panelCommands},
+		{"filesa", panelFiles},
 	}
 
 	out := make([]screenDump, 0, len(screens))
@@ -171,12 +177,16 @@ func TestDumpStructure(t *testing.T) {
 		})
 	}
 
+	out = append(out, dumpInstanceList(t))
+	out = append(out, dumpWizardSheets(t)...)
+
 	// The declared ids, counted from what the command view actually renders: the
 	// switch, the connection actions and the breadcrumb only exist on one screen,
 	// so counting them on the overview would read zero and say the window has no
 	// view switch at all.
-	a, _ := s14App(t)
-	controls := countDeclared(t, a)
+	// The window the boards draw, not an empty one: the detail pane and the
+	// inspector have nothing to show without ledger rows and a selected point.
+	controls := countDeclared(t, dumpWindow(t))
 
 	dump := structureDump{Controls: controls, Screens: out, Slots: dumpSlots(t)}
 
@@ -192,6 +202,88 @@ func TestDumpStructure(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 	t.Logf("wrote %s: %d screen(s), %d control id(s)", dir, len(out), len(controls))
+}
+
+// dumpInstanceList covers Instances-A: that board is the sidebar's instance list,
+// not a view, so the region the gate compares is the sidebar's own text.
+func dumpInstanceList(t *testing.T) screenDump {
+	t.Helper()
+	a := dumpWindow(t)
+	tt := u.NewTester(a.View, dumpWidth, dumpHeight)
+	tt.Frame()
+	regions := splitRegions(tt.AccessAll(), dumpWidth, dumpHeight)
+	side := append([]string(nil), regions["sidebar"]...)
+	sort.Strings(side)
+	return screenDump{
+		Panel:   "instancesa",
+		Screen:  "实例",
+		Regions: map[string][]string{"workspace": dedupe(side)},
+		Texts:   dedupe(side),
+	}
+}
+
+// dumpWizardSheets covers Wizard1-A / Wizard2-A / Wizard3-A: one sheet over the
+// window, three steps. The sheet is an overlay, so the dump keeps only the words
+// it adds — the window under it is the frame the boards do not draw.
+func dumpWizardSheets(t *testing.T) []screenDump {
+	t.Helper()
+	a := dumpWindow(t)
+	tt := u.NewTester(a.View, dumpWidth, dumpHeight)
+	tt.Frame()
+	base := map[string]int{}
+	for _, s := range tt.Texts() {
+		base[strings.TrimSpace(s)]++
+	}
+	openDraft(t, tt)
+	names := []string{"wizard1a", "wizard2a", "wizard3a"}
+	out := make([]screenDump, 0, len(names))
+	for i, name := range names {
+		if i > 0 {
+			nextStep(t, tt)
+		}
+		// Multiset, not set: the window under the sheet already draws 监听端口 /
+		// 公共地址 CA / 数据目录 in the instance panel, so word-wise subtraction
+		// threw away the sheet's own copies of those labels.
+		left := make(map[string]int, len(base))
+		for w, n := range base {
+			left[w] = n
+		}
+		extra := map[string]int{}
+		var texts []string
+		for _, s := range tt.Texts() {
+			k := strings.TrimSpace(s)
+			if left[k] > 0 {
+				left[k]--
+				continue
+			}
+			extra[k]++
+			texts = append(texts, s)
+		}
+		sort.Strings(texts)
+		regions := splitRegions(tt.AccessAll(), dumpWidth, dumpHeight)
+		for k, v := range regions {
+			kept := make([]string, 0, len(v))
+			seen := make(map[string]int, len(extra))
+			for w, n := range extra {
+				seen[w] = n
+			}
+			for _, s := range v {
+				w := strings.TrimSpace(s)
+				if seen[w] > 0 {
+					seen[w]--
+					kept = append(kept, s)
+				}
+			}
+			regions[k] = kept
+		}
+		out = append(out, screenDump{
+			Panel:   name,
+			Screen:  "新建实例",
+			Regions: regions,
+			Texts:   dedupe(texts),
+		})
+	}
+	return out
 }
 
 // dumpWidth and dumpHeight are the frame the dump is taken at: the canvas's own
@@ -229,14 +321,29 @@ var declaredNames = map[string][]string{
 	"action.clockSync":   {"时钟同步"},
 	"action.record":      {"录制"},
 	"action.disconnect":  {"断开"},
+	// The container the four above move into below 1180 (骨架 §4). It is
+	// 更多操作, not 更多: the view menu beside the switch is 更多, and a join
+	// that cannot tell the two apart would count the wrong button.
+	"toolbar.overflow": {"更多操作"},
 
 	"list.root":       {"实例"},
 	"list.new":        {"新建实例"},
 	"list.instance":   {"RTU-2", "RTU-1"},
 	"list.connection": {"主站 1", "主站 2", "主站 3"},
+	// The library's door at the rail's foot (骨架 §2, §5.4). No board annotates
+	// it: the boards were drawn before the skeleton's 2026-12-10 note added it.
+	"list.assets": {"资产库"},
 
 	"pane.view":     {"概览", "命令", "报文", "对象", "文件"},
 	"pane.resident": {"命令结果", "报文"},
+	// The detail pane's head. 帧内容 is also the ledger inspector's first
+	// section title, so this one is read off the detail frame only, where the
+	// inspector is not drawn.
+	"pane.detail": {"帧内容"},
+	// The objects inspector's selected-point line: 选中 <IOA> · <value>.
+	"pane.inspector": {"选中"},
+	// The overview card's 修改, the drawer's door (骨架 §2).
+	"action.instanceSettings": {"修改"},
 }
 
 // countDeclared is the number of reachable controls carrying each id the
@@ -262,6 +369,29 @@ func countDeclared(t *testing.T, a *App) map[string]int {
 	ov := u.NewTester(a.View, dumpWidth, dumpHeight)
 	ov.Frame()
 	overview := names(ov.AccessAll())
+
+	// Below the 1180 breakpoint the toolbar's four actions are one container
+	// (骨架 §4). Counting 更多操作 at 1440 would report a control that is
+	// correctly absent there, so the overflow is read off a narrow frame.
+	a.panel.Set(panelCommands)
+	narrow := u.NewTester(a.View, overflowAt-80, dumpHeight)
+	narrow.Frame()
+	narrowed := names(narrow.AccessAll())
+
+	// The objects view keeps its inspector beside the table at 1440 (it folds
+	// only below asideMinWidth), and the inspector reads the row the fixture
+	// selected in dumpWindow.
+	a.panel.Set(panelObjects)
+	obj := u.NewTester(a.View, dumpWidth, dumpHeight)
+	obj.Frame()
+	objects := names(obj.AccessAll())
+
+	// The detail pane replaces the workspace, so its own head is drawn only on
+	// this frame.
+	a.panel.Set(panelDetail)
+	det := u.NewTester(a.View, dumpWidth, dumpHeight)
+	det.Frame()
+	detail := names(det.AccessAll())
 
 	// A master with a live link: this is the frame 断开 appears on (stripConnect
 	// offers it only when the session is ready or degraded). Without it the
@@ -289,15 +419,29 @@ func countDeclared(t *testing.T, a *App) map[string]int {
 		}
 	}
 
+	// count is bump for a group of ids read off one frame: the frame is named
+	// beside the group because an id counted where it is not drawn is a red
+	// that is the fixture's fault, not the window's.
+	count := func(frame map[string]bool, ids ...string) {
+		for _, id := range ids {
+			bump(id, on(frame, id))
+		}
+	}
+
 	// topbar and toolbar: the station's frame carries these.
-	for _, id := range []string{
+	count(command,
 		"app.brand", "app.breadcrumb", "app.theme", "app.help", "app.settings",
 		"view.switch", "view.overviews", "view.telegrams", "view.objects",
 		"view.commands", "view.files", "action.interrogate", "action.clockSync",
-		"action.record", "pane.view", "pane.resident",
-	} {
-		bump(id, on(command, id))
-	}
+		"action.record", "pane.view", "pane.resident")
+	// The overflow is the narrow frame's, and only its.
+	count(narrowed, "toolbar.overflow")
+	// The overview card's 修改.
+	count(overview, "action.instanceSettings")
+	// The objects inspector's selected-point line.
+	count(objects, "pane.inspector")
+	// The detail pane's head.
+	count(detail, "pane.detail")
 
 	// 断开 belongs to the frame with a link, not to the station's: stripConnect
 	// offers it only when the session is ready or degraded. Counting it on the
@@ -306,8 +450,9 @@ func countDeclared(t *testing.T, a *App) map[string]int {
 	bump("action.disconnect", on(linked, "action.disconnect") || on(command, "action.disconnect"))
 
 	// sidebar: the list is the same on both frames, and the station is the one
-	// with connection rows.
-	for _, id := range []string{"list.root", "list.new", "list.instance", "list.connection"} {
+	// with connection rows. The library's door is a row of the rail on every
+	// screen, so it is read where the rest of the rail is.
+	for _, id := range []string{"list.root", "list.new", "list.instance", "list.connection", "list.assets"} {
 		bump(id, on(overview, id) || on(command, id))
 	}
 
@@ -504,9 +649,11 @@ func dumpSlots(t *testing.T) []slotDump {
 	tt := u.NewTester(a.View, dumpWidth, dumpHeight)
 	tt.Frame()
 
-	// Access, not AccessAll: the tree carries Parent, and without it "the actions
-	// are inside the row" cannot be asked. AccessAll flattens that away.
-	nodes := tt.Access().Nodes
+	// AccessAll is the tree (v1.0.0-beta.16 removed the Tester.Access that
+	// returned the framework's own platform tree). Its AccessInfo carries
+	// ParentID as well as the boxes, so "the actions are inside the row" is
+	// still askable — counted below off UnclippedBounds, the laid-out box the
+	// platform node read before beta.16.
 	listed := tt.AccessAll()
 
 	master := func(n int) string { return i18n.Tf(i18n.Default, i18n.SidebarMasterRow, n) }
@@ -546,19 +693,19 @@ func dumpSlots(t *testing.T) []slotDump {
 			// it in would compare a claim with itself, and a <button> drawn as text
 			// would still read "button".
 			d.Role = roleName(found.Role)
-			d.Shown = found.Bounds.W > 0
+			d.Shown = found.UnclippedBounds.W > 0
 			d.Label = found.Name
 			// Actions: pressable descendants of this row, counted from the tree so
 			// a hidden action (hover-only) is counted as present, not as missing.
 			// Counted here, not in a helper: the node type lives in mygo's
 			// internal/platform, which a caller may range over but never name.
-			for _, nd := range nodes {
+			for _, nd := range listed {
 				if nd.Role != u.RoleButton && nd.Role != u.RoleLink {
 					continue
 				}
-				b := nd.Bounds
-				fx, fy, fw, fh := float64(found.Bounds.X), float64(found.Bounds.Y),
-					float64(found.Bounds.W), float64(found.Bounds.H)
+				b := nd.UnclippedBounds
+				fx, fy, fw, fh := found.UnclippedBounds.X, found.UnclippedBounds.Y,
+					found.UnclippedBounds.W, found.UnclippedBounds.H
 				if b.X >= fx && b.Y >= fy && b.X+b.W <= fx+fw+1 && b.Y+b.H <= fy+fh+40 {
 					d.Actions++
 				}

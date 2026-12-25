@@ -99,18 +99,14 @@ func (a *App) settingsDrawer(p palette) {
 		return
 	}
 
-	u.Column().Style(
-		s.Width(inspectorWide), s.NoShrink(true), s.Padding(16, 18), s.Gap(12),
-		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-		s.Radius(cardRadius),
-	).Children(func() {
+	surfaceCard(p, s.Width(inspectorWide), s.NoShrink(true),
+		s.Padding(16, 18), s.Gap(12)).Children(func() {
 		u.Text(i18n.Tf(l, i18n.InstanceSettingsTitle, inst.Spec.Name)).Style(
 			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 
 		// The directory line: the path as stored, and the button that changes it.
 		// The path itself is what S12.1 watches.
-		u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Gap(10), s.Align(s.Center)).Children(func() {
+		fieldLine(s.Gap(10), s.Align(s.Center)).Children(func() {
 			u.Text(i18n.T(l, i18n.InstanceSettingsDir)).Style(
 				s.Width(96), s.NoShrink(true), s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
@@ -131,7 +127,7 @@ func (a *App) settingsDrawer(p palette) {
 				return a.st.dir
 			}).Style(s.Grow(1), s.FontSize(typeData), s.TextColor(p.Text)).
 				Tooltip(observableText(l, ObsInstanceSettingsDataDir))
-			change := u.Button(i18n.T(l, i18n.InstanceSettingsChange)).Style(s.NoShrink(true))
+			change := btn(i18n.T(l, i18n.InstanceSettingsChange)).Style(s.NoShrink(true))
 			change.OnClick(func() {
 				// A directory nobody picked yet goes to the next free name under
 				// the root; the picker proper is the window's, and this is the
@@ -145,8 +141,7 @@ func (a *App) settingsDrawer(p palette) {
 		// library. That word is the whole answer to "I changed the library, why
 		// did nothing happen".
 		if inst.Spec.Dataset != "" {
-			u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100)),
-				s.Gap(10), s.Align(s.Center)).Children(func() {
+			fieldLine(s.Gap(10), s.Align(s.Center)).Children(func() {
 				u.Text(i18n.T(l, i18n.InstanceSettingsDataset)).Style(
 					s.Width(96), s.NoShrink(true), s.FontSize(typeLabel),
 					s.TextColor(p.TextMuted))
@@ -160,7 +155,7 @@ func (a *App) settingsDrawer(p palette) {
 				// library entry (F13.4). It is a press of its own because it
 				// throws away the current table and the values in it; the ledger
 				// stays, which is why it is not a delete.
-				reimport := u.Button(i18n.T(l, i18n.ActionReimport)).Style(s.NoShrink(true)).
+				reimport := linkBtn(i18n.T(l, i18n.ActionReimport)).Style(s.NoShrink(true)).
 					Label(observableText(l, ObsInstanceSettingsReimport))
 				reimport.OnClick(func() { a.reimportDataset(inst) })
 			})
@@ -169,8 +164,7 @@ func (a *App) settingsDrawer(p palette) {
 		// The profile picker (F14.1, S7.1): every saved connection, applied to
 		// this instance. A conflict lands on the field it is about and the
 		// instance is left alone, which is what makes the press safe.
-		u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Gap(10), s.Align(s.Center)).Children(func() {
+		fieldLine(s.Gap(10), s.Align(s.Center)).Children(func() {
 			u.Text(i18n.T(l, i18n.InstanceSettingsProfile)).Style(
 				s.Width(96), s.NoShrink(true), s.FontSize(typeLabel),
 				s.TextColor(p.TextMuted))
@@ -189,8 +183,8 @@ func (a *App) settingsDrawer(p palette) {
 			for i, it := range items {
 				names[i] = it.Name
 			}
-			a.segmented(p, &a.st.profile, i18n.T(l, i18n.InstanceSettingsProfile), names...)
-			apply := u.Button(i18n.T(l, i18n.InstanceSettingsApply)).Style(s.NoShrink(true)).
+			a.segmentedKey(p, &a.st.profile, "st.profile", i18n.T(l, i18n.InstanceSettingsProfile), names...)
+			apply := btn(i18n.T(l, i18n.InstanceSettingsApply)).Style(s.NoShrink(true)).
 				Label(observableText(l, ObsInstanceSettingsApplyProfile))
 			apply.OnClick(func() { a.applyProfile() })
 		})
@@ -198,12 +192,11 @@ func (a *App) settingsDrawer(p palette) {
 		// than the bare name: "来自 现场 A" says these fields are that profile's,
 		// which a name alone does not.
 		if a.st.from != "" {
-			u.Row().Style(s.Height(22), s.NoShrink(true), s.Width(s.Percent(100))).
-				Children(func() {
-					u.Text(i18n.Tf(l, i18n.InstanceSettingsProfileFrom, a.st.from)).Style(
-						s.FontSize(typeLabel), s.TextColor(p.TextMuted)).
-						Tooltip(observableText(l, ObsInstanceSettingsProfileFrom))
-				})
+			captionLine().Children(func() {
+				u.Text(i18n.Tf(l, i18n.InstanceSettingsProfileFrom, a.st.from)).Style(
+					s.FontSize(typeLabel), s.TextColor(p.TextMuted)).
+					Tooltip(observableText(l, ObsInstanceSettingsProfileFrom))
+			})
 		}
 
 		if a.st.err != "" {
@@ -216,11 +209,9 @@ func (a *App) settingsDrawer(p palette) {
 			if a.st.confirmDelete {
 				u.Text(i18n.T(l, i18n.DeleteConfirmTitle)).Style(
 					s.FontSize(typeLabel), s.TextColor(p.Danger))
-				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 				cancel.OnClick(func() { a.st.confirmDelete = false })
-				del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
-					s.Padding(0, 16), s.Height(28), s.NoShrink(true),
-					s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
+				del := dangerBtn(p, i18n.T(l, i18n.ActionDelete))
 				del.OnClick(func() {
 					id := a.st.id
 					a.closeSettings()
@@ -228,11 +219,9 @@ func (a *App) settingsDrawer(p palette) {
 				})
 				return
 			}
-			del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
-				s.Padding(0, 16), s.Height(28), s.NoShrink(true),
-				s.BorderWidth(1), s.BorderColor(p.Danger), s.TextColor(p.Danger))
+			del := dangerBtn(p, i18n.T(l, i18n.ActionDelete))
 			del.OnClick(func() { a.st.confirmDelete = true })
-			closeBtn := u.Button(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
+			closeBtn := btn(i18n.T(l, i18n.CommandClose)).Style(s.NoShrink(true))
 			closeBtn.OnClick(func() { a.closeSettings() })
 		})
 	})

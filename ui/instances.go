@@ -11,6 +11,8 @@ package ui
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 
@@ -20,24 +22,9 @@ import (
 	"github.com/gythialy/iecscope/internal/instance"
 )
 
-// Column widths of the list, in the order the canvas draws them.
-const (
-	colInstanceName     = 210
-	colInstanceRole     = 86
-	colInstanceProto    = 64
-	colInstanceEndpoint = 260
-	colInstanceState    = 118
-	colInstancePoints   = 76
-	colInstanceTxRx     = 124
-	colInstanceMasters  = 96
-	colInstanceRules    = 96
-	colInstanceActions  = 232
-)
-
 // instancesView is F12.1's screen.
 func (a *App) instancesView() {
 	p := paletteFor(a.Dark.Peek())
-	u.Current().SetTheme(theme(a.Dark.Peek()))
 	l := a.language()
 	// The list is the manager's, and the manager is not a signal: a cell holds
 	// the snapshot, refilled wherever an instance is added, removed or changes
@@ -47,16 +34,25 @@ func (a *App) instancesView() {
 		s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
 		s.Width(s.Percent(100)), s.Background(p.Surface),
 	).Children(func() {
-		a.instancesTopbar(p, l)
-		a.instancesStrip(p, l)
-		// The table is remade when the snapshot or the frame counter moves; the
-		// dialogs below are outside it, so a wizard's inputs keep what is typed.
-		u.DynamicOn(func() int { return a.tick.Get() }, func(int) {
-			a.instancesTable(p, l)
+		// The same shell as the workspace: the sidebar is the window's, not one
+		// screen's (骨架 §2).
+		a.shell(p, func() {
+			a.instancesTopbar(p, l)
+			a.instancesStrip(p, l)
+			// The table is remade when the snapshot it draws changes, not per
+			// frame: a row remade every frame replaces the name button's node
+			// between the press and its release, and the engine drops a click
+			// whose node went (mygo pointerUp: flagRemoved) — the instance name
+			// button could not be clicked on the real machine for that reason.
+			// The dialogs below are outside it, so a wizard's inputs keep what
+			// is typed.
+			u.DynamicOn(func() string { return a.instancesKey() }, func(string) {
+				a.instancesTable(p, l)
+			})
 		})
 		a.instancesStatus(p, l)
 	})
-	a.wizardDialog(p, l)
+
 	// The drawer mounts on its own cell: it is opened from a row, which is after
 	// this body ran.
 	u.Show(func() bool {
@@ -69,6 +65,26 @@ func (a *App) instancesView() {
 		})
 	})
 	_ = list
+}
+
+// instancesKey is what the list table is remade on: the rows as the screen
+// draws them — id, name, endpoint, state — so an added, removed, renamed or
+// started instance remakes the rows and idle frames do not. The snapshot cell
+// is read with Get, which is what makes this key run again on every refill.
+func (a *App) instancesKey() string {
+	// Read so this key is recomputed every frame, as paneKey does: a master
+	// leaving moves inst.Masters without refilling the snapshot cell, and only
+	// a re-read sees it. The string is what decides the remake, so the rows
+	// still change only when they actually do.
+	_ = a.tick.Get()
+	var b strings.Builder
+	sel := a.openID.Peek()
+	// The manager's live list, not the snapshot cell: a master leaving moves
+	// the instance's own count without refilling the cell.
+	for _, inst := range a.instances.List() {
+		fmt.Fprintf(&b, "%s\x00%s\x00%s\x00%v\x00%d\x00%d\x01", inst.ID, inst.Spec.Name, inst.Endpoint, inst.State, inst.Masters, b2i(inst.ID == sel))
+	}
+	return b.String()
 }
 
 // instanceListCell is the snapshot the list screen follows. It is refilled by
@@ -92,33 +108,40 @@ func (a *App) refreshInstances() {
 	}
 }
 
-// instancesTopbar is the canvas's list header: the mark, the theme switch and
+// instancesTopbar is the canvas's list header: the crumb, the theme switch and
 // the way into the settings sheet. There is no session tab here: this screen is
 // where the sessions are chosen.
 func (a *App) instancesTopbar(p palette, l i18n.Lang) {
-	bar := u.Current().TitleBar().Peek()
+	// No lights' room and no mark: the sidebar beside this bar holds both, as
+	// the board draws it (Instances-A: .side-top in the rail, a crumb here).
+	//
+	// Instances.Header (S31.3) is this bar: the breadcrumb's first segment says
+	// the name of the screen it returns to, and this is the screen it returns to.
 	u.Row().Style(
-		s.Height(max(topbarHeight, bar.Height)), s.NoShrink(true),
+		s.Height(topbarHeight), s.NoShrink(true),
 		s.Width(s.Percent(100)), s.Background(p.Panel),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
-		s.Padding(0, max(bar.Right, 12), 0, titleBarLeft(bar)),
-		s.Gap(16), s.Align(s.Center),
-	).DragWindow().Children(func() {
-		a.brand(p)
-		u.Row().Style(s.Grow(1), s.Basis(0))
-		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), func() { a.Dark.Set(!a.Dark.Get()) })
-		// The library is a screen of its own, reached from here: an operator
-		// builds a device once and then makes machines from it, so the door sits
-		// beside the list of machines.
-		assets := u.Button(i18n.T(l, i18n.PageAssets)).Style(s.NoShrink(true)).
-			Label(observableText(l, ObsActionAssets))
-		assets.OnClick(func() {
-			a.screen.Set(screenAssets)
+		s.Padding(0, 12), s.Gap(16), s.Align(s.Center),
+	).Role(u.RoleBanner).Description(ObsInstancesHeader).DragWindow().Children(func() {
+		u.Text(i18n.T(l, i18n.InstancesTitle)).Style(
+			s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+		a.iconButton(p, iconTheme, themeLabel(a.Dark.Peek(), l), ObsAppTheme, func() { a.toggleTheme() }).
+			Value(func() string { return a.themeMode() })
+		// 骨架 §2: help belongs to the topbar on every screen (B-5). The
+		// instances board draws the same three buttons; omitting help here
+		// left the list screen with no way to say the manual is pending.
+		a.iconButton(p, iconHelp, i18n.T(l, i18n.ActionHelp), ObsAppHelp, func() {
+			a.notice = i18n.T(a.language(), i18n.HelpPending)
+			// The notice lands in the footer below, which was built before the
+			// press: the bump is what draws the line the button just wrote.
+			a.bump()
 		})
-		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), func() {
-			a.screen.Set(screenWorkspace)
-			a.panel.Set(panelConnect)
-			a.viewCellSync()
+		// The gear opens the global settings window directly (I5), exactly
+		// like the workspace topbar — not the workspace's connect panel.
+		// Per-instance settings stay on the card's own gear (openSettings).
+		a.iconButton(p, iconSettings, i18n.T(l, i18n.ActionSettings), ObsAppSettings, func() {
+			a.openSettingsWindow()
 		})
 	})
 }
@@ -138,7 +161,7 @@ func (a *App) instancesStrip(p palette, l i18n.Lang) {
 		}).Style(
 			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
 		u.Row().Style(s.Grow(1), s.Basis(0))
-		newInst := u.PrimaryButton(i18n.T(l, i18n.ActionCreate)).Style(s.NoShrink(true)).
+		newInst := primaryBtn(i18n.T(l, i18n.ActionCreate)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsActionNewInstance))
 		newInst.OnClick(func() { a.openWizard() })
 	})
@@ -149,80 +172,172 @@ func (a *App) instancesTable(p palette, l i18n.Lang) {
 	u.Show(func() bool { return len(list.Get()) == 0 }, func() {
 		a.instancesEmpty(p, l)
 	}, func() {
-		a.instancesTableRows(p, l, list)
+		// Instances-A: card list beside the 320 selected-detail card.
+		// AlignSelf(Start) on each child (B-4): the row's cross axis is
+		// vertical, and row-level Align(Start) means flex-start along the
+		// main axis, which left the full-height detail card centered.
+		// Self-alignment pins both columns' first cards to the row's top.
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+			s.Width(s.Percent(100)), s.Padding(12), s.Gap(12),
+			s.Background(p.Surface)).Children(func() {
+			u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+				s.MinWidth(0), s.AlignSelf(s.Start)).Children(func() {
+				u.Column().Style(s.Width(s.Percent(100)), s.Gap(8)).Children(func() {
+					for _, inst := range list.Peek() {
+						a.instanceCard(p, l, inst)
+					}
+				})
+			})
+			a.instanceSide(p, l, list.Peek())
+		})
 	})
 }
 
-// instancesTableRows is the table itself, over the cell the list screen follows.
-func (a *App) instancesTableRows(p palette, l i18n.Lang, list *u.Signal[[]*instance.Instance]) {
-	// The framework's Table, not a column of hand-built rows: it brings the row
-	// keys, the keyboard (Up, Down, Home, End, Page Up/Down), Enter and the
-	// double click, and the rows only in view. A hand-built one costs all of that
-	// at once (mygo-usage, "Choosing a widget").
-	//
-	// The last column holds the row's own buttons, so a click on 停止 is that
-	// button's and never the row's.
-	cols := []u.TableColumn{
-		{Title: i18n.T(l, i18n.InstancesColName), Width: colInstanceName},
-		{Title: i18n.T(l, i18n.InstancesColRole), Width: colInstanceRole},
-		{Title: i18n.T(l, i18n.InstancesColProto), Width: colInstanceProto},
-		{Title: i18n.T(l, i18n.InstancesColEndpoint), Width: colInstanceEndpoint},
-		{Title: i18n.T(l, i18n.InstancesColState), Width: colInstanceState},
-		{Title: i18n.T(l, i18n.InstancesColPoints), Width: colInstancePoints},
-		{Title: i18n.T(l, i18n.InstancesColTxRx), Width: colInstanceTxRx},
-		{Title: i18n.T(l, i18n.InstancesColMasters), Width: colInstanceMasters},
-		{Title: i18n.T(l, i18n.InstancesColRules), Width: colInstanceRules},
-		{Title: ""},
+// instanceCard is one Instances-A irow: dot, name+subtitle, endpoint, state
+// capsule and the power/gear icon buttons. The name press opens the workspace.
+func (a *App) instanceCard(p palette, l i18n.Lang, inst *instance.Instance) {
+	cur, err := a.instances.Get(inst.ID)
+	if err != nil {
+		cur = inst
 	}
-
-	// v1's table takes the items and a key: the row's identity follows the
-	// instance ID, which is what keeps the choice on a row when the list is
-	// re-sorted between frames.
-	tbl := u.Table(list, func(inst *instance.Instance) string { return inst.ID }, cols,
-		func(inst *instance.Instance, col int) {
-			a.instanceCell(p, l, inst, col)
+	selected := a.openID.Peek() == cur.ID
+	border := p.Hairline
+	if selected {
+		border = p.Accent
+	}
+	u.Row().Style(s.Width(s.Percent(100)), s.NoShrink(true), s.Padding(10, 12),
+		s.Gap(12), s.Align(s.Center), s.Background(p.Panel),
+		s.BorderWidth(1), s.BorderColor(border), s.Radius(cardRadius)).Children(func() {
+		u.Row().Style(s.Width(7), s.Height(7), s.NoShrink(true), s.Radius(3.5),
+			s.Background(instanceInk(cur, p)))
+		nameBtn := u.ButtonBase().Label(cur.Spec.Name).Style(
+			s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(0), s.Align(s.Start))
+		nameBtn.OnClick(func() {
+			a.openInstance(cur.ID)
 		})
-	tbl.Style(s.Grow(1), s.Basis(0))
+		nameBtn.Children(func() {
+			u.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(1)).Children(func() {
+				u.Text(cur.Spec.Name).Style(s.FontSize(typeBody), s.FontWeight(s.Semibold),
+					s.TextColor(p.Text), s.SingleLine(true), s.Ellipsis("…"))
+				u.Text(a.instanceSubtitle(l, cur)).Style(s.FontSize(typeHint),
+					s.TextColor(p.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
+			})
+		})
+		u.Text(cur.Endpoint).Style(s.Width(150), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
+		a.instanceState(p, l, cur)
+		u.Row().Style(s.NoShrink(true), s.Gap(4), s.Align(s.Center)).Children(func() {
+			if cur.State.Running() {
+				pwr := sideAction(p).Label(i18n.T(l, i18n.ActionStop))
+				pwr.OnClick(func() { a.stopInstance(cur.ID) })
+				pwr.Children(func() {
+					u.Icon(iconPower).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
+				})
+			} else {
+				pwr := sideAction(p).Label(i18n.T(l, i18n.ActionStartInstance))
+				pwr.OnClick(func() { a.startInstance(cur.ID) })
+				pwr.Children(func() {
+					u.Icon(iconPower).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
+				})
+			}
+			gear := sideAction(p).Label(settingsEntryLabel(l, cur.Spec.Name))
+			gear.OnClick(func() { a.openSettings(cur.ID) })
+			gear.Children(func() {
+				u.Icon(iconGear).Style(s.Width(13), s.Height(13), s.TextColor(p.TextMuted))
+			})
+		})
+	})
 }
 
-// instanceCell builds one cell of the instance table.
-func (a *App) instanceCell(p palette, l i18n.Lang, inst *instance.Instance, col int) {
-	switch col {
-	case 0:
-		// The name is the way into the instance: a button, so the click and the
-		// keyboard both reach it, and the canvas's bold single line is the look.
-		name := u.ButtonBase().Style(s.NoShrink(true))
-		name.Label(i18n.Tf(l, i18n.PointsRowLabel, inst.Spec.Name))
-		name.OnClick(func() { a.openInstance(inst.ID) })
-		name.Children(func() {
-			u.Text(inst.Spec.Name).Style(
-				s.SingleLine(true), s.Ellipsis("…"),
-				s.FontSize(typeData), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		})
-	case 1:
-		a.instanceRole(p, l, inst.Spec.Role)
-	case 2:
-		u.Text(string(inst.Spec.Proto)).Style(
-			s.SingleLine(true), s.FontSize(typeData), s.TextColor(p.Text))
-	case 3:
-		a.instanceEndpoint(p, l, inst)
-	case 4:
-		a.instanceState(p, l, inst)
-	case 5:
-		u.Text(fmt.Sprint(inst.Points)).Style(
-			s.SingleLine(true), s.Font("monospace"),
-			s.FontSize(typeData), s.TextColor(p.TextMuted))
-	case 6:
-		u.Textf("%d / %d", inst.Tx, inst.Rx).Style(
-			s.SingleLine(true), s.Font("monospace"),
-			s.FontSize(typeData), s.TextColor(p.TextMuted))
-	case 7:
-		a.instanceMasters(p, l, inst)
-	case 8:
-		a.instanceRules(p, l, inst)
-	case 9:
-		a.instanceActions(p, l, inst)
+// instanceSubtitle is the irow's second line: protocol + role + live detail.
+func (a *App) instanceSubtitle(l i18n.Lang, inst *instance.Instance) string {
+	role := i18n.T(l, i18n.InstancesRoleMaster)
+	if inst.Spec.Role == instance.Slave {
+		role = i18n.T(l, i18n.InstancesRoleSlave)
 	}
+	detail := inst.Endpoint
+	if inst.Spec.Role == instance.Slave {
+		if inst.Masters > 0 {
+			detail = mastersLine(l, inst.Masters)
+		} else {
+			detail = i18n.T(l, i18n.InstancesNoMasters)
+		}
+	}
+	return fmt.Sprintf("%s %s · %s", inst.Spec.Proto, role, detail)
+}
+
+// instanceSide is Instances-A's 320 selected-detail card. It follows the open
+// instance, falling back to the first row, so it never draws a stale name.
+func (a *App) instanceSide(p palette, l i18n.Lang, list []*instance.Instance) {
+	if len(list) == 0 {
+		return
+	}
+	id := a.openID.Peek()
+	inst, err := a.instances.Get(id)
+	if err != nil || id == "" {
+		inst = list[0]
+		if got, gerr := a.instances.Get(inst.ID); gerr == nil {
+			inst = got
+		}
+	}
+	// AlignSelf(Start) pins this card to the row's top (B-4); without it the
+	// full-height card centers against the shorter list column.
+	u.Column().Style(s.Width(320), s.NoShrink(true), s.Height(s.Percent(100)), s.AlignSelf(s.Start),
+		s.MinHeight(0), s.Background(p.Panel), s.Radius(cardRadius),
+		s.BorderWidth(1), s.BorderColor(p.Hairline),
+		s.Padding(16), s.Gap(8)).Children(func() {
+		u.Text(i18n.Tf(l, i18n.InstancesSelected, inst.Spec.Name)).Style(
+			s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
+		a.instanceKV(p, l, i18n.FieldRole, fmt.Sprintf("%s %s", inst.Spec.Proto, a.roleWord(l, inst.Spec.Role)))
+		a.instanceKV(p, l, i18n.InstancesColState, string(inst.State))
+		if inst.Spec.Proto == instance.Proto101 {
+			a.instanceKV(p, l, i18n.FieldDevice, inst.Spec.Device)
+		} else {
+			a.instanceKV(p, l, i18n.FieldListenPort, fmt.Sprint(inst.Spec.Port))
+		}
+		a.instanceKV(p, l, i18n.FieldCA, fmt.Sprint(inst.Spec.CA))
+		if inst.Spec.Role == instance.Slave {
+			a.instanceKVID(p, l, i18n.FieldLinksOnline, mastersLine(l, inst.Masters), ObsInstanceRowMasters)
+		}
+		a.instanceKV(p, l, i18n.FieldPointTable, a.pointTableLine(l, inst))
+		a.instanceSideRules(p, l, inst)
+		// Window-total traffic, labeled as such (I5-TxRx): never present
+		// the shared ledger's totals as this instance's own counts.
+		a.instanceKV(p, l, i18n.FieldTrafficWindow, a.trafficLine(l, inst))
+		a.instanceKV(p, l, i18n.FieldDataDir, shortPath(inst.DataDir))
+	})
+}
+
+// instanceKV is one Instances-A kvrow: muted key, mono value.
+func (a *App) instanceKV(p palette, l i18n.Lang, key i18n.Key, value string) {
+	a.instanceKVID(p, l, key, value, "")
+}
+
+// instanceKVID is instanceKV with an observable id on the value.
+func (a *App) instanceKVID(p palette, l i18n.Lang, key i18n.Key, value, id string) {
+	u.Row().Style(s.Width(s.Percent(100)), s.Gap(10)).Children(func() {
+		u.Text(i18n.T(l, key)).Style(s.Width(90), s.NoShrink(true),
+			s.FontSize(typeHint), s.TextColor(p.TextMuted))
+		v := u.Text(value).Style(s.Font("monospace"), s.FontSize(typeHint),
+			s.TextColor(p.Text), s.SingleLine(true), s.Ellipsis("…"))
+		if id != "" {
+			v.Description(id)
+		}
+	})
+}
+
+// instanceSideRules is the detail card's rule line: the count the old table
+// column carried, now under the detail it belongs to (S5.1).
+func (a *App) instanceSideRules(p palette, l i18n.Lang, inst *instance.Instance) {
+	if inst.Spec.Role != instance.Slave {
+		return
+	}
+	value := i18n.T(l, i18n.InstanceRulesNone)
+	if inst.Rules > 0 {
+		value = i18n.Tf(l, i18n.InstanceRulesRunning, inst.Rules)
+	}
+	a.instanceKVID(p, l, i18n.InstanceRulesLabel, value, ObsInstanceRulesRunning)
 }
 
 // instancesEmpty is what the first launch shows: no rows, and what to do about
@@ -232,37 +347,8 @@ func (a *App) instancesEmpty(p palette, l i18n.Lang) {
 		u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 24), s.Gap(4)).Children(func() {
 			u.Text(i18n.T(l, i18n.InstancesEmpty)).Style(
 				s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.InstancesEmptyHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		})
 	})
-}
-
-// instanceRole is the canvas's plain chip around the role word. The role is
-// fixed at creation (F12.4), so the column never needs a control.
-func (a *App) instanceRole(p palette, l i18n.Lang, role instance.Role) {
-	label := i18n.T(l, i18n.InstancesRoleMaster)
-	if role == instance.Slave {
-		label = i18n.T(l, i18n.InstancesRoleSlave)
-	}
-	u.Row().Style(s.Width(colInstanceRole), s.NoShrink(true), s.Align(s.Center)).
-		Children(func() {
-			pill(label, pillStyle{
-				Ink: p.TextMuted, BG: p.Pressed, Height: 18, PadX: 6, Radius: 4,
-				Font: typeHint,
-			})
-		})
-}
-
-// instanceEndpoint is the watched endpoint cell: host:port for 104, the node for
-// 101. The id names the row, so a flow reads RTU-3's line rather than "an
-// endpoint somewhere".
-func (a *App) instanceEndpoint(p palette, l i18n.Lang, inst *instance.Instance) {
-	id := instanceRowID(inst.Spec.Name, rowFieldEndpoint)
-	u.Text(inst.Endpoint).Style(
-		s.Width(colInstanceEndpoint), s.NoShrink(true), s.SingleLine(true),
-		s.Ellipsis("…"), s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.Text)).
-		Tooltip(i18n.T(l, observableKey(id)))
 }
 
 // instanceState is the watched state cell. The word is the contract's own
@@ -278,93 +364,20 @@ func (a *App) instanceState(p palette, l i18n.Lang, inst *instance.Instance) {
 	case instance.Failed:
 		ink, bg = p.ErrInk, p.ErrBG
 	}
-	// The id names the cell; the tooltip names the column it is read under. A
-	// failed instance says why in the same place, which is F12.1's "named
-	// reason" without a second line the row has no height for.
 	id := instanceRowID(inst.Spec.Name, rowFieldState)
 	note := i18n.T(l, observableKey(id))
 	if inst.LastError != "" {
 		note = i18n.Tf(l, i18n.InstancesFailed, inst.LastError)
 	}
-	u.Row().Style(s.Width(colInstanceState), s.NoShrink(true), s.Align(s.Center)).
+	u.Row().Style(s.NoShrink(true), s.Align(s.Center)).
 		Tooltip(note).Children(func() {
-		statusChip(string(inst.State), bg, ink, true)
+		statusChip(string(inst.State), bg, ink, true).Description(id)
 	})
 }
 
-// instanceMasters is the station's accepted-master count. A master has no
-// masters of its own, and the column says so instead of drawing a zero.
-func (a *App) instanceMasters(p palette, l i18n.Lang, inst *instance.Instance) {
-	// A binding over the manager's instance: a master dials in without any
-	// handler of the window's running, so the count on the row has to come from
-	// the manager each frame.
-	u.Text(func() string {
-		_ = a.tick.Get()
-		cur, err := a.instances.Get(inst.ID)
-		if err != nil {
-			cur = inst
-		}
-		if cur.Spec.Role != instance.Slave {
-			return "—"
-		}
-		// Two wordings, one number: "connected" while a master is on the link
-		// says the row is answering, which "0 masters" cannot. Both carry the
-		// row's id so a flow reads RTU-2's count rather than a number anywhere.
-		if cur.Masters > 0 {
-			return i18n.Tf(l, i18n.InstancesMastersLive, cur.Masters)
-		}
-		return i18n.Tf(l, i18n.InstancesMasters, cur.Masters)
-	}).Style(
-		s.Width(colInstanceMasters), s.NoShrink(true), s.SingleLine(true),
-		s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted))
-}
-
-// instanceRules is how many rules the dataset configured and the station is
-// running (S5.1). A master has none, and a station whose dataset configured none
-// says so instead of drawing a zero that looks like a stopped runner.
-func (a *App) instanceRules(p palette, l i18n.Lang, inst *instance.Instance) {
-	// A binding over the row's own instance: the rules are configured in the
-	// editor and the station starts them later, and a text made here would keep
-	// the count the row had when the table was first drawn.
-	u.Text(func() string {
-		_ = a.tick.Get()
-		// The row's instance is the manager's, and the manager replaces it when
-		// the rules start: a binding that read the copy the table was built with
-		// would keep the count it had before the press.
-		cur, err := a.instances.Get(inst.ID)
-		if err != nil {
-			cur = inst
-		}
-		if cur.Spec.Role != instance.Slave {
-			return "—"
-		}
-		if cur.Rules > 0 {
-			return i18n.Tf(l, i18n.InstanceRulesRunning, cur.Rules)
-		}
-		return i18n.T(l, i18n.InstanceRulesNone)
-	}).Style(
-		s.Width(colInstanceRules), s.NoShrink(true), s.SingleLine(true),
-		s.FontSize(typeHint), s.TextColor(p.TextMuted)).
-		Tooltip(observableText(l, ObsInstanceRulesRunning))
-}
-
-// instanceActions is the row's secondary actions (kept for tests/compat); primary entry is row/name click.
-func (a *App) instanceActions(p palette, l i18n.Lang, inst *instance.Instance) {
-	u.Row().Style(s.Width(colInstanceActions), s.NoShrink(true), s.Gap(4),
-		s.Align(s.Center)).Children(func() {
-		if inst.State.Running() {
-			stop := u.Button(i18n.T(l, i18n.ActionStop)).Style(s.NoShrink(true))
-			stop.OnClick(func() { a.stopInstance(inst.ID) })
-		} else {
-			start := u.Button(i18n.T(l, i18n.ActionStartInstance)).Style(s.NoShrink(true))
-			start.OnClick(func() { a.startInstance(inst.ID) })
-		}
-		gear := u.Button(settingsEntryLabel(l, inst.Spec.Name)).Style(s.NoShrink(true))
-		gear.OnClick(func() { a.openSettings(inst.ID) })
-	})
-}
-
-// instancesStatus is the sheet's footer.
+// instancesStatus is the sheet's footer: the same shared status-bar口径 as
+// the workspace — instance count, the window readout sentence, the data
+// root, and any notice (the help button's pending line lands here).
 func (a *App) instancesStatus(p palette, l i18n.Lang) {
 	root := a.instances.Root()
 	if root == "" {
@@ -372,22 +385,37 @@ func (a *App) instancesStatus(p palette, l i18n.Lang) {
 	}
 	u.Row().Style(
 		s.Height(statusHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-		s.Background(p.Panel),
+		s.Background(p.Sunken),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.Hairline),
-		s.Padding(0, 12), s.Gap(14), s.Align(s.Center),
+		s.Padding(0, 12), s.Gap(10), s.Align(s.Center),
 	).Children(func() {
 		u.Text(func() string {
 			return i18n.Tf(l, i18n.InstancesCount, len(a.instanceListCell().Get()))
 		}).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.Row().Style(s.Grow(1), s.Basis(0))
+		a.statusSep(p)
+		u.Text(func() string {
+			_ = a.tick.Get()
+			return a.statusReadout(l)
+		}).Style(s.Font("monospace"), s.FontSize(typeLabel), s.TextColor(p.TextMuted),
+			s.SingleLine(true))
+		u.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+		// App.Notice (S31.2) is this line: the help button's sentence lands
+		// here, and the id rides the text so the step can ask whether it showed.
 		if a.notice != "" {
-			u.Text(a.notice).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
+			u.Text(a.notice).Description(ObsAppNotice).Style(s.FontSize(typeLabel), s.TextColor(p.Warning),
 				s.SingleLine(true), s.Ellipsis("…"))
 		}
 		u.Text(i18n.Tf(l, i18n.InstancesRoot, root)).Style(
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
+		a.statusSep(p)
+		// The list screen's status line prints the clock too (2-7): the same
+		// cell the workspace's bar draws, from the same helper.
+		u.Text(func() string {
+			_ = a.tick.Get()
+			return statusStamp(l, time.Now())
+		}).Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
 }
 
@@ -400,9 +428,17 @@ func (a *App) openInstance(id string) {
 		return
 	}
 	a.openID.Set(id)
+	a.panel.Set(panelOverview)
+	a.viewCellSync()
 	a.bump()
 	a.sessionFor(inst)
 	a.screen.Set(screenWorkspace)
+	// Opening a workspace whose endpoint never started leaves every pane
+	// reading an unstarted session: start it here, the way the list's own
+	// start action does, so the workspace that lands is the live one.
+	if inst.State == instance.Idle {
+		a.startInstance(id)
+	}
 	// The next launch reopens here. Written through the manager rather than kept
 	// in the window: it is the list's state, and the list outlives the window.
 	a.instances.SetLastOpen(id)
@@ -449,6 +485,10 @@ func (a *App) stopInstance(id string) {
 	if inst, getErr := a.instances.Get(id); getErr == nil {
 		a.notice = i18n.Tf(a.language(), i18n.NoticeInstanceStopped, inst.Spec.Name)
 	}
+	// The sidebar and the table follow the same cell: a state that changed
+	// without it stayed 停止 on a row that had just stopped.
+	a.refreshInstances()
+	a.bump()
 }
 
 func (a *App) toggleInstanceRun(id string) {

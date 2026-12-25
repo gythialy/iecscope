@@ -19,6 +19,7 @@ import (
 
 	u "github.com/egoist/mygo/ui"
 
+	"github.com/gythialy/iecscope/internal/config"
 	"github.com/gythialy/iecscope/internal/dataset"
 	"github.com/gythialy/iecscope/internal/i18n"
 	"github.com/gythialy/iecscope/internal/instance"
@@ -33,17 +34,16 @@ func instancesApp(t *testing.T) (*App, *instance.Manager) {
 	m := instance.NewManager(t.TempDir(), instance.DefaultCeiling)
 	t.Cleanup(func() { _ = m.Close() })
 	app := New(ledger.New(256), session.New(ledger.New(256)), nil, m)
-	// A window opens where the last run left it: on the bootstrap screen when
-	// there is no instance to reopen. These tests are about the list and the
-	// wizard, so they say so once here instead of in every test.
+	// Seed is System now; pin the concrete default for host independence.
+	app.lang.Set(i18n.Default)
+	// Cold start lands on the list (N2=C); these tests are about the list and
+	// the wizard, so they say so once here instead of in every test.
 	app.mu.Lock()
 	app.screen.Set(screenInstances)
 	app.mu.Unlock()
 	return app, m
 }
 
-// bootstrapApp is the first launch: the list is empty and nothing has been
-// opened, so the window shows the screen that says what the app is.
 // freePort is a port nothing holds right now: probe, read, close. Hard-coding
 // 2404 would make the test fight whatever else on the machine wants it.
 func freePort(t *testing.T) int {
@@ -515,8 +515,7 @@ func TestInstanceRowOpensOnEnter(t *testing.T) {
 
 // listApp is a window on the instance list over a manager a test already built.
 //
-// New opens where the last run left it — the bootstrap screen when nothing is
-// open — so a test about a row has to say it wants the list.
+// New opens on the instance list, so a test about a row has to say it wants it.
 func listApp(rows *ledger.Buffer, sess *session.Session, m *instance.Manager) *App {
 	return listAppWith(rows, sess, nil, m)
 }
@@ -524,8 +523,286 @@ func listApp(rows *ledger.Buffer, sess *session.Session, m *instance.Manager) *A
 // listAppWith is listApp with a parameter-set store, for the tests that read one.
 func listAppWith(rows *ledger.Buffer, sess *session.Session, sets *configStore, m *instance.Manager) *App {
 	app := New(rows, sess, sets, m)
+	// Seed is System now; pin the concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	app.mu.Lock()
 	app.screen.Set(screenInstances)
 	app.mu.Unlock()
 	return app
+}
+
+// TestColdStartLandsOnInstances is N2=C: with no record, with a record, and
+// with an empty root, New always opens on the instance list — never a
+// workspace — and a row press still enters it.
+func TestColdStartLandsOnInstances(t *testing.T) {
+	t.Run("no record with instances", func(t *testing.T) {
+		m := instance.NewManager(t.TempDir(), instance.DefaultCeiling)
+		defer func() { _ = m.Close() }()
+		if _, err := m.Create(instance.Spec{Name: "RTU-2", Role: instance.Slave, Proto: instance.Proto104, Port: freePort(t), CA: 1}); err != nil {
+			t.Fatal(err)
+		}
+		app := New(ledger.New(16), session.New(ledger.New(16)), nil, m)
+		if got := state(app, func() screen { return app.screen.Get() }); got != screenInstances {
+			t.Fatalf("screen=%d, want instances", got)
+		}
+		if got := state(app, func() string { return app.openID.Get() }); got != "" {
+			t.Fatalf("openID=%q at cold start, want empty", got)
+		}
+	})
+
+	t.Run("with record", func(t *testing.T) {
+		root := t.TempDir()
+		m := instance.NewManager(root, instance.DefaultCeiling)
+		inst, err := m.Create(instance.Spec{Name: "RTU-2", Role: instance.Slave, Proto: instance.Proto104, Port: freePort(t), CA: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.SetLastOpen(inst.ID)
+		_ = m.Close()
+
+		m2 := instance.NewManager(root, instance.DefaultCeiling)
+		defer func() { _ = m2.Close() }()
+		if m2.LastOpen() != inst.ID {
+			t.Fatalf("LastOpen=%q after restart, want %q", m2.LastOpen(), inst.ID)
+		}
+		app := New(ledger.New(16), session.New(ledger.New(16)), nil, m2)
+		if got := state(app, func() screen { return app.screen.Get() }); got != screenInstances {
+			t.Fatalf("screen=%d with a record, want instances (never auto-enter)", got)
+		}
+		// Manual entry still works: start the row first so openInstance's
+		// auto-start (which needs a window context) is not re-entered here.
+		if err := m2.Start(t.Context(), inst.ID); err != nil {
+			t.Fatal(err)
+		}
+		edit(app, func() { app.openInstance(inst.ID) })
+		if got := state(app, func() screen { return app.screen.Get() }); got != screenWorkspace {
+			t.Fatalf("screen=%d after manual open, want workspace", got)
+		}
+		if got := state(app, func() string { return app.openID.Get() }); got != inst.ID {
+			t.Fatalf("openID=%q after manual open", got)
+		}
+	})
+
+	t.Run("empty root", func(t *testing.T) {
+		m := instance.NewManager(t.TempDir(), instance.DefaultCeiling)
+		defer func() { _ = m.Close() }()
+		app := New(ledger.New(16), session.New(ledger.New(16)), nil, m)
+		app.lang.Set(i18n.Default)
+		if got := state(app, func() screen { return app.screen.Get() }); got != screenInstances {
+			t.Fatalf("screen=%d on empty root, want instances", got)
+		}
+		tt := u.NewTester(app.View, 1440, 900)
+		frame(app, tt)
+		if !tt.HasText(i18n.T(i18n.Default, i18n.InstancesEmpty)) {
+			t.Fatalf("empty root does not draw the list empty state:\\n%s", strings.Join(tt.Texts(), "\\n"))
+		}
+	})
+}
+
+// TestInstanceTrafficReadsLedger is Tx/Rx single-source: a master's overview
+// traffic and the status bar both read its session ledger; a station (no such
+// ledger) reads —, and a non-open master reads its own lives session.
+func TestInstanceTrafficReadsLedger(t *testing.T) {
+	app, m, tt := s11App(t)
+
+	// Station open: no ledger to read, so — never a borrowed 0.
+	st, err := m.Get(openInstanceID(app))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := app.trafficLine(i18n.Default, st); got != "—" {
+		t.Fatalf("station traffic=%q, want —", got)
+	}
+
+	// Master with frames in the window ledger, opened: overview, status and
+	// ledger agree on non-zero counts.
+	app2, m2 := instancesApp(t)
+	master, err := m2.Create(instance.Spec{Name: "RTU-1", Role: instance.Master, Proto: instance.Proto104, Host: "127.0.0.1", Port: freePort(t), CA: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tt
+	edit(app2, func() {
+		app2.openID.Set(master.ID)
+		app2.sessionFor(master)
+	})
+	for i := 0; i < 3; i++ {
+		app2.Rows.Append(ledger.Row{Seq: uint64(i + 1), Dir: ledger.Tx, Length: 6})
+	}
+	app2.Rows.Append(ledger.Row{Seq: 4, Dir: ledger.Rx, Length: 6})
+	app2.Rows.Append(ledger.Row{Seq: 5, Dir: ledger.Rx, Length: 6})
+
+	mi, err := m2.Get(master.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := i18n.Tf(i18n.Default, i18n.OverviewTraffic, 3, 2)
+	if got := app2.trafficLine(i18n.Default, mi); got != want {
+		t.Fatalf("master traffic=%q, want %q (ledger 3/2)", got, want)
+	}
+	// Status bar reads the same ledger through link().
+	if tx, rx := app2.link().Rows().Tx(), app2.link().Rows().Rx(); tx != 3 || rx != 2 {
+		t.Fatalf("link ledger tx/rx=%d/%d, want 3/2", tx, rx)
+	}
+	if got := i18n.Tf(i18n.Default, i18n.OverviewTraffic, app2.Rows.Tx(), app2.Rows.Rx()); got != want {
+		t.Fatalf("status-side traffic=%q, want %q", got, want)
+	}
+	// Third face: the instances detail card draws the same line for the
+	// selected master, frames and all.
+	edit(app2, func() { app2.openID.Set(master.ID) })
+	tt2 := u.NewTester(app2.View, 1440, 900)
+	frame(app2, tt2)
+	if !tt2.HasText(want) {
+		t.Fatalf("instances detail card does not show %q:\n%s", want, strings.Join(tt2.Texts(), "\n"))
+	}
+}
+
+// TestSettingsWritersCompose is the M2 acceptance: toggleTheme, saveAgent and
+// saveSettingsWindow in any order must not erase each other's groups, and a
+// failed write must be visible rather than swallowed.
+func TestSettingsWritersCompose(t *testing.T) {
+	root := t.TempDir()
+	sets, err := config.Open(filepath.Join(root, "sets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := instance.NewManager(root, instance.DefaultCeiling)
+	defer func() { _ = m.Close() }()
+	app := New(ledger.New(16), session.New(ledger.New(16)), sets, m)
+	app.lang.Set(i18n.Default)
+	defer func() {
+		app.mu.Lock()
+		defer app.mu.Unlock()
+		app.stopAgent()
+	}()
+
+	edit(app, func() {
+		// Seed a distinct value per group through the locked entry, and sync
+		// the agent panel to it: saveAgent writes the panel's switches, so
+		// the panel must hold the seeded truth before it saves.
+		if _, err := config.UpdateSettings(root, func(s *config.Settings) {
+			s.Language = "en"
+			s.Theme = "light"
+			s.MCPAddr = "127.0.0.1:7711"
+			s.MCPEnabled = true
+		}); err != nil {
+			t.Fatal(err)
+		}
+		app.agent.addr.Set("127.0.0.1:7711")
+		app.agent.on.Set(true)
+		app.agent.control.Set(false)
+	})
+	app.global.Theme = "light"
+	app.global.Language = i18n.EN
+
+	// 1. Theme toggle must keep Language + MCP.
+	edit(app, func() { app.toggleTheme() })
+	saved, err := config.LoadSettings(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Theme != "dark" || saved.Language != "en" || !saved.MCPEnabled || saved.MCPAddr != "127.0.0.1:7711" {
+		t.Fatalf("after toggle: %+v, want dark/en/MCP kept", saved)
+	}
+
+	// 2. Agent save must keep Language + Theme, changing only its addr.
+	edit(app, func() {
+		app.agent.addr.Set("127.0.0.1:7712")
+		app.saveAgent()
+	})
+	saved, _ = config.LoadSettings(root)
+	if saved.Theme != "dark" || saved.Language != "en" || saved.MCPAddr != "127.0.0.1:7712" {
+		t.Fatalf("after saveAgent: %+v, want dark/en/7712", saved)
+	}
+
+	// 3. Settings-window save must keep the MCP group.
+	edit(app, func() {
+		app.settingsOpen()
+		app.openSettingsWindow()
+		app.settings.draft.Language = i18n.ZH
+		app.settings.draft.Theme = "light"
+		app.settings.draft.DataRoot = root
+		app.saveSettingsWindow()
+	})
+	saved, _ = config.LoadSettings(root)
+	if saved.Language != "zh" || saved.Theme != "light" || !saved.MCPEnabled || saved.MCPAddr != "127.0.0.1:7712" {
+		t.Fatalf("after saveSettingsWindow: %+v, want zh/light/MCP kept", saved)
+	}
+	if app.settingsOpen() {
+		t.Fatal("settings window stayed open after a successful save")
+	}
+
+	// Write failure must surface: point the store at a file, then save.
+	fileRoot := filepath.Join(t.TempDir(), "afile")
+	if err := os.WriteFile(fileRoot, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	badSets, err := config.Open(filepath.Join(t.TempDir(), "sets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = badSets
+	// Corrupt the root by replacing the directory is racy; instead remove
+	// write permission via a file root through a fresh store is not
+	// possible (Open MkdirAlls). Use the file-as-root directly through the
+	// agent surface: Sets.Root() is a dir, so simulate by deleting the dir
+	// and putting a file there.
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(root, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// m still points at root as a dir; the settings write must fail loudly.
+	edit(app, func() {
+		app.agent.fail = agentOK
+		app.agent.err = ""
+		app.saveAgent()
+	})
+	got := state(app, func() string { return app.agent.err })
+	if got == "" {
+		t.Fatal("saveAgent failure was swallowed: no error surfaced")
+	}
+}
+
+// TestToggleThemePersists is N3=B: the topbar theme button flips light/dark,
+// commits global.Theme and writes settings.json through the same path the
+// settings window uses; from System it pins the opposite of what's showing.
+func TestToggleThemePersists(t *testing.T) {
+	root := t.TempDir()
+	m := instance.NewManager(root, instance.DefaultCeiling)
+	defer func() { _ = m.Close() }()
+	app := New(ledger.New(16), session.New(ledger.New(16)), nil, m)
+	app.lang.Set(i18n.Default)
+
+	// System (no saved theme): first press pins opposite of the effective look.
+	eff := app.Dark.Peek()
+	app.toggleTheme()
+	want := "dark"
+	if eff {
+		want = "light"
+	}
+	if got := app.global.Theme; got != want {
+		t.Fatalf("global.Theme=%q, want %q", got, want)
+	}
+	if got := app.Dark.Peek(); got != (want == "dark") {
+		t.Fatalf("Dark=%v after toggle, want %v", got, want == "dark")
+	}
+	saved, err := config.LoadSettings(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Theme != want {
+		t.Fatalf("settings.json theme=%q, want %q", saved.Theme, want)
+	}
+	// Second press flips back and persists again.
+	app.toggleTheme()
+	other := "light"
+	if want == "light" {
+		other = "dark"
+	}
+	saved, _ = config.LoadSettings(root)
+	if saved.Theme != other || app.global.Theme != other {
+		t.Fatalf("second toggle: file=%q global=%q, want %q", saved.Theme, app.global.Theme, other)
+	}
 }

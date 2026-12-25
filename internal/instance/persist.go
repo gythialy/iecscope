@@ -35,6 +35,8 @@ type document struct {
 	Ceiling int       `json:"ceiling"`
 	NextID  int       `json:"nextID"`
 	Rows    []rowJSON `json:"rows"`
+	// LastOpen is the row the window left on; omitempty keeps old files valid.
+	LastOpen string `json:"lastOpen,omitempty"`
 }
 
 // rowJSON is one instance as stored: the spec the wizard collected and the
@@ -108,7 +110,7 @@ func (m *Manager) persist() error {
 	if err := os.MkdirAll(m.root, 0o700); err != nil {
 		return fmt.Errorf("instance: %w", err)
 	}
-	doc := document{Version: fileVersion, Ceiling: m.ceiling, NextID: m.nextID}
+	doc := document{Version: fileVersion, Ceiling: m.ceiling, NextID: m.nextID, LastOpen: m.lastOpen}
 	doc.Rows = make([]rowJSON, 0, len(m.list))
 	for _, inst := range m.list {
 		doc.Rows = append(doc.Rows, rowJSON{
@@ -172,6 +174,12 @@ func (m *Manager) restore() {
 	}
 	if next > 0 {
 		m.nextID = next
+	}
+	m.lastOpen = doc.LastOpen
+	// A remembered row that did not restore must not survive as a dangling id:
+	// cleared here so LastOpen never names a row Get cannot return.
+	if m.lastOpen != "" && m.findByID(m.lastOpen) == nil {
+		m.lastOpen = ""
 	}
 }
 

@@ -1,0 +1,382 @@
+{
+  "geometry": {
+    "kvRowHeight": 40
+  },
+  "flows": [
+    {
+      "id": "FX",
+      "steps": [
+        {
+          "id": "FX.01",
+          "observable": {
+            "id": "Fix.Metric.Contrast",
+            "kind": "metric",
+            "prop": "textContrast",
+            "measuredAt": "realappPixel",
+            "metric": "contrastRatio",
+            "expect": {
+              "op": ">=",
+              "threshold": 4.5,
+              "unit": "ratio"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.02",
+          "observable": {
+            "id": "Fix.Metric.DeltaE",
+            "kind": "metric",
+            "prop": "outlineColorDelta",
+            "measuredAt": "realappPixel",
+            "metric": "deltaE76",
+            "expect": {
+              "op": ">=",
+              "threshold": 6,
+              "unit": "deltaE"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.03",
+          "observable": {
+            "id": "Fix.Compare.KvRowHeight",
+            "kind": "compare",
+            "prop": "rowHeight",
+            "measuredAt": "realappPixel",
+            "compareTo": "contract://geometry.kvRowHeight",
+            "authority": "design",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.04",
+          "observable": {
+            "id": "Fix.Compare.RowHeightMatch",
+            "kind": "compare",
+            "prop": "rowHeight",
+            "measuredAt": "implTree",
+            "compareTo": "contract://geometry.kvRowHeight",
+            "authority": "design",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            }
+          }
+        },
+        {
+          "id": "FX.05",
+          "observable": {
+            "id": "Fix.Compare.AuthorityImplementation",
+            "kind": "compare",
+            "prop": "segMinWidth",
+            "measuredAt": "realappPixel",
+            "compareTo": "contract://geometry.segMinWidth",
+            "authority": "implementation",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "followup": {
+              "artboard": "overview-a",
+              "anchor": "segmin",
+              "ownerQuote": "2-2 段宽以真机为准"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.06",
+          "observable": {
+            "id": "Fix.Compare.AuthorityImplementationUpdated",
+            "kind": "compare",
+            "prop": "segMinWidth",
+            "measuredAt": "realappPixel",
+            "compareTo": "contract://geometry.segMinWidth",
+            "authority": "implementation",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "followup": {
+              "artboard": "overview-a",
+              "anchor": "segmin-updated",
+              "ownerQuote": "2-2 段宽以真机为准"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.07",
+          "observable": {
+            "id": "Fix.Compare.ArtboardTarget",
+            "kind": "compare",
+            "prop": "rowHeight",
+            "measuredAt": "realappPixel",
+            "compareTo": "artboard://overview-a#kv-row",
+            "authority": "design",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.08",
+          "observable": {
+            "id": "Fix.Derived.ButtonTiers",
+            "kind": "derived",
+            "prop": "height",
+            "measuredAt": "realappPixel",
+            "selectors": [
+              "button.md",
+              "button.sm",
+              "button.xs"
+            ],
+            "agg": "distinct",
+            "expect": {
+              "op": "==",
+              "threshold": 3
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.09",
+          "observable": {
+            "id": "Fix.Derived.SelectorZeroHits",
+            "kind": "derived",
+            "prop": "height",
+            "measuredAt": "realappPixel",
+            "selectors": [
+              "button.md",
+              "button.sm"
+            ],
+            "agg": "distinct",
+            "expect": {
+              "op": "==",
+              "threshold": 2
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.10",
+          "observable": {
+            "id": "Fix.Err.NoMeasuredAt",
+            "kind": "metric",
+            "prop": "hitHeight",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            }
+          }
+        },
+        {
+          "id": "FX.11",
+          "observable": {
+            "id": "Fix.Err.TestDouble",
+            "kind": "metric",
+            "prop": "hitHeight",
+            "measuredAt": "testDouble",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            }
+          }
+        },
+        {
+          "id": "FX.12",
+          "observable": {
+            "id": "Fix.Err.CompareNoScheme",
+            "kind": "compare",
+            "prop": "rowHeight",
+            "measuredAt": "realappPixel",
+            "compareTo": "geometry.kvRowHeight",
+            "authority": "design",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.13",
+          "observable": {
+            "id": "Fix.Err.DerivedOneSelector",
+            "kind": "derived",
+            "prop": "height",
+            "measuredAt": "realappPixel",
+            "selectors": [
+              "button.md"
+            ],
+            "agg": "distinct",
+            "expect": {
+              "op": "==",
+              "threshold": 1
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.14",
+          "observable": {
+            "id": "Fix.Err.ToleranceNoAuthority",
+            "kind": "compare",
+            "prop": "rowHeight",
+            "measuredAt": "realappPixel",
+            "compareTo": "contract://geometry.kvRowHeight",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.15",
+          "observable": {
+            "id": "Fix.Err.MissingUnit",
+            "kind": "metric",
+            "prop": "hitHeight",
+            "measuredAt": "realappPixel",
+            "expect": {
+              "op": ">=",
+              "threshold": 44
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.16",
+          "observable": {
+            "id": "Fix.Err.CaptureScaleMismatch",
+            "kind": "metric",
+            "prop": "hitHeight",
+            "measuredAt": "realappPixel",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            },
+            "capture": "cap-2880-1x"
+          }
+        },
+        {
+          "id": "FX.17",
+          "observable": {
+            "id": "Fix.Err.UnresolvedCompareTo",
+            "kind": "compare",
+            "prop": "rowHeight",
+            "measuredAt": "realappPixel",
+            "compareTo": "contract://geometry.nope",
+            "authority": "design",
+            "expect": {
+              "tolerance": 0,
+              "unit": "px"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.18",
+          "observable": {
+            "id": "Fix.Err.WebviewDom",
+            "kind": "metric",
+            "prop": "hitHeight",
+            "measuredAt": "webviewDom",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            }
+          }
+        },
+        {
+          "id": "FX.19",
+          "observable": {
+            "id": "Fix.Err.DeltaENoMetric",
+            "kind": "metric",
+            "prop": "outlineColorDelta",
+            "measuredAt": "realappPixel",
+            "expect": {
+              "op": ">=",
+              "threshold": 6,
+              "unit": "deltaE"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.20",
+          "observable": {
+            "id": "Fix.Metric.NoMeasurement",
+            "kind": "metric",
+            "prop": "hitHeight",
+            "measuredAt": "realappPixel",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            },
+            "capture": "cap-1440x900-1x"
+          }
+        },
+        {
+          "id": "FX.21",
+          "observable": {
+            "id": "Settings.Foot",
+            "kind": "metric",
+            "measuredAt": "realappPixel",
+            "capture": "cap-1440x900-1x",
+            "prop": "label",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            }
+          }
+        },
+        {
+          "id": "FX.22",
+          "observable": {
+            "id": "Settings.Foot",
+            "kind": "metric",
+            "measuredAt": "realappPixel",
+            "capture": "cap-1440x900-1x",
+            "prop": "focused",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            }
+          }
+        },
+        {
+          "id": "FX.23",
+          "observable": {
+            "id": "Fix.Err.BareKey",
+            "kind": "metric",
+            "measuredAt": "realappPixel",
+            "capture": "cap-1440x900-1x",
+            "prop": "hitHeight",
+            "expect": {
+              "op": ">=",
+              "threshold": 44,
+              "unit": "pt"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

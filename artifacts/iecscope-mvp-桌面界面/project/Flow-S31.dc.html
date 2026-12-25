@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S31 · shell frame: topbar, toolbar, status bar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S31</span>
+    <span class="t">shell frame: topbar, toolbar, status bar</span>
+    <span class="sub">US1 · 8 步 · 板 flow-s31</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Workspace-A <span class="ann-note">→</span> Instances-A <span class="ann-note">→</span> Workspace-A <span class="ann-note">→</span> Workspace-Min-1080-A <span class="ann-note">→</span> Workspace-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.1</div>
+      <div>点顶栏右侧的主题钮（app.theme）<div class="ann-note mono">TestTopbarThemeTogglesMode</div></div>
+      <div class="state">listening → listening</div>
+      <div>App.Theme state = "dark"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.2</div>
+      <div>点顶栏的帮助钮（app.help）<div class="ann-note mono">TestTopbarHelpSaysManualPending</div></div>
+      <div class="state">listening → listening</div>
+      <div>App.Notice visible = true<div class="ann-note">板 instancesa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.3</div>
+      <div>点面包屑里的实例名（app.breadcrumb 的第一段）<div class="ann-note mono">TestBreadcrumbReturnsToInstanceList</div></div>
+      <div class="state">listening → listening</div>
+      <div>Instances.Header visible = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.4</div>
+      <div>侧栏里换选另一条连接<div class="ann-note mono">TestBreadcrumbTailFollowsChosenConn</div></div>
+      <div class="state">ready → ready</div>
+      <div>App.Breadcrumb.Tail text = "主站 2"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.5</div>
+      <div>只用 Tab 走完整个窗口<div class="ann-note mono">TestStatusBarTakesNoFocus</div></div>
+      <div class="state">listening → listening</div>
+      <div>Status.Bar focused = false<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.6</div>
+      <div>把窗口拉到最小 1080×720<div class="ann-note mono">TestTopbarIconsSurviveMinimumWidth</div></div>
+      <div class="state">listening → listening</div>
+      <div>App.Help visible = true<div class="ann-note">板 workspacemina</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.7</div>
+      <div>点工具条段选旁的「更多」（没有自己段选的面板入口）<div class="ann-note mono">TestToolbarMoreOpensPaneMenu</div></div>
+      <div class="state">listening → listening</div>
+      <div>Toolbar.More open = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S31.8</div>
+      <div>Tab 到顶栏的图标钮区<div class="ann-note mono">TestTabOrderReachesTopbarSettings</div></div>
+      <div class="state">listening → listening</div>
+      <div>App.Settings focused = true<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">8 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

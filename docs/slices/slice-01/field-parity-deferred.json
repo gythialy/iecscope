@@ -1,0 +1,13 @@
+{
+  "state": "frozen",
+  "slice": "slice-01",
+  "boards": [
+    "overviewa",
+    "telegramsa",
+    "filesa"
+  ],
+  "frozenBy": {
+    "source": "Planner 17:55 裁定：片外名单采用写死的名单文件，不用 runtime 差集",
+    "decidedAt": "2026-12-25"
+  }
+}

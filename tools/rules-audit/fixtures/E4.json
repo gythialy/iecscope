@@ -1,0 +1,12 @@
+{
+  "name": "E4: tier A fail-sample null or omitted",
+  "expect": { "exit": 1, "ruleId": 904, "reason": "fail-sample-absent" },
+  "rules": [
+    {
+      "id": 904,
+      "tier": "A",
+      "runner": "ubuntu",
+      "fail-sample": null
+    }
+  ]
+}

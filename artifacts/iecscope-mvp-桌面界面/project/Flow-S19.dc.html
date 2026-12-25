@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S19 · the ledger and its filters</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S19</span>
+    <span class="t">the ledger and its filters</span>
+    <span class="sub">US12 · 6 步 · 板 flow-s19</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Telegrams-A <span class="ann-note">→</span> Telegrams-Narrow-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S19.1</div>
+      <div>等报文进来<div class="ann-note mono">TestLedgerAppendsRows</div></div>
+      <div class="state">ready → ready</div>
+      <div>Ledger.Row.1 visible = true<div class="ann-note">板 telegramsa</div></div>
+      <div class="ann-note">An unknown type: `0xNN` in the type column and the first 8 bytes as hex</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S19.2</div>
+      <div>暂停后再恢复<div class="ann-note mono">TestPauseCountsThenInserts</div></div>
+      <div class="state">ready → ready</div>
+      <div>Ledger.PausedCounter text = "3"<div class="ann-note">板 telegramsa</div></div>
+      <div class="ann-note">Frames arriving while paused are not lost: the counter equals the rows inserted on resume; clearing asks for confirmation</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S19.3</div>
+      <div>选中三行，按 hex 复制<div class="ann-note mono">TestCopySelectedRowsAsHex</div></div>
+      <div class="state">ready → ready</div>
+      <div>Ledger.Copy text = "68 01 06 00 01 00 64 01 06 00 2B 00 00 00"<div class="ann-note">板 telegramsa</div></div>
+      <div class="ann-note">Empty selection copies the current row</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S19.4</div>
+      <div>按 CA 与 IOA 过滤<div class="ann-note mono">TestFilterByCaAndIoa</div></div>
+      <div class="state">ready → ready</div>
+      <div>Filter.HitCount text = "7"<div class="ann-note">板 telegramsa</div></div>
+      <div class="ann-note">Non-numeric input: flagged, the filter is not applied</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S19.5</div>
+      <div>让账本超过上限<div class="ann-note mono">TestLedgerCeilingDropsOldest</div></div>
+      <div class="state">ready → ready</div>
+      <div>Ledger.Dropped text = "512"<div class="ann-note">板 telegramsa</div></div>
+      <div class="ann-note">Clearing asks for confirmation</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S19.6</div>
+      <div>窄窗展开底部检查器条<div class="ann-note mono">TestLedgerKeepsItsColumnsAndDropsTheInspectorWhenNarrow</div></div>
+      <div class="state">ready → ready</div>
+      <div>Ledger.Row.1 visible = true<div class="ann-note">板 telegramsnarrowa</div></div>
+      <div class="ann-note"></div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">6 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

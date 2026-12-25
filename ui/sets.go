@@ -52,8 +52,7 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			}
 		})
 
-		saveAs := u.Button(i18n.T(l, i18n.ActionSaveAs)).Style(
-			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		saveAs := btn(i18n.T(l, i18n.ActionSaveAs))
 		saveAs.OnClick(func() {
 			// Save-as names a new file, so the draft starts empty: prefilling the
 			// selected set would overwrite it on one press.
@@ -69,8 +68,12 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 			a.dialogCell("setsave").Set(true)
 			a.bump()
 		})
-		del := u.Button(i18n.T(l, i18n.ActionDelete)).Style(
-			s.Padding(0, 12), s.Height(28), s.NoShrink(true))
+		del := btn(i18n.T(l, i18n.ActionDelete))
+		// ProfileLib.Delete (S22.4): the set the live session opened with
+		// cannot be deleted, and the button says so by being dead rather
+		// than by refusing a press after the fact.
+		del.Tooltip(observableText(l, ObsProfileLibDelete))
+		del.Disabled(func() bool { return a.setName != "" && a.setName == a.connectedWith })
 		del.OnClick(func() { a.deleteSet() })
 		grow()
 		hint(p, i18n.T(l, i18n.HintSets))
@@ -93,7 +96,9 @@ func (a *App) setsRow(p palette, l i18n.Lang) {
 
 	if a.setMsg != "" {
 		u.Row().Style(s.Width(s.Percent(100)), s.Padding(6, 16)).Children(func() {
-			u.Text(a.setMsg).Style(s.FontSize(typeHint), s.TextColor(p.Warning),
+			// ProfileLib.Entry (S22.3) names this line: the catalogue's
+			// saved sentence, so a re-read library and the screen agree.
+			u.Text(a.setMsg).Description(ObsProfileLibEntry).Style(s.FontSize(typeHint), s.TextColor(p.Warning),
 				s.SingleLine(true), s.Ellipsis("…"))
 		})
 	}
@@ -115,18 +120,13 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 		}
 	})
 	u.DialogBase(open, func(backdrop, panel u.Element) {
-		backdrop.Style(s.Background(s.RGBA(15, 21, 24, 0.42)))
-		panel.Style(
-			s.Width(460), s.Padding(18, 20), s.Radius(14),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-			s.Gap(10),
+		scrimBackdrop(backdrop)
+		dialogPanel(p, panel,
+			s.Width(460), s.Padding(18, 20), s.Gap(10),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.SetSaveTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.SetSaveHint)).Style(
-				s.FontSize(typeHint), s.TextColor(p.TextMuted))
-			nameIn := u.TextInput(a.textCell(&a.saveName, "set.saveName")).
-				Style(s.Height(28))
+			nameIn := fieldInput(a.textCell(&a.saveName, "set.saveName"))
 			nameIn.Label(i18n.T(l, i18n.SetSaveName))
 			// The arming is a press, not a value the pane was built with: a plain
 			// if here would never show the refusal that press asks for.
@@ -135,7 +135,7 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 					s.FontSize(typeHint), s.TextColor(p.Danger))
 			})
 			u.Row().Style(s.Justify(s.End), s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
-				cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+				cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
 				cancel.OnClick(func() {
 					a.saveOpen = false
 					a.bump()
@@ -147,7 +147,7 @@ func (a *App) saveSetDialog(p palette, l i18n.Lang) {
 				if a.saveArm != "" && a.saveArm == a.saveName {
 					label = i18n.ActionOverwrite
 				}
-				save := u.PrimaryButton(i18n.T(l, label)).Style(s.NoShrink(true))
+				save := primaryBtn(i18n.T(l, label)).Style(s.NoShrink(true))
 				save.OnClick(func() { a.commitSaveAs() })
 			})
 		})
@@ -297,6 +297,7 @@ func (a *App) applySet(s config.Set) {
 	}
 	a.form.k = strconv.Itoa(p.K)
 	a.form.w = strconv.Itoa(p.W)
+	a.form.cotLen = strconv.Itoa(p.COTLen)
 	a.form.t0 = seconds(p.T0)
 	a.form.t1 = seconds(p.T1)
 	a.form.t2 = seconds(p.T2)

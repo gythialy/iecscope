@@ -1,0 +1,12 @@
+{
+  "name": "P1: compliant tier A rule",
+  "expect": { "exit": 0, "ruleId": 907 },
+  "rules": [
+    {
+      "id": 907,
+      "tier": "A",
+      "runner": "ubuntu",
+      "fail-sample": "node -e \"process.exit(3)\""
+    }
+  ]
+}

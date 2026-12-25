@@ -11,6 +11,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -60,21 +61,17 @@ func (a *App) redundancyPanel(p palette) {
 	l := a.language()
 	u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
 		s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
-		u.Column().Style(
-			s.Width(420), s.NoShrink(true), s.Height(s.Percent(100)),
-			s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
+		paneCard(p, s.Width(420), s.NoShrink(true),
 			s.Padding(14, 14), s.Gap(6),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.RedTitle)).Style(
 				s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-			u.Text(i18n.T(l, i18n.RedHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 			redField(p, i18n.T(l, i18n.FieldPrimary), a.textCell(&a.red.primary, "red.primary"))
 			redField(p, i18n.T(l, i18n.FieldSecondary), a.textCell(&a.red.secondary, "red.secondary"))
 			redField(p, i18n.T(l, i18n.FieldCA), a.textCell(&a.red.ca, "red.ca"))
 
-			segmentedIndex(a, p, i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
+			segmentedIndex(a, p, "red.mode", i18n.T(l, i18n.FieldStandbyMode), &a.red.mode,
 				[]string{i18n.T(l, i18n.StandbyCold), i18n.T(l, i18n.StandbyWarm)})
 			redField(p, i18n.T(l, i18n.FieldWindow), a.textCell(&a.red.window, "red.window"))
 			redField(p, i18n.T(l, i18n.FieldAntiFlap), a.textCell(&a.red.antiFlap, "red.antiFlap"))
@@ -88,10 +85,9 @@ func (a *App) redundancyPanel(p palette) {
 					s.SingleLine(true), s.Ellipsis("…"))
 			})
 
-			u.Row().Style(s.Height(30), s.NoShrink(true),
-				s.Width(s.Percent(100))).Children(func() {
+			formRow(s.Width(s.Percent(100))).Children(func() {
 				if a.dual == nil {
-					open := u.Button(i18n.T(l, i18n.ActionOpenDual)).Style(s.NoShrink(true))
+					open := btn(i18n.T(l, i18n.ActionOpenDual)).Style(s.NoShrink(true))
 					open.OnClick(func() {
 						if a.red.busy {
 							return
@@ -101,7 +97,7 @@ func (a *App) redundancyPanel(p palette) {
 					})
 					return
 				}
-				force := u.Button(i18n.T(l, i18n.ActionForceSwitch)).Style(s.NoShrink(true))
+				force := btn(i18n.T(l, i18n.ActionForceSwitch)).Style(s.NoShrink(true))
 				force.OnClick(func() {
 					if a.red.busy {
 						return
@@ -109,15 +105,18 @@ func (a *App) redundancyPanel(p palette) {
 					a.red.busy = true
 					go a.forceDual()
 				})
-				inter := u.Button(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
+				inter := btn(i18n.T(l, i18n.ActionInterrogate)).Style(s.NoShrink(true))
 				inter.OnClick(func() {
 					if a.busy {
 						return
 					}
 					a.setBusy(true)
-					go a.interrogate()
+					// Captured on the frame thread before the goroutine
+					// exists, as in interrogateAction.
+					win := u.Current()
+					go a.interrogateOn(win)
 				})
-				closeDual := u.Button(i18n.T(l, i18n.ActionDisconnect)).Style(s.NoShrink(true))
+				closeDual := btn(i18n.T(l, i18n.ActionDisconnect)).Style(s.NoShrink(true))
 				closeDual.OnClick(func() {
 					if a.red.busy {
 						return
@@ -126,9 +125,6 @@ func (a *App) redundancyPanel(p palette) {
 					go a.closeDual()
 				})
 			})
-			u.Text(i18n.T(l, i18n.RedWarmNote)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
 		})
 
 		u.Row().Style(s.Width(16), s.NoShrink(true))
@@ -139,24 +135,27 @@ func (a *App) redundancyPanel(p palette) {
 // redundancyStatus draws the active plane, the counts and the switchover log.
 func (a *App) redundancyStatus(p palette) {
 	l := a.language()
-	u.Column().Style(
-		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
-		s.Background(p.Panel), s.BorderWidth(1), s.BorderColor(p.Hairline),
-	).Children(func() {
-		u.Row().Style(
-			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Sunken),
+	panelFill(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		filterBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
 		).Children(func() {
-			u.Text(i18n.T(l, i18n.RedStatus)).Style(
-				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 			if a.dual == nil {
+				u.Text(i18n.T(l, i18n.RedStatus)).Style(
+					s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
 				u.Text(i18n.T(l, i18n.RedNotOpen)).Style(
 					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 				return
 			}
 			st := a.dual.Status()
-			u.Text(planeLabel(l, st.Active)).Style(
+			// The overall verdict (S25.2): the catalogue's both-down sentence
+			// while the group reports no live plane, its title otherwise.
+			u.Text(redOverallLine(l, st)).Description(ObsRedundancyOverall).Style(
+				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.TextMuted))
+			// The active-plane line (S25.1): which plane carries traffic, why
+			// it took over, and how long the switch took. Before any switch
+			// the reason is the first activation's own.
+			u.Text(redActiveLine(l, st, a.dual.Switches())).Description(ObsRedundancyActive).Style(
 				s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(planeInk(st, p)))
 			u.Text(st.Phase.String()).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
@@ -171,15 +170,12 @@ func (a *App) redundancyStatus(p palette) {
 			u.Column().Style(s.Grow(1), s.Basis(0), s.Padding(20, 16)).Children(func() {
 				u.Text(i18n.T(l, i18n.RedEmpty)).Style(
 					s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-				u.Text(i18n.T(l, i18n.RedEmptyHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			})
 			return
 		}
 
 		st := a.dual.Status()
-		u.Row().Style(s.Height(26), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Padding(0, 14)).Children(func() {
+		noteLine(s.Padding(0, 14)).Children(func() {
 			u.Text(i18n.Tf(l, i18n.RedLastSwitch, durationOf(st.LastSwitch), st.Initialisations)).Style(
 				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			if st.Err != nil {
@@ -190,8 +186,6 @@ func (a *App) redundancyStatus(p palette) {
 
 		log := a.dual.Switches()
 		if len(log) == 0 {
-			u.Text(i18n.T(l, i18n.RedNoSwitches)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			return
 		}
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
@@ -207,8 +201,7 @@ func (a *App) redundancyStatus(p palette) {
 					default:
 						ink = p.Text
 					}
-					u.Row().Style(
-						s.Height(rowHeight), s.NoShrink(true), s.Width(s.Percent(100)),
+					listRow(s.Width(s.Percent(100)),
 						s.Padding(0, 14),
 						s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 					).Children(func() {
@@ -222,12 +215,39 @@ func (a *App) redundancyStatus(p palette) {
 	})
 }
 
-// planeLabel names the plane a status reports, including the empty case.
-func planeLabel(l i18n.Lang, plane string) string {
-	if plane == "" {
-		return i18n.T(l, i18n.RedNoPlane)
+// redActiveLine renders the active-plane line (S25.1): the plane carrying
+// traffic, the reason it took over, and how long that took. The newest
+// completed switch is the reason; before any switch the first activation's
+// own entry stands in. With no plane live the line is the both-down verdict
+// (S25.2), which is also what Redundancy.Overall names.
+func redActiveLine(l i18n.Lang, st redundancy.Status, log []redundancy.Switch) string {
+	if st.Active == "" {
+		return i18n.T(l, i18n.RedBothDown)
 	}
-	return i18n.Tf(l, i18n.RedPlane, plane)
+	reason, took := "", "—"
+	for i := len(log) - 1; i >= 0; i-- {
+		if log[i].OK && !log[i].Suppressed {
+			reason = log[i].Reason.String()
+			if log[i].Duration > 0 {
+				took = fmt.Sprintf("%.1f s", log[i].Duration.Seconds())
+			}
+			break
+		}
+	}
+	if reason == "" {
+		reason = "initial"
+	}
+	return i18n.Tf(l, i18n.RedActiveLine, st.Active, reason, took)
+}
+
+// redOverallLine is the both-down verdict the status header carries
+// (S25.2): the catalogue's own sentence, so the observable and the screen
+// agree.
+func redOverallLine(l i18n.Lang, st redundancy.Status) string {
+	if st.Phase == gored.PhaseDown && st.Active == "" {
+		return i18n.T(l, i18n.RedBothDown)
+	}
+	return i18n.T(l, i18n.RedStatus)
 }
 
 // planeInk colours the active-plane badge.
@@ -434,20 +454,20 @@ func (a *App) pollDual() {
 // line: the pane's numbers are checked on submit and reported in one place,
 // because a half-typed switch window is not a protocol field.
 func redField(p palette, label string, value *u.Signal[string]) {
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(label).Style(s.Width(120), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(value).Style(s.Grow(1), s.Basis(0), s.Height(28))
+		fieldInput(value, s.Grow(1), s.Basis(0))
 	})
 }
 
 // segmentedIndex is a labelled segmented control whose value is its index, in
 // the 30px rows this pane uses. The settings sheet has its own row shape; this
 // one stays with the pane that still draws a flat form.
-func segmentedIndex(a *App, p palette, label string, value *int, labels []string) {
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+func segmentedIndex(a *App, p palette, key, label string, value *int, labels []string) {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(label).Style(s.Width(120), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		a.segmented(p, value, label, labels...)
+		a.segmentedKey(p, value, key, label, labels...)
 	})
 }

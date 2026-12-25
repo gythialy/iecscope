@@ -7,11 +7,49 @@
     "mygo-components",
     "mygo-desktop"
   ],
-  "baseline": "none",
+  "baseline": "iecscope-instrument",
+  "reference": {
+    "selected": "a-instrument",
+    "label": "A · 仪表台（现状延续）",
+    "ownerQuote": "A",
+    "decidedAt": "2026-12-25",
+    "decision": "docs/design/decisions/2026-12-25-style-direction.md",
+    "render": "docs/design/directions/2026-12-25-s2/a-instrument.png",
+    "source": "docs/design/directions/2026-12-25-s2/a-instrument.html",
+    "board": "objectsa",
+    "viewport": "1440x900",
+    "platform": {
+      "id": "iecscope-instrument",
+      "kind": "project-design-system",
+      "external": "none",
+      "conventions": "macOS 隐藏标题栏单窗口，系统红绿灯，内容区 1440×900，自有 token（docs/design/tokens.css），不套 M3 / HIG"
+    },
+    "products": [
+      {
+        "name": "Wireshark · User's Guide 3.3 The Main window",
+        "url": "https://www.wireshark.org/docs/wsug_html_chunked/ChUseMainWindowSection.html",
+        "note": "包列表 / 包详情 / 包字节三窗格的并置，固定列宽的等宽数值账本"
+      },
+      {
+        "name": "FreyrSCADA IEC 60870-5-104 Client Simulator",
+        "url": "http://www.freyrscada.com/iec-60870-5-104-Client-Simulator.php",
+        "note": "同协议的主站 / 客户端模拟器（官方产品页）"
+      },
+      {
+        "name": "Modbus Poll",
+        "url": "https://www.modbustools.com/modbus_poll.html",
+        "note": "Modbus 主站模拟器（官方产品页）"
+      }
+    ],
+    "alternatives": [
+      "docs/design/directions/2026-12-25-s2/b-nightbench.png",
+      "docs/design/directions/2026-12-25-s2/c-sheet.png"
+    ]
+  },
   "canvas": {
     "url": "open-artifact://artifact/art_0mx4gwopj6d686d9574bd15ca",
     "dir": "artifacts/iecscope-mvp-桌面界面/project",
-    "hash": "sha256:536431da25fe8ffaeae0f08989f7ee5b6cb387f23b475077a677753772227513",
+    "hash": "sha256:73f3c911ee4649b22cf31ebb8dd47f9abe5a2c37d976b1b8be72becdef5c5e6e",
     "pages": [
       "style-a",
       "flows",
@@ -40,10 +78,12 @@
     "allow": [
       "^ui/tokens\\.go$",
       "^ui/contract_gen_test\\.go$",
-      "^ui/(agent|filterbar|sets|wizard)\\.go$"
+      "^ui/(agent|filterbar|sets|wizard)\\.go$",
+      "^ui/comp_surface\\.go$"
     ],
     "why": {
-      "ui/(agent|filterbar|sets|wizard).go": "对话框遮罩是半透明的 rgba(15,21,24,.42)：token 体系只收不透明 #rrggbb，带 alpha 的层没有对应角色。画布 board.css 的 .scrim 用的是同一个值，两者一致；遮罩不是颜色角色，是覆盖层，所以不进 tokens。"
+      "ui/(agent|filterbar|sets|wizard).go": "对话框遮罩是半透明的 rgba(15,21,24,.42)：token 体系只收不透明 #rrggbb，带 alpha 的层没有对应角色。画布 board.css 的 .scrim 用的是同一个值，两者一致；遮罩不是颜色角色，是覆盖层，所以不进 tokens。",
+      "ui/comp_surface.go": "对话框遮罩是半透明的 rgba(15,21,24,.42)：token 体系只收不透明 #rrggbb，带 alpha 的覆盖层没有对应角色。它现在只有 comp_surface.go 的 scrimInk() 一处（画布 board.css 的 .scrim 同值），agent/sets/wizard 的页面调用改用 scrimBackdrop/scrimBox。"
     }
   },
   "artboards": [
@@ -122,15 +162,6 @@
       ]
     },
     {
-      "id": "flow-s9",
-      "file": "Flow-S9.dc.html",
-      "page": "flows",
-      "role": "flow",
-      "features": [
-        "F12.1"
-      ]
-    },
-    {
       "id": "flow-s10",
       "file": "Flow-S10.dc.html",
       "page": "flows",
@@ -203,14 +234,22 @@
         "US9"
       ],
       "features": [
+        "F10.1",
         "F12.1",
         "F12.2",
-        "F12.5"
+        "F12.5",
+        "F13.2"
       ],
       "themes": [
         "light"
       ],
-      "presentation": "page"
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "新建实例",
+          "source": "board"
+        }
+      ]
     },
     {
       "id": "wizard1a",
@@ -229,6 +268,16 @@
       "presentationWhy": "新建实例是三步向导，盖在当前屏上；不是主框架的一个视图",
       "dismiss": [
         "action.cancel"
+      ],
+      "fields": [
+        {
+          "label": "取消",
+          "source": "board"
+        },
+        {
+          "label": "下一步",
+          "source": "board"
+        }
       ]
     },
     {
@@ -256,31 +305,23 @@
       "fields": [
         {
           "label": "监听端口",
-          "source": "form"
+          "source": "board"
         },
         {
           "label": "公共地址 CA",
-          "source": "form"
+          "source": "board"
         },
         {
-          "label": "K · 未确认帧上限",
-          "source": "form"
+          "label": "接受参数",
+          "source": "board"
         },
         {
-          "label": "W · 确认窗口",
-          "source": "form"
+          "label": "上一步",
+          "source": "board"
         },
         {
-          "label": "T0 · 建链",
-          "source": "form"
-        },
-        {
-          "label": "T1 · 发送或测试",
-          "source": "form"
-        },
-        {
-          "label": "传输层安全",
-          "source": "form"
+          "label": "下一步",
+          "source": "board"
         }
       ]
     },
@@ -293,9 +334,11 @@
         "US1"
       ],
       "features": [
+        "F1.3",
         "F12.4",
         "F13.4",
-        "F14.1"
+        "F14.1",
+        "F5.5"
       ],
       "themes": [
         "light"
@@ -308,12 +351,36 @@
       ],
       "fields": [
         {
+          "label": "实例名称",
+          "source": "board"
+        },
+        {
           "label": "数据集",
-          "source": "form"
+          "source": "board"
         },
         {
           "label": "数据目录",
-          "source": "form"
+          "source": "board"
+        },
+        {
+          "label": "CSV 文件",
+          "source": "board"
+        },
+        {
+          "label": "摘要",
+          "source": "board"
+        },
+        {
+          "label": "导入 CSV",
+          "source": "board"
+        },
+        {
+          "label": "上一步",
+          "source": "board"
+        },
+        {
+          "label": "保存并启动",
+          "source": "board"
         }
       ]
     },
@@ -322,15 +389,19 @@
       "file": "Settings-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US18"
+      ],
       "features": [
         "F9.6",
-        "F9.5"
+        "F9.5",
+        "F9.8",
+        "F9.9"
       ],
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置是独立窗口，不是主框架内的页",
       "dismiss": [
         "action.cancel",
@@ -342,7 +413,9 @@
       "file": "SettingsAppearance-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US18"
+      ],
       "features": [
         "F9.6",
         "F9.3"
@@ -350,7 +423,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的外观分区；设置是独立窗口（骨架 §1）",
       "dismiss": [
         "action.cancel",
@@ -362,7 +435,10 @@
       "file": "SettingsData-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US12",
+        "US18"
+      ],
       "features": [
         "F9.6",
         "F2.7",
@@ -370,13 +446,12 @@
         "F2.2",
         "F2.3",
         "F2.4",
-        "F2.5",
         "F2.6"
       ],
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的数据与时标分区，同上",
       "dismiss": [
         "action.cancel",
@@ -388,7 +463,10 @@
       "file": "SettingsRecords-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US12",
+        "US18"
+      ],
       "features": [
         "F9.6",
         "F2.8",
@@ -397,7 +475,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的录制分区，同上",
       "dismiss": [
         "action.cancel",
@@ -409,7 +487,9 @@
       "file": "SettingsAgent-A.dc.html",
       "page": "windows",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US17"
+      ],
       "features": [
         "F11.12",
         "F11.13"
@@ -417,7 +497,7 @@
       "themes": [
         "light"
       ],
-      "presentation": "sheet",
+      "presentation": "window",
       "presentationWhy": "设置窗口的 Agent 访问分区，同上",
       "dismiss": [
         "action.cancel",
@@ -430,7 +510,7 @@
       "page": "app",
       "role": "screen",
       "us": [
-        "US10"
+        "US6"
       ],
       "features": [
         "F13.3",
@@ -447,7 +527,7 @@
       "page": "app",
       "role": "screen",
       "us": [
-        "US10"
+        "US4"
       ],
       "features": [
         "F13.1",
@@ -486,11 +566,16 @@
       "file": "Detail-A.dc.html",
       "page": "app",
       "role": "screen",
-      "us": [],
+      "us": [
+        "US2",
+        "US12"
+      ],
       "features": [
         "F3.1",
         "F3.2",
-        "F3.3"
+        "F3.3",
+        "F3.4",
+        "F3.5"
       ],
       "themes": [
         "light"
@@ -508,10 +593,11 @@
       ],
       "features": [
         "F1.6",
-        "F5.2",
-        "F9.2",
         "F10.1",
-        "F10.2"
+        "F10.2",
+        "F5.2",
+        "F7.1",
+        "F9.2"
       ],
       "themes": [
         "light"
@@ -622,7 +708,8 @@
           "label": "录制",
           "source": "dt"
         }
-      ]
+      ],
+      "why": "概览编辑态交互板，由概览步（修改进入编辑态）引用"
     },
     {
       "id": "workspacea",
@@ -630,18 +717,942 @@
       "page": "style-a",
       "role": "screen",
       "us": [
-        "US1",
-        "US10"
+        "US1"
       ],
       "features": [
         "F1.1",
         "F1.2",
+        "F1.3",
+        "F1.6",
+        "F1.7",
+        "F10.1",
+        "F12.1",
+        "F2.9",
+        "F4.1",
+        "F4.4",
+        "F4.5",
+        "F4.6",
         "F5.2",
-        "F1.7"
+        "F9.1",
+        "F9.2",
+        "F9.3",
+        "F9.9"
       ],
       "themes": [
-        "light",
-        "dark"
+        "light"
+      ],
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "时间",
+          "source": "board"
+        },
+        {
+          "label": "向",
+          "source": "board"
+        },
+        {
+          "label": "类型",
+          "source": "board"
+        },
+        {
+          "label": "COT",
+          "source": "board"
+        },
+        {
+          "label": "CA",
+          "source": "board"
+        },
+        {
+          "label": "IOA",
+          "source": "board"
+        },
+        {
+          "label": "摘要",
+          "source": "board"
+        },
+        {
+          "label": "命令类型",
+          "source": "board"
+        },
+        {
+          "label": "公共地址 CA",
+          "source": "board"
+        },
+        {
+          "label": "信息对象 IOA",
+          "source": "board"
+        },
+        {
+          "label": "命令值 SCS",
+          "source": "board"
+        },
+        {
+          "label": "限定词 QU",
+          "source": "board"
+        },
+        {
+          "label": "▾",
+          "source": "board"
+        },
+        {
+          "label": "超时 T1",
+          "source": "board"
+        },
+        {
+          "label": "将要发送",
+          "source": "board"
+        },
+        {
+          "label": "选中—执行",
+          "source": "board"
+        },
+        {
+          "label": "发送到",
+          "source": "board"
+        },
+        {
+          "label": "计数器",
+          "source": "board"
+        },
+        {
+          "label": "总召",
+          "source": "board"
+        },
+        {
+          "label": "时钟同步",
+          "source": "board"
+        },
+        {
+          "label": "录制",
+          "source": "board"
+        },
+        {
+          "label": "连接",
+          "source": "board"
+        },
+        {
+          "label": "开（先选后执）",
+          "source": "board"
+        },
+        {
+          "label": "选择",
+          "source": "board"
+        },
+        {
+          "label": "执行",
+          "source": "board"
+        },
+        {
+          "label": "过程命令",
+          "source": "board"
+        }
+      ]
+    },
+    {
+      "id": "objectsa",
+      "file": "Objects-A.dc.html",
+      "page": "style-a",
+      "role": "screen",
+      "us": [
+        "US2",
+        "US3",
+        "US4",
+        "US5",
+        "US8",
+        "US12",
+        "US13",
+        "US16"
+      ],
+      "features": [
+        "F13.2",
+        "F4.1",
+        "F4.11",
+        "F4.2",
+        "F4.3",
+        "F4.4",
+        "F4.5",
+        "F4.6",
+        "F4.7",
+        "F4.8",
+        "F4.9",
+        "F5.1",
+        "F5.2",
+        "F5.3",
+        "F5.4",
+        "F5.5",
+        "F8.1"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "值",
+          "source": "board"
+        },
+        {
+          "label": "来源",
+          "source": "board"
+        },
+        {
+          "label": "品质",
+          "source": "board"
+        },
+        {
+          "label": "COT",
+          "source": "board"
+        },
+        {
+          "label": "更新",
+          "source": "board"
+        },
+        {
+          "label": "时标",
+          "source": "board"
+        },
+        {
+          "label": "2001–2004",
+          "source": "board"
+        },
+        {
+          "label": "2005–2010",
+          "source": "board"
+        },
+        {
+          "label": "2011–2014",
+          "source": "board"
+        },
+        {
+          "label": "名称",
+          "source": "board"
+        },
+        {
+          "label": "IOA",
+          "source": "board"
+        },
+        {
+          "label": "类型",
+          "source": "board"
+        },
+        {
+          "label": "类别",
+          "source": "board"
+        },
+        {
+          "label": "AI",
+          "source": "board"
+        },
+        {
+          "label": "DI",
+          "source": "board"
+        },
+        {
+          "label": "AO",
+          "source": "board"
+        },
+        {
+          "label": "DO",
+          "source": "board"
+        },
+        {
+          "label": "块",
+          "source": "board"
+        },
+        {
+          "label": "搜 IOA",
+          "source": "board"
+        },
+        {
+          "label": "AI模拟量输入 6",
+          "source": "board"
+        },
+        {
+          "label": "DI数字量输入 18",
+          "source": "board"
+        },
+        {
+          "label": "AO模拟量输出 2",
+          "source": "board"
+        },
+        {
+          "label": "DO数字量输出 8",
+          "source": "board"
+        },
+        {
+          "label": "强制…",
+          "source": "board"
+        },
+        {
+          "label": "取消强制",
+          "source": "board"
+        },
+        {
+          "label": "保存为点表…",
+          "source": "board"
+        },
+        {
+          "label": "导出 CSV",
+          "source": "board"
+        },
+        {
+          "label": "本类别块",
+          "source": "board"
+        },
+        {
+          "label": "导出",
+          "source": "board"
+        }
+      ]
+    },
+    {
+      "id": "telegramsa",
+      "file": "Telegrams-A.dc.html",
+      "page": "style-a",
+      "role": "screen",
+      "us": [
+        "US12",
+        "US15"
+      ],
+      "features": [
+        "F1.4",
+        "F2.1",
+        "F2.2",
+        "F2.3",
+        "F2.4",
+        "F2.6",
+        "F2.7",
+        "F2.8",
+        "F2.9",
+        "F3.1",
+        "F3.4",
+        "F3.5",
+        "F6.3"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "类型",
+          "source": "board"
+        },
+        {
+          "label": "原因",
+          "source": "board"
+        },
+        {
+          "label": "CA/IOA",
+          "source": "board"
+        },
+        {
+          "label": "值",
+          "source": "board"
+        },
+        {
+          "label": "品质",
+          "source": "board"
+        },
+        {
+          "label": "时标",
+          "source": "board"
+        },
+        {
+          "label": "长度",
+          "source": "board"
+        },
+        {
+          "label": "通道",
+          "source": "board"
+        },
+        {
+          "label": "启动",
+          "source": "board"
+        },
+        {
+          "label": "参数集",
+          "source": "board"
+        },
+        {
+          "label": "录制",
+          "source": "board"
+        },
+        {
+          "label": "时间",
+          "source": "board"
+        },
+        {
+          "label": "向",
+          "source": "board"
+        },
+        {
+          "label": "#",
+          "source": "board"
+        },
+        {
+          "label": "COT",
+          "source": "board"
+        },
+        {
+          "label": "CA",
+          "source": "board"
+        },
+        {
+          "label": "IOA",
+          "source": "board"
+        },
+        {
+          "label": "摘要",
+          "source": "board"
+        },
+        {
+          "label": "全部",
+          "source": "board"
+        },
+        {
+          "label": "20",
+          "source": "board"
+        },
+        {
+          "label": "10",
+          "source": "board"
+        },
+        {
+          "label": "44–47",
+          "source": "board"
+        },
+        {
+          "label": "高级过滤 · 0",
+          "source": "board"
+        },
+        {
+          "label": "暂停",
+          "source": "board"
+        },
+        {
+          "label": "清空",
+          "source": "board"
+        },
+        {
+          "label": "打开详情",
+          "source": "board"
+        },
+        {
+          "label": "读点位",
+          "source": "board"
+        },
+        {
+          "label": "过滤此 IOA",
+          "source": "board"
+        },
+        {
+          "label": "拍照值",
+          "source": "board"
+        },
+        {
+          "label": "复制 hex",
+          "source": "board"
+        },
+        {
+          "label": "帧内容",
+          "source": "board"
+        },
+        {
+          "label": "字段解析",
+          "source": "board"
+        },
+        {
+          "label": "命令结果",
+          "source": "board"
+        },
+        {
+          "label": "针对选中对象",
+          "source": "board"
+        }
+      ]
+    },
+    {
+      "id": "filesa",
+      "file": "Files-A.dc.html",
+      "page": "style-a",
+      "role": "screen",
+      "us": [
+        "US15"
+      ],
+      "features": [
+        "F6.1",
+        "F6.2",
+        "F6.3"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "fields": [
+        {
+          "label": "目录",
+          "source": "board"
+        },
+        {
+          "label": "大小",
+          "source": "board"
+        },
+        {
+          "label": "文件",
+          "source": "board"
+        },
+        {
+          "label": "向",
+          "source": "board"
+        },
+        {
+          "label": "结果",
+          "source": "board"
+        },
+        {
+          "label": "进度",
+          "source": "board"
+        },
+        {
+          "label": "对端",
+          "source": "board"
+        },
+        {
+          "label": "备注",
+          "source": "board"
+        },
+        {
+          "label": "导出",
+          "source": "board"
+        },
+        {
+          "label": "清空",
+          "source": "board"
+        },
+        {
+          "label": "列目录",
+          "source": "board"
+        },
+        {
+          "label": "下载",
+          "source": "board"
+        },
+        {
+          "label": "上传",
+          "source": "board"
+        },
+        {
+          "label": "重试该段",
+          "source": "board"
+        },
+        {
+          "label": "开始",
+          "source": "board"
+        },
+        {
+          "label": "传输参数",
+          "source": "board"
+        },
+        {
+          "label": "当前失败",
+          "source": "board"
+        },
+        {
+          "label": "回放",
+          "source": "board"
+        }
+      ]
+    },
+    {
+      "id": "instancesettingsa",
+      "file": "InstanceSettings-A.dc.html",
+      "page": "style-a",
+      "role": "screen",
+      "us": [
+        "US9",
+        "US14"
+      ],
+      "features": [
+        "F1.4",
+        "F1.5",
+        "F13.4",
+        "F14.1",
+        "F9.7"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "drawer",
+      "presentationWhy": "实例设置是抽屉（骨架 §2 与 2026-12-07 定稿）",
+      "dismiss": [
+        "drawer.close"
+      ],
+      "fields": [
+        {
+          "label": "时间",
+          "source": "th"
+        },
+        {
+          "label": "向",
+          "source": "th"
+        },
+        {
+          "label": "类型",
+          "source": "th"
+        },
+        {
+          "label": "命令类型",
+          "source": "form"
+        },
+        {
+          "label": "公共地址 CA",
+          "source": "form"
+        },
+        {
+          "label": "信息对象 IOA",
+          "source": "form"
+        },
+        {
+          "label": "命令值 SCS",
+          "source": "form"
+        },
+        {
+          "label": "限定词 QU",
+          "source": "form"
+        },
+        {
+          "label": "超时 T1",
+          "source": "form"
+        },
+        {
+          "label": "将要发送",
+          "source": "form"
+        }
+      ]
+    },
+    {
+      "id": "sidebarmenusa",
+      "file": "SidebarMenus-A.dc.html",
+      "page": "style-a",
+      "role": "screen",
+      "us": [
+        "US9"
+      ],
+      "features": [
+        "F12.2"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "popover",
+      "presentationWhy": "侧栏菜单是浮层",
+      "dismiss": [
+        "menu.dismiss"
+      ],
+      "fields": [
+        {
+          "label": "命令类型",
+          "source": "form"
+        }
+      ],
+      "why": "侧栏菜单浮层样板，由打开工作区/实例菜单的步内动作引用，不单独成步",
+      "interactive": true
+    },
+    {
+      "id": "dynamics-spec",
+      "file": "Dynamics-Spec.dc.html",
+      "role": "notes",
+      "page": "specs"
+    },
+    {
+      "id": "send-states",
+      "file": "SendStates.dc.html",
+      "role": "notes",
+      "page": "specs"
+    },
+    {
+      "id": "spec-answering",
+      "file": "Spec-Answering.dc.html",
+      "role": "notes",
+      "page": "specs"
+    },
+    {
+      "id": "palettes-a",
+      "file": "Palettes-A.dc.html",
+      "page": "specs",
+      "role": "notes"
+    },
+    {
+      "id": "flow-s17",
+      "file": "Flow-S17.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F3.1",
+        "F3.2",
+        "F3.3",
+        "F3.5",
+        "F3.4"
+      ]
+    },
+    {
+      "id": "flow-s18",
+      "file": "Flow-S18.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F2.8",
+        "F2.9"
+      ]
+    },
+    {
+      "id": "flow-s19",
+      "file": "Flow-S19.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F2.1",
+        "F2.3",
+        "F2.4",
+        "F2.6",
+        "F2.7"
+      ]
+    },
+    {
+      "id": "flow-s20",
+      "file": "Flow-S20.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F4.3"
+      ]
+    },
+    {
+      "id": "flow-s21",
+      "file": "Flow-S21.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F4.7",
+        "F4.8",
+        "F4.9",
+        "F4.11"
+      ]
+    },
+    {
+      "id": "flow-s22",
+      "file": "Flow-S22.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F1.4",
+        "F1.5"
+      ]
+    },
+    {
+      "id": "flow-s23",
+      "file": "Flow-S23.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F1.2",
+        "F1.7"
+      ]
+    },
+    {
+      "id": "flow-s24",
+      "file": "Flow-S24.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F6.1",
+        "F6.2",
+        "F6.3"
+      ]
+    },
+    {
+      "id": "flow-s25",
+      "file": "Flow-S25.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F7.1"
+      ],
+      "interactive": true
+    },
+    {
+      "id": "flow-s26",
+      "file": "Flow-S26.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F8.1",
+        "F8.2"
+      ]
+    },
+    {
+      "id": "flow-s27",
+      "file": "Flow-S27.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F10.2"
+      ],
+      "interactive": true
+    },
+    {
+      "id": "flow-s28",
+      "file": "Flow-S28.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F11.12",
+        "F11.13"
+      ]
+    },
+    {
+      "id": "flow-s29",
+      "file": "Flow-S29.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F9.5",
+        "F9.6",
+        "F9.8"
+      ]
+    },
+    {
+      "id": "flow-s30",
+      "file": "Flow-S30.dc.html",
+      "page": "flows",
+      "role": "flow",
+      "features": [
+        "F2.2",
+        "F5.2",
+        "F5.3",
+        "F13.6"
+      ]
+    },
+    {
+      "id": "wizardfailurea",
+      "file": "Wizard-Failure-A.dc.html",
+      "page": "windows",
+      "role": "screen",
+      "us": [
+        "US2",
+        "US7",
+        "US11"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "features": [
+        "F1.6",
+        "F1.3",
+        "F14.2"
+      ]
+    },
+    {
+      "id": "workspacemina",
+      "file": "Workspace-Min-1080-A.dc.html",
+      "page": "app",
+      "role": "screen",
+      "us": [
+        "US1"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "page",
+      "features": [
+        "F9.9"
+      ]
+    },
+    {
+      "id": "wizard2-101a",
+      "file": "Wizard2-101-A.dc.html",
+      "page": "app",
+      "role": "screen",
+      "us": [
+        "US1"
+      ],
+      "features": [
+        "F12.4",
+        "F1.3",
+        "F14.2"
+      ],
+      "themes": [
+        "light"
+      ],
+      "presentation": "sheet",
+      "presentationWhy": "新建实例向导第 2 步，同一 sheet 的下一页",
+      "dismiss": [
+        "action.cancel",
+        "action.back"
+      ],
+      "fields": [
+        {
+          "label": "监听端口",
+          "source": "form"
+        },
+        {
+          "label": "公共地址 CA",
+          "source": "form"
+        },
+        {
+          "label": "K · 未确认帧上限",
+          "source": "form"
+        },
+        {
+          "label": "W · 确认窗口",
+          "source": "form"
+        },
+        {
+          "label": "T0 · 建链",
+          "source": "form"
+        },
+        {
+          "label": "T1 · 发送或测试",
+          "source": "form"
+        },
+        {
+          "label": "传输层安全",
+          "source": "form"
+        }
+      ]
+    },
+    {
+      "id": "workspace101a",
+      "file": "Workspace101-A.dc.html",
+      "page": "app",
+      "role": "screen",
+      "us": [
+        "US1"
+      ],
+      "features": [
+        "F1.1",
+        "F1.2",
+        "F1.3",
+        "F1.6",
+        "F1.7",
+        "F10.1",
+        "F12.1",
+        "F2.9",
+        "F4.1",
+        "F4.4",
+        "F4.5",
+        "F4.6",
+        "F5.2",
+        "F9.1",
+        "F9.2",
+        "F9.3",
+        "F9.9"
+      ],
+      "themes": [
+        "light"
       ],
       "presentation": "page",
       "fields": [
@@ -732,201 +1743,24 @@
       ]
     },
     {
-      "id": "workspace-dark",
-      "file": "Workspace-Dark.dc.html",
-      "page": "style-a",
-      "role": "screen",
-      "presentation": "page",
-      "themes": [
-        "dark"
-      ],
-      "why": "主窗口的暗色渲染：同一块板的 .dark 一份，用来核对暗色下的对比度与层级。其他屏不出整屏暗色板，配色见 Palettes-A。",
-      "fields": [
-        {
-          "label": "时间",
-          "source": "th"
-        },
-        {
-          "label": "向",
-          "source": "th"
-        },
-        {
-          "label": "类型",
-          "source": "th"
-        },
-        {
-          "label": "COT",
-          "source": "th"
-        },
-        {
-          "label": "CA",
-          "source": "th"
-        },
-        {
-          "label": "IOA",
-          "source": "th"
-        },
-        {
-          "label": "摘要",
-          "source": "th"
-        },
-        {
-          "label": "命令类型",
-          "source": "form"
-        },
-        {
-          "label": "公共地址 CA",
-          "source": "form"
-        },
-        {
-          "label": "信息对象 IOA",
-          "source": "form"
-        },
-        {
-          "label": "命令值 SCS",
-          "source": "form"
-        },
-        {
-          "label": "限定词 QU",
-          "source": "form"
-        },
-        {
-          "label": "超时 T1",
-          "source": "form"
-        },
-        {
-          "label": "将要发送",
-          "source": "form"
-        }
-      ],
-      "features": [
-        "F1.4"
-      ]
-    },
-    {
-      "id": "objectsa",
-      "file": "Objects-A.dc.html",
+      "id": "telegramsnarrowa",
+      "file": "Telegrams-Narrow-A.dc.html",
       "page": "style-a",
       "role": "screen",
       "us": [
-        "US4",
-        "US5"
+        "US12",
+        "US15"
       ],
       "features": [
-        "F5.1",
-        "F5.3",
-        "F5.4",
-        "F5.5",
-        "F4.1",
-        "F4.10",
-        "F4.11",
-        "F4.2",
-        "F4.3",
-        "F4.4",
-        "F4.5",
-        "F4.6",
-        "F4.7",
-        "F4.8",
-        "F4.9",
-        "F8.1",
-        "F8.2"
-      ],
-      "themes": [
-        "light"
-      ],
-      "presentation": "page",
-      "fields": [
-        {
-          "label": "值",
-          "source": "board"
-        },
-        {
-          "label": "来源",
-          "source": "board"
-        },
-        {
-          "label": "品质",
-          "source": "board"
-        },
-        {
-          "label": "COT",
-          "source": "board"
-        },
-        {
-          "label": "更新",
-          "source": "board"
-        },
-        {
-          "label": "时标",
-          "source": "board"
-        },
-        {
-          "label": "2001–2004",
-          "source": "board"
-        },
-        {
-          "label": "2005–2010",
-          "source": "board"
-        },
-        {
-          "label": "2011–2014",
-          "source": "board"
-        },
-        {
-          "label": "名称",
-          "source": "board"
-        },
-        {
-          "label": "IOA",
-          "source": "board"
-        },
-        {
-          "label": "类型",
-          "source": "board"
-        },
-        {
-          "label": "AI模拟量输入 6",
-          "source": "board"
-        },
-        {
-          "label": "DI数字量输入 18",
-          "source": "board"
-        },
-        {
-          "label": "AO模拟量输出 2",
-          "source": "board"
-        },
-        {
-          "label": "DO数字量输出 8",
-          "source": "board"
-        },
-        {
-          "label": "强制…",
-          "source": "board"
-        },
-        {
-          "label": "取消强制",
-          "source": "board"
-        },
-        {
-          "label": "保存为点表…",
-          "source": "board"
-        },
-        {
-          "label": "导出 CSV",
-          "source": "board"
-        }
-      ]
-    },
-    {
-      "id": "telegramsa",
-      "file": "Telegrams-A.dc.html",
-      "page": "style-a",
-      "role": "screen",
-      "us": [
-        "US6"
-      ],
-      "features": [
+        "F1.4",
+        "F2.1",
+        "F2.2",
+        "F2.3",
+        "F2.4",
+        "F2.6",
+        "F2.7",
+        "F2.8",
+        "F2.9",
         "F3.1",
         "F3.4",
         "F3.5",
@@ -1000,197 +1834,27 @@
       ]
     },
     {
-      "id": "filesa",
-      "file": "Files-A.dc.html",
-      "page": "style-a",
-      "role": "screen",
-      "us": [
-        "US7"
-      ],
-      "features": [
-        "F6.1",
-        "F6.2",
-        "F7.1"
-      ],
-      "themes": [
-        "light"
-      ],
-      "presentation": "page",
-      "fields": [
-        {
-          "label": "目录",
-          "source": "board"
-        },
-        {
-          "label": "大小",
-          "source": "board"
-        },
-        {
-          "label": "文件",
-          "source": "board"
-        },
-        {
-          "label": "向",
-          "source": "board"
-        },
-        {
-          "label": "状态",
-          "source": "board"
-        },
-        {
-          "label": "进度",
-          "source": "board"
-        },
-        {
-          "label": "对端",
-          "source": "board"
-        },
-        {
-          "label": "备注",
-          "source": "board"
-        },
-        {
-          "label": "导出",
-          "source": "board"
-        },
-        {
-          "label": "清空",
-          "source": "board"
-        },
-        {
-          "label": "重试该段",
-          "source": "board"
-        },
-        {
-          "label": "传输参数",
-          "source": "board"
-        },
-        {
-          "label": "当前失败",
-          "source": "board"
-        }
-      ]
-    },
-    {
-      "id": "instancesettingsa",
-      "file": "InstanceSettings-A.dc.html",
-      "page": "style-a",
-      "role": "screen",
-      "us": [
-        "US8"
-      ],
+      "id": "flow-s31",
+      "file": "Flow-S31.dc.html",
+      "page": "flows",
+      "role": "flow",
       "features": [
         "F9.1",
-        "F9.4",
-        "F1.5",
-        "F9.7"
-      ],
-      "themes": [
-        "light"
-      ],
-      "presentation": "drawer",
-      "presentationWhy": "实例设置是抽屉（骨架 §2 与 2026-12-07 定稿）",
-      "dismiss": [
-        "drawer.close"
-      ],
-      "fields": [
-        {
-          "label": "时间",
-          "source": "th"
-        },
-        {
-          "label": "向",
-          "source": "th"
-        },
-        {
-          "label": "类型",
-          "source": "th"
-        },
-        {
-          "label": "命令类型",
-          "source": "form"
-        },
-        {
-          "label": "公共地址 CA",
-          "source": "form"
-        },
-        {
-          "label": "信息对象 IOA",
-          "source": "form"
-        },
-        {
-          "label": "命令值 SCS",
-          "source": "form"
-        },
-        {
-          "label": "限定词 QU",
-          "source": "form"
-        },
-        {
-          "label": "超时 T1",
-          "source": "form"
-        },
-        {
-          "label": "将要发送",
-          "source": "form"
-        }
+        "F9.2",
+        "F9.3",
+        "F9.9"
       ]
     },
     {
-      "id": "sidebarmenusa",
-      "file": "SidebarMenus-A.dc.html",
-      "page": "style-a",
-      "role": "screen",
-      "us": [
-        "US9"
-      ],
+      "id": "flow-s32",
+      "file": "Flow-S32.dc.html",
+      "page": "flows",
+      "role": "flow",
       "features": [
-        "F12.2"
-      ],
-      "themes": [
-        "light"
-      ],
-      "presentation": "popover",
-      "presentationWhy": "侧栏菜单是浮层",
-      "dismiss": [
-        "menu.dismiss"
-      ],
-      "fields": [
-        {
-          "label": "命令类型",
-          "source": "form"
-        }
+        "F9.6",
+        "F1.4",
+        "F9.9"
       ]
-    },
-    {
-      "id": "dynamics-spec",
-      "file": "Dynamics-Spec.dc.html",
-      "role": "notes",
-      "page": "specs"
-    },
-    {
-      "id": "send-states",
-      "file": "SendStates.dc.html",
-      "role": "notes",
-      "page": "specs"
-    },
-    {
-      "id": "simulation-a",
-      "file": "Simulation-A.dc.html",
-      "role": "notes",
-      "page": "specs"
-    },
-    {
-      "id": "spec-answering",
-      "file": "Spec-Answering.dc.html",
-      "role": "notes",
-      "page": "specs"
-    },
-    {
-      "id": "palettes-a",
-      "file": "Palettes-A.dc.html",
-      "page": "specs",
-      "role": "notes"
     }
   ],
   "tokens": {
@@ -1606,6 +2270,11 @@
       "go": "headerHeight",
       "note": "表头行（thead th），比表格行 24 更松"
     },
+    "paneTitleHeight": {
+      "value": 36,
+      "go": "paneTitleHeight",
+      "note": "面板标题带高度（对象屏卡片头：类别 / 范围 / 块 / 搜索 一行）；画板 Objects-A .pthead 36，实现 ui/comp_surface.go#paneTitleBand；登记集合与对象屏盒高抽样用"
+    },
     "rowBar": {
       "value": 3,
       "go": "rowBar",
@@ -1649,6 +2318,28 @@
       "value": 8,
       "go": "fieldRadius",
       "note": "输入框自身的圆角；表单行 .fld 的圆角是 0"
+    },
+    "kvRowHeight": {
+      "value": 40,
+      "go": "kvRowHeight",
+      "note": "本轮用（2026-12-26 第二批 2-4）。概览键值卡的一行 = 40：画板 Overview-A 的 .kv 是 padding 11 16 + 1px 下分隔线 ≈ 41，取 40 让 8 行卡落在 320 高、与 4px 网格对齐；分隔线用 p.Hairline（1px 下边），不是 sunken 填底。go 字段名定为 kvRowHeight（ui/type.go 的布局块，与 topbarHeight 同处）。05 已把 `kvRowHeight = 40` 加进 ui/type.go 并把 go 补齐、emit 已同步（TestContractGeometry 逐值断言 40）。"
+    },
+    "kvLabelWidth": {
+      "value": 150,
+      "go": "kvLabelWidth",
+      "note": "本轮用（2026-12-26 第二批 2-4）。键值卡的标签列宽 150（Overview-A .kv grid-template-columns:150px 1fr auto）；值列吃剩余、右对齐。go 字段名定为 kvLabelWidth（ui/type.go，与 kvRowHeight 同一块）。05 已把 `kvLabelWidth = 150` 加进 ui/type.go 并把 go 补齐、emit 已同步（TestContractGeometry 逐值断言 150）。"
+    },
+    "btnHeight": {
+      "value": 30,
+      "go": "btnHeight"
+    },
+    "btnPadX": {
+      "value": 12,
+      "go": "btnPadX"
+    },
+    "btnRadius": {
+      "value": 6,
+      "go": "btnRadius"
     },
     "settingsCardWidth": {
       "value": 584,
@@ -1694,6 +2385,11 @@
       "value": 400,
       "go": "sidebarMax"
     },
+    "connRowsShown": {
+      "value": 3,
+      "go": "connRowsShown",
+      "note": "侧栏里一个站默认画出的连接子行数；第 4 条起收进「展开其余 N 个连接…」那一行（画布 list.connection.more 的 data-when=\"masters>3\"）"
+    },
     "residentWide": {
       "value": 388,
       "go": "residentWide",
@@ -1733,6 +2429,29 @@
       "value": 700,
       "go": "settingsWindowH",
       "note": "设置窗口高；内容超出时窗口内滚动"
+    },
+    "instanceDrawerWidth": {
+      "value": 480,
+      "go": "InstanceSettingsDrawerWidth"
+    },
+    "segMinWidth": {
+      "value": 64,
+      "go": "segMinWidth"
+    },
+    "iconBtnHeight": {
+      "value": 26,
+      "go": "iconBtnHeight",
+      "note": "紧凑图标钮档：面板头/工具条内 .tb、抽屉与对话框关闭、展开行 .fold（对 Alma mgIconBtn 26）。已声明：ui/type.go:60 `iconBtnHeight = 26`，go 字段已补、emit 已同步（TestContractGeometry 逐值断言 26）"
+    },
+    "rowActionSize": {
+      "value": 22,
+      "go": "sidebarActionSize",
+      "note": "行内图标钮档：侧栏行的 .ra 动作与 .add 新建（对 Alma sidebar.go 的 deleteButton Height(22)）"
+    },
+    "linkBtnHeight": {
+      "value": 26,
+      "go": "linkBtnHeight",
+      "note": "行内文字链钮 .linkbtn 从 24 收到紧凑档 26；文本按钮只有 30（.btn）与 26（.linkbtn）两档。已声明：ui/type.go:61 `linkBtnHeight = 26`，go 字段已补、emit 已同步（TestContractGeometry 逐值断言 26）。这个常量目前零调用 —— 它唯一该出现的调用点是 components[\"button.text\"] 的 impl（ui/parts.go#linkBtn，由 Developer 在 05 新建），见该组件的 note"
     }
   },
   "window": {
@@ -1751,36 +2470,69 @@
     "titleBarNote": "窗口是隐藏标题栏的标准窗口（TitleBarStyle: TitleBarHidden，不开 Frameless）：标题栏不画，macOS 的红绿灯由系统叠在内容区左上角（x=9 / 32 / 55，直径 14）。顶栏通栏全宽，红绿灯嵌在顶栏最左侧，品牌紧随其后。侧栏位于顶栏之下，不占顶栏横向，也不承接红绿灯。实现侧 titleBarLeft() 仍以 69 兜底，因为 MyGo 第一帧报告 0。"
   },
   "typography": {
+    "pageTitle": {
+      "size": 17,
+      "weight": 700,
+      "lineHeight": 24,
+      "go": "typePageTitle",
+      "canvas": "ui.css .pane-h 17/700（设置分页）；Instances-A .inst-h h2 / Overview-A .ov-h h2 / Assets-A h1、OverviewEdit-A 17/700"
+    },
     "title": {
       "size": 15,
-      "weight": 650,
-      "lineHeight": 20
+      "weight": 700,
+      "lineHeight": 20,
+      "go": "typeTitle",
+      "canvas": "ui.css .cmd-h h2 15/700、.wiz-h 15/700；board.css .dialog-h 15/650；Detail-A / SendStates / DatasetEditor-A 15"
+    },
+    "name": {
+      "size": 14,
+      "weight": 600,
+      "lineHeight": 18,
+      "go": "typeName",
+      "canvas": "ui.css .side-item .name var(--fs) 14/600、.cat .cnm 14/600、.navitem 14；board.css .side-card .name 12.5/650 是注释板旧值，按 body 收口"
     },
     "body": {
-      "size": 13,
+      "size": 14,
       "weight": 400,
-      "lineHeight": 19
+      "lineHeight": 20,
+      "go": "typeBody",
+      "canvas": "ui.css body{font-size:var(--fs)} = 14；.field var(--fs)"
     },
     "data": {
       "size": 12,
       "weight": 400,
-      "lineHeight": 17
+      "lineHeight": 18,
+      "go": "typeData",
+      "canvas": "board.css table.ledger td / table.grid td / table.dissect td 12（等宽承载数据格）；ui.css table 10.5 是注释板旧值，按 data 12 收口"
     },
     "caption": {
       "size": 12.5,
       "weight": 600,
-      "lineHeight": 18
+      "lineHeight": 17,
+      "go": "typeCaption",
+      "canvas": "ui.css --fs-sm 12.5：.field-label / .seg / .crumb / .step / .btn 12.5/500；board.css .kv-row > dt、dd 12.5"
     },
     "hint": {
-      "size": 11.5,
+      "size": 11,
       "weight": 400,
-      "lineHeight": 16
+      "lineHeight": 16,
+      "go": "typeHint",
+      "canvas": "ui.css .kvrow / .hex / .sbe-hint / .dside .dnote 11；board.css .form-row .hint / .err-text 11；Objects-A .tail、Files-A .ro 11"
     },
     "label": {
       "size": 11,
       "weight": 600,
-      "lineHeight": 15
+      "lineHeight": 14,
+      "go": "typeLabel",
+      "canvas": "ui.css .side-head span / .grp-h / .sec-t / .side-t 10.5/700、.side-item .meta 10.5、table thead th 9.5/600 —— 注释板低于 11 的档全部按 label 11 收口（最小字号 11 是 V2 对比度阈值）"
     }
+  },
+  "typographyRule": {
+    "decision": "2026-12-26 Designer 对账（0-6）：唯一真源 = 本条 typography，八档取自画布实际绘制的壳层字号，Go 常量名逐档写死。",
+    "order": "画布 ui.css/board.css → 本条 → ui/type.go（一档一常量）→ token-mapping §3。视图只写角色名，不写字号。",
+    "floor": "最小 11（V2 对比度按 11px 算）。画布上 10.5 / 10 / 9.5 的注释板字号（.side-item .meta、.grp-h、thead th、.pill、.chip、.rtag）是旧注释板的遗留，一律按 label 11 收口，不再新增低于 11 的档。",
+    "not_roles": "徽标里的 9.5 / 9（.brand b、.side-item .twist）是图标级标记，不进字号阶梯。",
+    "delta": "相对上一版契约（16/14/13/13/12.5/12）：title 16→15（画布无 16 的壳层标题）、新增 pageTitle 17、新增 name 14、body 14 不变、data 13→12、caption 13→12.5、hint 12.5→11、label 12→11。相对 ui/type.go（15/14/13/12/12.5/11.5/11）：typeBody 13→14、typeHint 11.5→11、新增 typePageTitle 17，其余不动。"
   },
   "states": [
     "none",
@@ -1806,8 +2558,14 @@
     "US7",
     "US8",
     "US9",
-    "US10",
-    "US11"
+    "US11",
+    "US12",
+    "US13",
+    "US14",
+    "US15",
+    "US16",
+    "US17",
+    "US18"
   ],
   "features": [
     "F1.1",
@@ -1821,7 +2579,6 @@
     "F2.2",
     "F2.3",
     "F2.4",
-    "F2.5",
     "F2.6",
     "F2.7",
     "F2.8",
@@ -1840,7 +2597,6 @@
     "F4.7",
     "F4.8",
     "F4.9",
-    "F4.10",
     "F4.11",
     "F5.1",
     "F5.2",
@@ -1856,10 +2612,11 @@
     "F9.1",
     "F9.2",
     "F9.3",
-    "F9.4",
     "F9.5",
     "F9.6",
     "F9.7",
+    "F9.8",
+    "F9.9",
     "F10.1",
     "F10.2",
     "F11.1",
@@ -1872,20 +2629,16 @@
     "F11.8",
     "F11.9",
     "F11.10",
-    "F11.11",
     "F11.12",
     "F11.13",
-    "F11.14",
     "F12.1",
     "F12.2",
-    "F12.3",
     "F12.4",
     "F12.5",
     "F13.1",
     "F13.2",
     "F13.3",
     "F13.4",
-    "F13.5",
     "F13.6",
     "F14.1",
     "F14.2"
@@ -1930,22 +2683,6 @@
     {
       "id": "F11.10",
       "why": "审计日志文件，无界面"
-    },
-    {
-      "id": "F11.11",
-      "why": "MCP resources 与订阅，无界面"
-    },
-    {
-      "id": "F11.14",
-      "why": "MCP workflow prompts，纯文本契约"
-    },
-    {
-      "id": "F13.5",
-      "why": "从站应答策略是引擎行为，只在点面板与账本上可见"
-    },
-    {
-      "id": "F12.3",
-      "why": "retired 2026-12-07: 实例数不再受限，设置页不出现「实例上限」；只保留 104 主站上限"
     }
   ],
   "flows": [
@@ -1953,94 +2690,131 @@
       "id": "S1",
       "name": "two server instances running",
       "story": "US1",
+      "why": "The wizard's text assertions are the product contract: the subtitle, the port hint, the dataset summary and the row state are exactly what the operator reads.",
       "prototypeBoard": "wizard1a",
       "steps": [
         {
           "id": "S1.1",
+          "feature": "F12.4",
           "action": "点「新建实例」",
           "from": "none",
           "to": "draft",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Wizard.Step1.Protocol",
             "prop": "visible",
             "expect": true
           },
           "test": "TestWizardOpensFromEmptyList",
-          "board": "wizard1a"
+          "board": "wizard1a",
+          "failure": "The entry stays enabled; a duplicate name or a taken port is caught in step 2"
         },
         {
           "id": "S1.2",
+          "feature": "F12.4",
           "action": "选 104 + 从站",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Wizard.Subtitle",
             "expect": "第 2 步，共 3 步 · 载体与参数",
             "scope": "wizard"
           },
           "test": "TestWizardRoleBranchesFields",
-          "board": "wizard2a"
+          "board": "wizard2a",
+          "failure": "Cancel → back to none, the list unchanged"
         },
         {
           "id": "S1.3",
+          "feature": "F14.2",
           "action": "端口填 2404",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "FieldPort.Hint",
             "expect": "2404 · 未被占用",
             "scope": "fieldport"
           },
           "test": "TestPortHintShowsFree",
-          "board": "wizard2a"
+          "board": "wizard2a",
+          "failure": "Taken: the field is red + \"2404 is used by RTU-1\", next disabled"
         },
         {
           "id": "S1.4",
+          "feature": "F13.4",
           "action": "选数据集「装置 A」",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Wizard.Summary",
             "expect": "装置 A · 4 类 12 点 · 3 块 · 2 条规则",
             "scope": "wizard"
           },
           "test": "TestWizardSummaryCountsBlocks",
-          "board": "wizard3a"
+          "board": "wizard3a",
+          "failure": "Not chosen: defaults to an empty point table, 0 points, and it can still continue"
         },
         {
           "id": "S1.5",
+          "feature": "F12.1",
           "action": "点「保存并启动」",
           "from": "draft",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceRow.RTU2.State",
             "expect": "listening",
             "scope": "instancerow",
             "prop": "label"
           },
           "test": "TestSaveStartsInstance",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Port taken by another process: the row reads failed + the reason, and the instance stays idle"
         },
         {
           "id": "S1.6",
+          "feature": "F12.2",
           "action": "再建 RTU-3（2405）",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "InstanceRow.RTU3.Endpoint",
             "expect": "2405",
             "scope": "instancerow"
           },
           "test": "TestTwoOutstationsRunIndependently",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Enter 2404 → back to the conflict state of S1.3"
+        },
+        {
+          "id": "S1.7",
+          "action": "行菜单「复制」RTU-2，改端口 2406 保存",
+          "from": "listening",
+          "to": "listening",
+          "feature": "F12.5",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "InstanceRow.RTU2copy.State",
+            "prop": "label",
+            "expect": "listening"
+          },
+          "test": "TestDuplicateInstanceStartsWithEmptyLedger",
+          "board": "instancesa",
+          "failure": "Saving the same port → refused by F14.2; with 2406 → the copy keeps RTU-2's parameters and dataset and starts with an empty ledger"
         }
-      ]
+      ],
+      "flowBoard": "flow-s1"
     },
     {
       "id": "S13",
@@ -2049,19 +2823,23 @@
       "steps": [
         {
           "id": "S13.1",
+          "feature": "F12.1",
           "action": "点实例名称进入工作区",
           "from": "none",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Workspace.Topbar",
             "prop": "visible",
             "expect": true
           },
           "test": "TestInstanceRowOpensWorkspaceOnClick",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Instance already deleted or unusable: the workspace does not open, a notice names it"
         }
-      ]
+      ],
+      "flowBoard": "flow-s13"
     },
     {
       "id": "S14",
@@ -2070,325 +2848,815 @@
       "steps": [
         {
           "id": "S14.1",
+          "feature": "F12.1",
           "action": "鼠标移到实例行上",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarRow.Hover.Actions",
             "prop": "visible",
             "expect": true
           },
           "test": "TestSidebarRowActionsAppearOnHover",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Row disabled while its instance is being deleted: no actions appear"
         },
         {
           "id": "S14.2",
+          "feature": "F12.1",
           "action": "移出实例行",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarRow.Hover.Actions",
             "prop": "visible",
             "expect": false
           },
           "test": "TestSidebarRowActionsHideWhenLeft",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Keyboard focus still inside the row: actions stay until focus leaves"
         },
         {
           "id": "S14.3",
+          "feature": "F12.1",
           "action": "鼠标移到活动连接行上",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarConn.Hover.Actions",
             "prop": "visible",
             "expect": true
           },
           "test": "TestConnRowActionsAppearOnHover",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Connection already closed: no actions appear"
         },
         {
           "id": "S14.4",
+          "feature": "F12.1",
           "action": "悬停时副标题让位给动作按钮",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarRow.Meta",
             "prop": "visible",
             "expect": false
           },
           "test": "TestSidebarMetaYieldsOnHover",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Row too narrow: the action buttons wrap instead of squeezing the subtitle"
         },
         {
           "id": "S14.5",
+          "feature": "F12.1",
           "action": "右键实例行",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarRow.ContextMenu",
             "prop": "open",
             "expect": true
           },
           "test": "TestSidebarRowContextMenuOpens",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Menu already open on another row: the old menu closes first"
         },
         {
           "id": "S14.6",
+          "feature": "F12.1",
           "action": "右键菜单里选「删除」",
           "from": "listening",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceDelete.Confirm",
             "prop": "visible",
             "expect": true
           },
           "test": "TestDeleteAsksForConfirmation",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Cancel in the confirmation: nothing is deleted; deleting a running instance stops it first"
         },
         {
           "id": "S14.7",
+          "feature": "F9.2",
           "action": "连接有报文收发",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarConn.LiveIndicator",
             "prop": "animating",
             "expect": true
           },
           "test": "TestLiveConnShowsPulse",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Reduce motion is on: the indicator does not animate (S14.9)"
         },
         {
           "id": "S14.8",
+          "feature": "F9.2",
           "action": "连接 3 秒内无任何报文",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarConn.LiveIndicator",
             "prop": "animating",
             "expect": false
           },
           "test": "TestIdleConnStopsPulse",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "A new frame arrives: the indicator animates again"
         },
         {
           "id": "S14.9",
+          "feature": "F9.9",
           "action": "系统开启「减弱动态效果」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "SidebarConn.LiveIndicator",
             "prop": "animating",
             "expect": false
           },
           "test": "TestReducedMotionStopsPulse",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Setting turned off again: the animation resumes"
         },
         {
           "id": "S14.10",
+          "feature": "F9.1",
           "action": "切换视图段选到「对象」",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "ViewSegment.Selected",
             "prop": "value",
             "expect": "objects"
           },
           "test": "TestViewSegmentSwitches",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "The objects view has no data: it shows its empty state, not a blank pane"
         },
         {
           "id": "S14.11",
+          "feature": "F12.1",
           "action": "悬停实例行后点「停止」",
           "from": "listening",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceRow.RTU2.State",
             "expect": "idle",
             "scope": "instancerow",
             "prop": "label"
           },
           "test": "TestHoverStopStopsInstance",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Instance already stopped: the stop button is disabled"
         },
         {
           "id": "S14.12",
+          "feature": "F9.3",
           "action": "拖拽侧栏右缘",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Sidebar.Split",
             "prop": "width",
-            "expect": "≥200 且 ≤400"
+            "expect": "≥200 且 ≤400",
+            "comparator": {
+              "kind": "range",
+              "min": 200,
+              "max": 400
+            }
           },
           "test": "TestSidebarDragResizes",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Dragged past the bounds: the width clamps at 200 or 400",
+          "why": "[信号值（tools/screenshots 与 layout 测试读 sidebarWidthCell）] 框架 Split 的宽度信号即 Sidebar.Split，测试读信号值不读标签元素"
         },
         {
           "id": "S14.13",
+          "feature": "F9.3",
           "action": "双击分隔条",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Sidebar.Split",
             "prop": "width",
             "expect": 240
           },
           "test": "TestSidebarDoubleClickResetsWidth",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Already 240 wide: nothing changes (the reset is idempotent)",
+          "why": "[信号值（同 S14.12）] 框架 Split 的宽度信号即 Sidebar.Split，测试读信号值不读标签元素"
         },
         {
           "id": "S14.14",
+          "feature": "F9.1",
           "action": "窗口拉窄到 1180 以下",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Toolbar.Overflow",
             "prop": "visible",
             "expect": true
           },
           "test": "TestToolbarOverflowAtNarrowWidth",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Widened past 1180 again: the overflow button disappears"
         },
         {
           "id": "S14.15",
+          "feature": "F4.6",
           "action": "点「发送」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Command.Send",
             "prop": "state",
             "expect": "sending"
           },
           "test": "TestSendShowsProgress",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Not connected: the send button is disabled with the reason"
         },
         {
           "id": "S14.16",
+          "feature": "F4.6",
           "action": "收到 ACT_CON",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Command.Send",
             "expect": "已发送",
             "scope": "command",
             "prop": "label"
           },
           "test": "TestSendSucceedsTurnsToDone",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Negative confirmation: the cause is shown and the button returns to sendable"
         },
         {
           "id": "S14.17",
+          "feature": "F4.6",
           "action": "T1 超时无确认",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Command.Send",
             "expect": "重试",
             "scope": "command",
             "prop": "label"
           },
           "test": "TestSendTimeoutTurnsToRetry",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Retries exhausted: a failed state with the reason, not a stuck retry"
+        },
+        {
+          "id": "S14.18",
+          "feature": "F9.9",
+          "action": "实例行获得焦点时按 ↓/↑，Home/End 到首尾",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Focus",
+            "prop": "focused",
+            "expect": true
+          },
+          "test": "TestSidebarKeyboardMovesFocus",
+          "board": "workspacea",
+          "failure": "At the first or last row: the key is taken and the focus stays in the rail",
+          "why": "[可访问状态（测试读 AccessAll 的 Focused）] SidebarRow.Focus 是焦点落在哪一行的状态，不是画出来的控件：行是 RoleGroup，焦点由 mygo 的 Element.Focus 给出，测试读该行的 Focused 而不是元素文字"
+        },
+        {
+          "id": "S14.19",
+          "feature": "F12.1",
+          "action": "点实例行的折叠箭头",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Fold",
+            "prop": "expanded",
+            "expect": false
+          },
+          "test": "TestSidebarTwistFoldsTheSubtree",
+          "board": "workspacea",
+          "failure": "Pressed again: the subtree comes back, links and 展开其余 N 行 together",
+          "why": "[可访问状态（测试读 AccessAll 的 Expanded）] 折叠箭头是按钮，展开态由 mygo 的 Expanded 标出，测试读这个控件的 Expanded，不读它画的 ▾ 字形"
+        },
+        {
+          "id": "S14.20",
+          "feature": "F9.3",
+          "action": "折叠后重启窗口",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Fold",
+            "prop": "expanded",
+            "expect": false
+          },
+          "test": "TestSidebarFoldSurvivesARestart",
+          "board": "workspacea",
+          "failure": "The next window opens folded: the layout file is what it reads",
+          "why": "[文件值（同 S14.12）] 折叠集合写进 layout.json 的 collapsed_instances，测试读 config.LoadLayout 与下一扇窗的 AccessAll"
+        },
+        {
+          "id": "S14.21",
+          "feature": "F12.1",
+          "action": "还没有任何实例时看侧栏",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Sidebar.Empty",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSidebarShowsEmptyState",
+          "board": "workspacea",
+          "failure": "An empty rail says 还没有实例 in the list's own words, not a blank column"
+        },
+        {
+          "id": "S14.22",
+          "feature": "F12.1",
+          "action": "打开列表下方的实例",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Reveal",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSidebarRevealsTheOpenRow",
+          "board": "workspacea",
+          "failure": "Opened far down a long list: its row is scrolled into sight, not left below the fold",
+          "why": "[滚动范围（测试读 AccessAll 的 Bounds）] SidebarRow.Reveal 是选中行被 ScrollIntoView 后的可见性，测试读该行 Bounds 的 H 由 0 变为可见"
+        },
+        {
+          "id": "S14.23",
+          "feature": "F12.1",
+          "action": "双击实例行，或选中该行后按 F2",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Rename",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSidebarRowRenameOpensInPlace",
+          "board": "workspacea",
+          "failure": "F2 on a station's link row or on a row being deleted: no field opens — only an instance row renames",
+          "why": "[行内输入框（测试读该控件的 Visible 与 Value）] SidebarRow.Rename 就是行里那个输入框：名字原地从文本变成可编辑的一格，Value 是当前显示名"
+        },
+        {
+          "id": "S14.24",
+          "feature": "F12.1",
+          "action": "行内改名框里打 RTU-3B 后按 Enter",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Name",
+            "prop": "label",
+            "expect": "RTU-3B",
+            "scope": "instancerow"
+          },
+          "test": "TestSidebarRowRenameSavesOnEnter",
+          "board": "workspacea",
+          "failure": "Caret still in a field after Enter: it commits and folds back into the row in one action; the directory is not touched (F9.7)",
+          "why": "[行上的显示名] SidebarRow.Name 是实例行的名字文本；测试读它由 RTU-3 变成 RTU-3B，改名只改显示名，不改 F9.7 的数据目录"
+        },
+        {
+          "id": "S14.25",
+          "feature": "F12.1",
+          "action": "改完名字点别处（输入框失焦）",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Name",
+            "prop": "label",
+            "expect": "RTU-3B",
+            "scope": "instancerow"
+          },
+          "test": "TestSidebarRowRenameSavesOnBlur",
+          "board": "workspacea",
+          "failure": "Focus leaving the field threw the typing away: blur commits what Enter commits — only Esc cancels (S14.26)",
+          "why": "[行上的显示名（同 S14.24）] 失焦与 Enter 是同一条保存路径，测试读的还是行上的名字"
+        },
+        {
+          "id": "S14.26",
+          "feature": "F12.1",
+          "action": "行内改名框里改字后按 Esc",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Name",
+            "prop": "label",
+            "expect": "RTU-3",
+            "scope": "instancerow"
+          },
+          "test": "TestSidebarRowRenameCancelsOnEscape",
+          "board": "workspacea",
+          "failure": "Esc leaves the field open: the row reads the name it had, and nothing is written — Esc is not a save",
+          "why": "[行上的显示名 + 未写盘（同 S14.20 的文件读法）] Esc 后该行读回 RTU-3，实例文件里也是 RTU-3：这一步要断的正是「取消 = 没发生」"
+        },
+        {
+          "id": "S14.27",
+          "feature": "F12.1",
+          "action": "把名字清空（只剩空格）后按 Enter",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Name",
+            "prop": "label",
+            "expect": "RTU-3",
+            "scope": "instancerow"
+          },
+          "test": "TestSidebarRowRenameRefusesBlankName",
+          "board": "workspacea",
+          "failure": "A blank name goes to disk or the row is left nameless: trim 空不发请求，行上仍是 RTU-3，也不拿 ID 顶上",
+          "why": "[行上的显示名 + 未写盘（同 S14.26）] 空名不进 Rename：行上读回 RTU-3，实例文件没被写过"
+        },
+        {
+          "id": "S14.28",
+          "feature": "F12.1",
+          "action": "打开行内改名框，一个字不改按 Enter",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Name",
+            "prop": "label",
+            "expect": "RTU-3",
+            "scope": "instancerow"
+          },
+          "test": "TestSidebarRowRenameNoopWritesNothing",
+          "board": "workspacea",
+          "failure": "The unchanged name still hits the disk: 未改不发请求，rename 不被叫，实例文件的 mtime 不动",
+          "why": "[行上的显示名 + 未写盘（同 S14.26）] 未改时 Enter 只把输入框收起：行上读 RTU-3，文件也没重写"
+        },
+        {
+          "id": "S14.29",
+          "feature": "F12.1",
+          "action": "把名字改成已存在的 SITE-A 后按 Enter",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Rename.Error",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSidebarRowRenameRefusesDuplicateInPlace",
+          "board": "workspacea",
+          "failure": "The duplicate gets a suffix, or the field closes: F12.1 refuses it in place, no automatic suffix（01 决策表第 32 条）",
+          "why": "[就地报错那一行（测试读该控件的 Visible）] SidebarRow.Rename.Error 是输入框下面那条拒绝：字段留在编辑态，行上的名字仍是 RTU-3"
+        },
+        {
+          "id": "S14.30",
+          "feature": "F9.9",
+          "action": "实例行有焦点时按 Shift+F10 或 ContextMenu 键",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.ContextMenu",
+            "prop": "open",
+            "expect": true
+          },
+          "test": "TestSidebarRowContextMenuOpensFromKeyboard",
+          "board": "workspacea",
+          "failure": "↑↓ walks the items, Enter runs the chosen one, Esc closes the menu and puts the focus back on the row that opened it",
+          "why": "[与 S14.5 同一个弹出层] 键盘开的就是 S14.5 的 SidebarRow.ContextMenu，不新增第二个菜单；菜单内 ↑↓ / Enter / Esc 回焦由同一条测试走完"
+        },
+        {
+          "id": "S14.31",
+          "feature": "F12.1",
+          "action": "侧栏里一个站有 8 条连接时看它的子行",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Fold.More",
+            "expect": "展开其余 5 个连接…",
+            "scope": "sidebar"
+          },
+          "test": "TestSidebarFoldLineCountsPastTheThreshold",
+          "board": "workspacea",
+          "failure": "A station with 3 links or fewer: that line does not exist at all — the threshold is geometry.connRowsShown (3)",
+          "why": "[子行数量（geometry.connRowsShown = 3，画布 list.connection.more 的 data-when=\"masters>3\"）] 这一行是 i18n.Tf(SidebarMasterMore, total-connRowsShown)：8 条连接画 3 条，剩下 5 条由这一行报数"
+        },
+        {
+          "id": "S14.32",
+          "feature": "F13.3",
+          "action": "点侧栏底部的「资产库」入口（list.assets）",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Assets.New",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSidebarAssetsEntryOpensLibrary",
+          "board": "workspacea",
+          "failure": "The library opens as a view inside the workspace instead of its own screen (骨架 §5.4): the rail keeps the instance list, the window switches to 资产库",
+          "why": "[目的地屏的控件（同 S13.1 的读法）] 点的入口是侧栏那一行 ActionAssets（i18n page.assets「资产库 / Assets」）；断言落在资产库屏自己的 Assets.New 上，证明窗口真的换了屏"
+        },
+        {
+          "id": "S14.33",
+          "feature": "F12.1",
+          "action": "点侧栏「实例」行的加号（+）",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ActionNewInstance",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSidebarPlusOpensWizard",
+          "board": "instancesa",
+          "failure": "窗口已在向导里：不叠第二层向导（S1.1）",
+          "why": "[入口按钮 + 目的地] 加号是 SidebarNewButton（ActionNewInstance），按了把向导打开；断言落在向导自己有的控件上，证明真的开了"
+        },
+        {
+          "id": "S14.34",
+          "feature": "F12.1",
+          "action": "实例数到上限时看「实例」行的加号",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ActionNewInstance",
+            "prop": "disabled",
+            "expect": true
+          },
+          "test": "TestSidebarNewDisabledAtCeiling",
+          "board": "instancesa",
+          "failure": "到顶的原因同时写在「实例」行的行内说明里（SidebarAtCeiling），不只在 tooltip 里说"
+        },
+        {
+          "id": "S14.35",
+          "feature": "F12.1",
+          "action": "点连接行的「断开」",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarConn.LiveIndicator",
+            "prop": "animating",
+            "expect": false
+          },
+          "test": "TestConnRowDisconnectStopsPulse",
+          "board": "workspacea",
+          "failure": "连接已经断开：动作不出现（S14.3），点了也不发第二次断开"
+        },
+        {
+          "id": "S14.36",
+          "feature": "F12.1",
+          "action": "点连接行的「更多」",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarConn.Menu",
+            "prop": "open",
+            "expect": true
+          },
+          "test": "TestConnRowMoreOpensMenu",
+          "board": "sidebarmenusa",
+          "failure": "菜单开着时按 Esc 关掉并把焦点还给那一行（与 S14.30 同一读法）"
+        },
+        {
+          "id": "S14.37",
+          "feature": "F12.1",
+          "action": "点一条连接行（或选中后按回车）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarConn.Row",
+            "prop": "selected",
+            "expect": true
+          },
+          "test": "TestConnRowSelectsOnClick",
+          "board": "workspacea",
+          "failure": "选中的连接属于另一个实例：先切实例再选连接，面包屑两段一起换（S31.4）"
+        },
+        {
+          "id": "S14.38",
+          "feature": "F12.1",
+          "action": "删除确认框里点「取消」",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "InstanceDelete.Confirm",
+            "prop": "visible",
+            "expect": false
+          },
+          "test": "TestDeleteConfirmCancelKeepsInstance",
+          "board": "workspacea",
+          "failure": "取消后实例仍在列表里、数据目录也还在：取消等于没发生"
+        },
+        {
+          "id": "S14.39",
+          "feature": "F9.9",
+          "action": "用 Tab 把焦点送进侧栏列表",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Focus",
+            "prop": "focused",
+            "expect": true
+          },
+          "test": "TestSidebarRowFocusRingFromTab",
+          "board": "workspacea",
+          "failure": "焦点在连接行上时不画实例行的环：同时只有一行带焦点",
+          "why": "[可访问状态（测试读 AccessAll 的 Focused）] 同 S14.18：SidebarRow.Focus 是焦点落在哪一行的状态，不是画出来的控件"
+        },
+        {
+          "id": "S14.40",
+          "feature": "F12.5",
+          "action": "右键菜单里选「复制为新实例」",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "SidebarRow.Name",
+            "prop": "label",
+            "expect": "RTU-1 2",
+            "scope": "instancerow"
+          },
+          "test": "TestSidebarMenuDuplicateOpensWizard",
+          "board": "sidebarmenusa",
+          "failure": "名字或端口没改就保存：F14.2 拒绝并就地说明，不自动加后缀",
+          "note": "口径确认（2026-12-26）：复制不进向导。实例的角色在创建时定死，「复制」是把同一形状再要一份（F12.4）；送进向导等于把已经复制好的值再问一遍。可观察结果是侧栏多出一行同名副本，名字按 instance.Manager.uniqueName 取名（RTU-1 → RTU-1 2）。测试名保留 TestSidebarMenuDuplicateOpensWizard（台账里按它引用，不在本轮改名）。"
         }
-      ]
+      ],
+      "flowBoard": "flow-s14",
+      "prototypeBoard": "sidebarmenusa"
     },
     {
       "id": "S2",
       "name": "client connects and interrogates",
       "story": "US2",
-      "why": "S2.3 与 S2.4 的文案本身就是契约：等待提示和「已确认 · 接收中」是用户判断「命令发出去了没有」的唯一依据，没有别的控件能表达这个状态。S2.2 与 S2.5 原本也写成 text，但端点和对象数是运行时数据，改成 widget 的 text 属性 + 占位符，由测试填实际值。",
+      "why": "S2.3 与 S2.4 的文案本身就是契约：等待提示和「已确认 · 接收中」是用户判断「命令发出去了没有」的唯一依据，没有别的控件能表达这个状态。S2.2 与 S2.5 原本也写成 text，但收件人芯片和对象数是运行时数据，改成 widget 的 text 属性 + 占位符，由测试填实际值。",
       "steps": [
         {
           "id": "S2.1",
+          "feature": "F1.6",
           "action": "选中实例点「连接」",
           "from": "idle",
           "to": "connecting",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "ActionConnect",
             "prop": "disabled",
             "expect": true
           },
           "test": "TestConnectDisablesAction",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Repeated clicks do nothing; failure within 5 s → degraded + the reason"
         },
         {
           "id": "S2.2",
+          "feature": "F1.1",
           "action": "建链成功",
           "from": "connecting",
           "to": "ready",
           "observable": {
             "kind": "widget",
-            "id": "ConnectionBar.Endpoint",
+            "measuredAt": "realappPixel",
+            "id": "Command.Target",
             "prop": "text",
-            "expect": "{endpoint}"
+            "expect": "发送到 RTU-1"
           },
           "test": "TestConnectShowsEndpoint",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "STARTDT unanswered: degraded \"application layer not started · T1 timeout\", retryable"
         },
         {
           "id": "S2.3",
+          "feature": "F4.1",
           "action": "点「总召」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "ActionInterrogate.Hint",
             "expect": "总召 · 等待 ACT_CON",
             "scope": "actioninterrogate"
           },
           "test": "TestInterrogateShowsPending",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Not connected: the button is disabled and hovering explains why"
         },
         {
           "id": "S2.4",
+          "feature": "F4.1",
           "action": "ACT_CON 到达",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Interrogate.State",
             "expect": "已确认 · 接收中",
             "scope": "interrogate",
             "prop": "label"
           },
           "test": "TestInterrogateAckThenObjects",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Negative confirmation: the row turns red + the COT cause, the button recovers"
         },
         {
           "id": "S2.5",
+          "feature": "F4.1",
           "action": "ACT_TERM 到达",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Interrogate.Result",
             "prop": "text",
-            "expect": "总召完成 · {count} 个对象"
+            "expect": "interrogation done · 38 objects · 1.2 s"
           },
           "test": "TestInterrogateTerminalSummary",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "No ACT_TERM: degraded \"interrogation not finished\", the objects received so far stay"
         }
-      ]
+      ],
+      "flowBoard": "flow-s2"
     },
     {
       "id": "S3",
@@ -2398,77 +3666,93 @@
       "steps": [
         {
           "id": "S3.1",
+          "feature": "F4.2",
           "action": "AO 行点「读取」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "measuredAt": "realappPixel",
+            "id": "Points.Source.ReadBack",
             "expect": "读回",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestReadPointFallsBackToSent",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Station refuses (COT 47) or times out: the last sent value is shown, source \"last sent\", no error dialog"
         },
         {
           "id": "S3.2",
+          "feature": "F4.4",
           "action": "点 DO 行「下发」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "CommandDrawer",
             "prop": "visible",
             "expect": true
           },
           "test": "TestCommandDrawerPrefills",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "idle / not connected: the button is disabled with the reason"
         },
         {
           "id": "S3.3",
+          "feature": "F4.5",
           "action": "填值 ON、勾 SBE、点「选择」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "CommandDrawer.State",
             "expect": "已选择 · 等待确认",
             "scope": "commanddrawer",
             "prop": "label"
           },
           "test": "TestSelectThenExecuteGated",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Select times out after 10 s: back to unselected + \"selection expired\""
         },
         {
           "id": "S3.4",
+          "feature": "F4.6",
           "action": "点「执行」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "CommandDrawer.Result",
             "prop": "text",
-            "expect": "执行{outcome} · COT {cot}"
+            "expect": "executed · ACT_CON positive"
           },
           "test": "TestExecutePositiveConfirm",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "Negative confirmation: the drawer is red + the COT cause, the value unchanged"
         },
         {
           "id": "S3.5",
+          "feature": "F4.4",
           "action": "关闭抽屉",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Points.DO1.Value",
             "prop": "text",
             "expect": "ON"
           },
           "test": "TestDrawerClosesKeepingValue",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Execute times out: \"no confirmation · T1\" + retry, the UI is never locked"
         }
-      ]
+      ],
+      "flowBoard": "flow-s3"
     },
     {
       "id": "S4",
@@ -2478,62 +3762,75 @@
       "steps": [
         {
           "id": "S4.1",
+          "feature": "F10.1",
           "action": "两个外部主站先后连上",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceRow.Masters",
             "prop": "text",
-            "expect": "{count} 个主站已连接"
+            "expect": "2 masters connected"
           },
           "test": "TestOutstationTracksMasterCount",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Malformed frame: the ledger marks it red and the instance stays up; the 17th connection: refused with the ceiling stated"
         },
         {
           "id": "S4.2",
+          "feature": "F10.1",
           "action": "主站 A 总召",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Outstation.Answer",
             "expect": "已应答总召 · 21 点",
             "scope": "outstation"
           },
           "test": "TestOutstationAnswersPerTypeBlock",
-          "board": "workspacea"
+          "board": "workspacea",
+          "failure": "An empty point table: answers an empty ASDU (0 objects), never silence"
         },
         {
           "id": "S4.3",
+          "feature": "F5.4",
           "action": "主站 A 下发 DO 命令",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "measuredAt": "realappPixel",
+            "id": "Points.Source.Master",
             "expect": "主站 A 写入",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestMasterWritePinsPoint",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Undefined IOA: negative confirmation COT 47, the ledger marks it red, the point table unchanged"
         },
         {
           "id": "S4.4",
+          "feature": "F10.1",
           "action": "主站 B 断开",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceRow.Masters",
             "prop": "text",
-            "expect": "{count} 个主站"
+            "expect": "1 master connected"
           },
           "test": "TestMasterDisconnectKeepsOthers",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Master B drops abnormally: the error counter rises, master A and the rules keep running"
         }
-      ]
+      ],
+      "flowBoard": "flow-s4"
     },
     {
       "id": "S5",
@@ -2543,34 +3840,41 @@
       "steps": [
         {
           "id": "S5.1",
+          "feature": "F13.2",
           "action": "点「启动」",
           "from": "idle",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceRules.Running",
             "prop": "text",
-            "expect": "运行中 {count} 条"
+            "expect": "2 running"
           },
           "test": "TestStartRunsRules",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Port taken: failed + the reason, never listening"
         },
         {
           "id": "S5.2",
+          "feature": "F13.2",
           "action": "等 2 个周期",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "measuredAt": "realappPixel",
+            "id": "Points.Source.Rule",
             "expect": "规则",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestRuleTicksEmitSpontaneous",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "No master connected: the rules still run, only the spontaneous frames are absent"
         }
-      ]
+      ],
+      "flowBoard": "flow-s5"
     },
     {
       "id": "S6",
@@ -2580,291 +3884,328 @@
       "steps": [
         {
           "id": "S6.1",
+          "feature": "F13.1",
           "action": "数据集编辑器加 AI 块 0–5 → M_ME_NA_1",
           "from": "none",
           "to": "editing",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "DatasetEditor.Dirty",
             "expect": "未保存",
             "scope": "dataseteditor",
             "prop": "label"
           },
           "test": "TestDatasetEditorAddsBlock",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "IOA overlaps an existing block of the category: marked in place"
         },
         {
           "id": "S6.2",
+          "feature": "F13.2",
           "action": "加 DI 块 1001–1010 与「2s 翻转」规则",
           "from": "editing",
           "to": "editing",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "DatasetEditor.Rules",
             "expect": "2s 翻转",
             "scope": "dataseteditor"
           },
           "test": "TestDatasetRuleBatch",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "The same type is not contiguous: save disabled + \"1006's `M_SP_NA_1` is split from 1002–1005\""
         },
         {
           "id": "S6.3",
+          "feature": "F13.3",
           "action": "保存为「装置 A」",
           "from": "editing",
           "to": "none",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Assets.Summary",
             "prop": "text",
-            "expect": "装置 A · {categories} 类 {points} 点 · {blocks} 块 · {rules} 条规则"
+            "expect": "device A · 4 categories, 12 points · 3 blocks · 2 rules"
           },
           "test": "TestDatasetSavedToLibrary",
-          "board": "assetsa"
+          "board": "assetsa",
+          "failure": "Duplicate name: confirm overwrite or rename"
         },
         {
           "id": "S6.4",
+          "feature": "F13.4",
           "action": "新建实例拷贝「装置 A」，之后改库里的它",
           "from": "draft",
           "to": "listening",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "InstanceSettings.DatasetHint",
             "expect": "快照 · 不跟随库",
             "scope": "instancesettings"
           },
           "test": "TestDatasetCopyNotFollowed",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Cancel the re-import: the point table and values stay as they were"
         }
-      ]
+      ],
+      "flowBoard": "flow-s6"
     },
     {
       "id": "S7",
       "name": "profile reuse with conflict interception",
       "story": "US7",
+      "why": "The conflict copy is the contract: the refused port message and the updated summary are the only observable results of applying a profile.",
       "steps": [
         {
           "id": "S7.1",
+          "feature": "F14.1",
           "action": "实例设置「应用配置…」",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "InstanceSettings.ProfileFrom",
             "expect": "来自 现场 A",
             "scope": "instancesettings"
           },
           "test": "TestProfileAppliedToInstance",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Empty library: the entry is disabled + \"save a profile first\""
         },
         {
           "id": "S7.2",
+          "feature": "F14.2",
           "action": "选端口 2404 的配置给第二实例",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "FieldPort.Error",
             "expect": "2404 已被 RTU-1 占用",
             "scope": "fieldport"
           },
           "test": "TestPortConflictRejectedInline",
-          "board": "wizard2a"
+          "board": "wizard2a",
+          "failure": "The same `/dev/tty.*` serial device is refused the same way"
         },
         {
           "id": "S7.3",
+          "feature": "F14.1",
           "action": "改端口 2405 再应用",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "InstanceSettings.ProfileFrom",
             "expect": "来自 现场 A",
             "scope": "instancesettings"
           },
           "test": "TestProfileAppliedAfterPortFix",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Saving a duplicate port: the save is refused naming the conflicting instance"
         }
-      ]
+      ],
+      "flowBoard": "flow-s7"
     },
     {
       "id": "S8",
       "name": "client point table imported from the station",
       "story": "US8",
+      "why": "The imported point table is shown as text: block headings and counts are what acceptance reads, and no widget property carries that grouping.",
       "steps": [
         {
           "id": "S8.1",
+          "feature": "F5.1",
           "action": "连上被测站并总召",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Points.TypeBlock",
             "expect": "M_SP_NA_1 1001–1010",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestPointsGroupedByTypeBlock",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "No answer from the station: the panel shows its empty state and no empty point table is built"
         },
         {
           "id": "S8.2",
+          "feature": "F5.5",
           "action": "点「保存为点表」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Assets.Summary",
             "expect": "站 A · 4 类 38 点 · 6 块",
             "scope": "assets"
           },
           "test": "TestPointTableSavedFromInterrogation",
-          "board": "assetsa"
+          "board": "assetsa",
+          "failure": "0 points: the button is disabled"
         },
         {
           "id": "S8.3",
+          "feature": "F5.5",
           "action": "新建 client 实例时选该点表",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Wizard.Summary",
             "expect": "站 A · AI 12 · DI 18 · DO 8",
             "scope": "wizard"
           },
           "test": "TestWizardImportsPointTable",
-          "board": "wizard3a"
+          "board": "wizard3a",
+          "failure": "Not chosen: the panel is built dynamically from received frames"
         },
         {
           "id": "S8.4",
+          "feature": "F5.5",
           "action": "连上并总召",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Points.UnknownGroup",
             "expect": "未在点表中 2",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestPointsMarkUnknownIOA",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Missing points on the station: the row shows \"—\", the row is never deleted"
         },
         {
           "id": "S8.5",
+          "feature": "F5.5",
           "action": "导入一张格式错的 CSV",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Wizard.CsvError",
             "expect": "第 3 行：M_XX 不是 DI 的合法类型",
             "scope": "wizard"
           },
           "test": "TestCsvImportRejectsBadType",
-          "board": "wizard3a"
+          "board": "wizard3a",
+          "failure": "Interleaved type blocks: \"1006's `M_SP_NA_1` is split from 1002–1005\", the import disabled"
         }
-      ]
-    },
-    {
-      "id": "S9",
-      "name": "no instance ceiling",
-      "story": "US10",
-      "steps": [
-        {
-          "id": "S9.1",
-          "action": "已有多个实例时点「新建实例」",
-          "from": "none",
-          "to": "draft",
-          "observable": {
-            "kind": "widget",
-            "id": "Wizard.Step1.Protocol",
-            "prop": "visible",
-            "expect": true
-          },
-          "test": "TestCreateNotBlockedByCount",
-          "board": "instancesa"
-        }
-      ]
+      ],
+      "flowBoard": "flow-s8"
     },
     {
       "id": "S10",
       "name": "101 serial session against a field device",
       "story": "US11",
+      "why": "The serial parameters and the wizard subtitle are the contract for a serial session; no widget property expresses which fields appear.",
       "prototypeBoard": "wizard1a",
       "steps": [
         {
           "id": "S10.1",
+          "feature": "F1.3",
           "action": "新建实例，选 101 + 主站",
           "from": "none",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Wizard.Subtitle",
             "expect": "第 2 步，共 3 步 · 串口参数",
             "scope": "wizard"
           },
           "test": "TestWizardShowsSerialFields",
-          "board": "wizard2a"
+          "board": "wizard2-101a",
+          "failure": "No serial device found: the drop-down is empty and reads \"no serial port found; a TCP carrier is also possible\""
         },
         {
           "id": "S10.2",
+          "feature": "F1.3",
           "action": "设备选 /dev/tty.usbserial-1420",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "FieldSerial.Hint",
             "expect": "已选 · 未占用",
             "scope": "fieldserial"
           },
           "test": "TestSerialDeviceSelected",
-          "board": "wizard2a"
+          "board": "wizard2-101a",
+          "failure": "Taken by another instance: red + \"used by RTU-3\", next disabled"
         },
         {
           "id": "S10.3",
+          "feature": "F1.3",
           "action": "9600 / 8 / E / 1，非平衡，链路地址 1",
           "from": "draft",
           "to": "draft",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Wizard.Summary",
             "expect": "101 · 9600 8E1 · 非平衡 · LA 1",
             "scope": "wizard"
           },
           "test": "TestSerialSummary",
-          "board": "wizard3a"
+          "board": "wizard2-101a",
+          "failure": "An illegal combination (e.g. 0 stop bits): refused in place"
         },
         {
           "id": "S10.4",
+          "feature": "F1.3",
           "action": "保存并启动",
           "from": "draft",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "ConnectionBar.State",
             "expect": "ready",
             "scope": "connectionbar",
             "prop": "label"
           },
           "test": "TestSerialSessionReady",
-          "board": "workspacea"
+          "board": "workspace101a",
+          "failure": "The device cannot open: failed + the OS reason (busy / permission); open but unanswered: degraded \"T1 timeout · no link confirmation\""
         },
         {
           "id": "S10.5",
+          "feature": "F4.1",
           "action": "点「总召」",
           "from": "ready",
           "to": "ready",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Interrogate.State",
             "expect": "总召 · 等待 ACT_CON",
             "scope": "interrogate",
             "prop": "label"
           },
           "test": "TestSerialInterrogation",
-          "board": "workspacea"
+          "board": "workspace101a",
+          "failure": "The device answers negatively: red in the row + the reason; a checksum-error frame: the ledger marks it red and does not advance"
         }
-      ]
+      ],
+      "flowBoard": "flow-s10"
     },
     {
       "id": "S11",
@@ -2873,49 +4214,59 @@
       "steps": [
         {
           "id": "S11.1",
+          "feature": "F5.4",
           "action": "AI-1 行点「强制」填 12.5",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "measuredAt": "realappPixel",
+            "id": "Points.Source.Force",
             "expect": "强制",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestForcePinsValue",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "Out of the type's range: marked in place, not submitted"
         },
         {
           "id": "S11.2",
+          "feature": "F5.4",
           "action": "DI-1 行点「强制」选 1",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Points.DI1.Forced",
             "prop": "checked",
             "expect": true
           },
           "test": "TestForceDiBoolean",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "There is no other value, so an illegal input cannot exist"
         },
         {
           "id": "S11.3",
+          "feature": "F5.4",
           "action": "点「取消强制」",
           "from": "listening",
           "to": "listening",
           "observable": {
             "kind": "widget",
-            "id": "Points.Source",
+            "measuredAt": "realappPixel",
+            "id": "Points.Source.ForceReleased",
             "expect": "规则",
             "scope": "points",
             "prop": "label"
           },
           "test": "TestForceReleased",
-          "board": "objectsa"
+          "board": "objectsa",
+          "failure": "The rule was deleted meanwhile: the force is released and the row says the rule is gone"
         }
-      ]
+      ],
+      "flowBoard": "flow-s11"
     },
     {
       "id": "S12",
@@ -2925,132 +4276,1620 @@
       "steps": [
         {
           "id": "S12.1",
+          "feature": "F9.7",
           "action": "实例设置改数据目录",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceSettings.DataDir",
             "prop": "text",
-            "expect": "*-{id}"
+            "expect": "ends with inst-2",
+            "comparator": {
+              "kind": "suffix",
+              "value": "inst-2"
+            }
           },
           "test": "TestInstanceDirChanged",
-          "board": "instancesettingsa"
+          "board": "instancesettingsa",
+          "failure": "Unwritable directory: an error in place, the old directory kept"
         },
         {
           "id": "S12.2",
+          "feature": "F12.1",
           "action": "重启应用",
           "from": "none",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "InstanceRow.RTU2.State",
             "expect": "idle",
             "scope": "instancerow",
             "prop": "label"
           },
           "test": "TestRestartRestoresIdle",
-          "board": "instancesa"
+          "board": "instancesa",
+          "failure": "Corrupt configuration: that instance is marked unusable, the others are unaffected"
         }
-      ]
+      ],
+      "flowBoard": "flow-s12",
+      "prototypeBoard": "overviewedita"
     },
     {
       "id": "S15",
       "name": "two frames compared field by field",
-      "story": "US10",
-      "why": "S13.2 is the acceptance F3.4 writes: two frames differing only in the time tag mark only the time tag. The comparison keys a field by (layer, name, occurrence) rather than by name, because a frame repeats IOA in every group member and name alone would pair the wrong ones. A field a frame does not have is an em dash, not a difference: a shorter frame is not a different value.",
+      "story": "US2",
+      "why": "S15.2 is the acceptance F3.4 writes: two frames differing only in the time tag mark only the time tag. The comparison keys a field by (layer, name, occurrence) rather than by name, because a frame repeats IOA in every group member and name alone would pair the wrong ones. A field a frame does not have is an em dash, not a difference: a shorter frame is not a different value.",
       "steps": [
         {
           "id": "S15.1",
+          "feature": "F3.4",
           "action": "详情页点「对比…」把当前帧固定下来",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Compare.Summary",
             "prop": "label",
             "expect": "对比 2 帧"
           },
           "test": "TestComparePanelRendersTheColumns",
-          "board": "detaila"
+          "board": "detaila",
+          "failure": "No frame selected: the compare entry is disabled"
         },
         {
           "id": "S15.2",
+          "feature": "F3.4",
           "action": "再固定一帧，两帧只有时标不同",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "Compare.Field.TimeTag",
             "prop": "marked",
-            "expect": "only the time tag is marked"
+            "expect": "only the time tag is marked",
+            "comparator": {
+              "kind": "equals",
+              "value": true
+            }
           },
           "test": "TestCompareMarksOnlyTheFieldThatDiffers",
-          "board": "detaila"
+          "board": "detaila",
+          "failure": "The two frames are identical: a notice says so instead of showing no marks"
         },
         {
           "id": "S15.3",
+          "feature": "F3.4",
           "action": "固定第五帧",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "Compare.AtLimit",
             "scope": "detail",
-            "expect": "最多同时对比 4 帧"
+            "expect": "最多同时对比 4 帧",
+            "comparator": {
+              "kind": "lte",
+              "value": 4,
+              "unit": "frames"
+            }
           },
           "test": "TestCompareLimitIsFour",
-          "board": "detaila"
+          "board": "detaila",
+          "failure": "At the limit already: the same notice stays (idempotent)"
         }
-      ]
+      ],
+      "flowBoard": "flow-s15"
     },
     {
       "id": "S16",
       "name": "a block's range, its initial values and its own rule",
       "story": "US4",
-      "why": "S14.1's names survive a widening because the range is rebuilt from (name, value, quality, rule) of the addresses it still covers — a shift would move what the operator typed to addresses they never meant. S14.2 refuses a value where it is typed (F13.1's 就地红框) instead of at save: a refusal four screens later cannot be connected to a keystroke. S14.3 is the narrower batch — one block's points get a rule while the category's other block does not — and every rule carries its own point's address, or the whole batch would move the last one.",
+      "why": "S16.1's names survive a widening because the range is rebuilt from (name, value, quality, rule) of the addresses it still covers — a shift would move what the operator typed to addresses they never meant. S14.2 refuses a value where it is typed (F13.1's 就地红框) instead of at save: a refusal four screens later cannot be connected to a keystroke. S14.3 is the narrower batch — one block's points get a rule while the category's other block does not — and every rule carries its own point's address, or the whole batch would move the last one.",
       "steps": [
         {
           "id": "S16.1",
+          "feature": "F13.1",
           "action": "点块的「改块」，把范围从 1–10 改成 1–12",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "DatasetEditor.BlockRange",
             "prop": "label",
             "expect": "12 points"
           },
           "test": "TestRetypeBlockKeepsTheNamesItStillCovers",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "The widened range overlaps another block: refused in place, naming the block"
         },
         {
           "id": "S16.2",
+          "feature": "F13.1",
           "action": "在点行初值里输入类型装不下的值",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "text",
+            "measuredAt": "realappPixel",
             "id": "DatasetEditor.Initial",
             "scope": "dataset",
             "expect": "就地拒绝，原值不变"
           },
           "test": "TestInitialValueRefusedInPlace",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "A legal value: accepted and the row updates"
         },
         {
           "id": "S16.3",
+          "feature": "F13.2",
           "action": "点「本块套规则」",
           "from": "idle",
           "to": "idle",
           "observable": {
             "kind": "widget",
+            "measuredAt": "realappPixel",
             "id": "DatasetEditor.BlockRule",
             "prop": "label",
-            "expect": "this block's points carry rules, the other block's do not"
+            "expect": "this block's points carry rules, the other block's do not",
+            "comparator": {
+              "kind": "equals",
+              "value": "rule applied to this block only"
+            }
           },
           "test": "TestBlockRuleTouchesOnlyItsOwnBlock",
-          "board": "dataseteditora"
+          "board": "dataseteditora",
+          "failure": "The block is empty: the entry is disabled, there is nothing to apply to"
+        }
+      ],
+      "flowBoard": "flow-s16"
+    },
+    {
+      "id": "S17",
+      "name": "locate a frame's byte offset",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S17.1",
+          "feature": "F3.1",
+          "action": "账本里打开一帧",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "FrameDetail.LinkLayer",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestFrameDetailLinkLayer",
+          "board": "detaila",
+          "failure": "A truncated frame: a partial tree plus the first failing offset"
+        },
+        {
+          "id": "S17.2",
+          "feature": "F3.2",
+          "action": "展开 ASDU 头",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "FrameDetail.AsduHeader",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestFrameDetailAsduHeader",
+          "board": "detaila",
+          "failure": "The object count disagrees with the payload: the point where they diverge is marked"
+        },
+        {
+          "id": "S17.3",
+          "feature": "F3.3",
+          "action": "展开一个信息对象",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "FrameDetail.Object.1",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestFrameDetailObjectExpands",
+          "board": "detaila",
+          "failure": "An unknown type degrades to raw bytes, labelled unknown"
+        },
+        {
+          "id": "S17.4",
+          "feature": "F3.5",
+          "action": "把一帧的十六进制粘进随手解析",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "HexInput.Tree",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestAdHocHexDissects",
+          "board": "detaila",
+          "failure": "An odd number of hex characters: flagged in place"
+        },
+        {
+          "id": "S17.5",
+          "feature": "F3.4",
+          "action": "与原帧对比",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Compare.Field.TimeTag",
+            "prop": "marked",
+            "expect": true
+          },
+          "test": "TestCompareMarksOnlyDiff",
+          "board": "detaila",
+          "failure": "A fifth window: refused with the limit stated"
+        }
+      ],
+      "flowBoard": "flow-s17"
+    },
+    {
+      "id": "S18",
+      "name": "record and replay a session",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S18.1",
+          "feature": "F2.8",
+          "action": "录制两分钟，然后停止",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Recording.Status",
+            "prop": "text",
+            "expect": "saved: captures/session-20261210.iecs"
+          },
+          "test": "TestRecordingWritesCapture",
+          "board": "telegramsa",
+          "failure": "Disk full: recording stops with a clear message and never drops frames silently"
+        },
+        {
+          "id": "S18.2",
+          "feature": "F2.9",
+          "action": "打开录制并回放",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Replay.FrameCount",
+            "prop": "text",
+            "expect": "137 frames"
+          },
+          "test": "TestReplayFrameCountMatches",
+          "board": "filesa",
+          "note": "归属定稿（2026-12-26 第二批）：回放从账本筛选条搬到了文件屏右栏（ui/files.go#filesPanel 的「回放」卡，ObsReplayFrameCount 只在那一处渲染），所以 S18.2 挂 filesa 而不是 telegramsa。账本筛选条只留 CA / IOA / COT 快选 / 高级过滤 / 命中·账本 / 暂停·清空（S19）。S18.3（回放中命令被拒）仍在 workspacea —— 禁用的是命令屏的发送。回放不回到报文屏：想回去要单独开变更单。",
+          "failure": "An unknown file version or a truncated tail: a warning, replay up to the last complete frame"
+        },
+        {
+          "id": "S18.3",
+          "feature": "F2.9",
+          "action": "回放中点一条命令",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Command.Send",
+            "prop": "disabled",
+            "expect": true
+          },
+          "test": "TestCommandRefusedDuringReplay",
+          "board": "workspacea",
+          "failure": "Replay ends: the command controls become usable again"
+        }
+      ],
+      "flowBoard": "flow-s18"
+    },
+    {
+      "id": "S19",
+      "name": "the ledger and its filters",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S19.1",
+          "feature": "F2.1",
+          "action": "等报文进来",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.Row.1",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestLedgerAppendsRows",
+          "board": "telegramsa",
+          "failure": "An unknown type: `0xNN` in the type column and the first 8 bytes as hex"
+        },
+        {
+          "id": "S19.2",
+          "feature": "F2.3",
+          "action": "暂停后再恢复",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.PausedCounter",
+            "prop": "text",
+            "expect": "3"
+          },
+          "test": "TestPauseCountsThenInserts",
+          "board": "telegramsa",
+          "failure": "Frames arriving while paused are not lost: the counter equals the rows inserted on resume; clearing asks for confirmation"
+        },
+        {
+          "id": "S19.3",
+          "feature": "F2.4",
+          "action": "选中三行，按 hex 复制",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.Copy",
+            "prop": "text",
+            "expect": "68 01 06 00 01 00 64 01 06 00 2B 00 00 00"
+          },
+          "test": "TestCopySelectedRowsAsHex",
+          "board": "telegramsa",
+          "failure": "Empty selection copies the current row"
+        },
+        {
+          "id": "S19.4",
+          "feature": "F2.6",
+          "action": "按 CA 与 IOA 过滤",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Filter.HitCount",
+            "prop": "text",
+            "expect": "7"
+          },
+          "test": "TestFilterByCaAndIoa",
+          "board": "telegramsa",
+          "failure": "Non-numeric input: flagged, the filter is not applied"
+        },
+        {
+          "id": "S19.5",
+          "feature": "F2.7",
+          "action": "让账本超过上限",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.Dropped",
+            "prop": "text",
+            "expect": "512"
+          },
+          "test": "TestLedgerCeilingDropsOldest",
+          "board": "telegramsa",
+          "failure": "Clearing asks for confirmation"
+        },
+        {
+          "id": "S19.6",
+          "feature": "F2.1",
+          "action": "窄窗展开底部检查器条",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.Row.1",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestLedgerKeepsItsColumnsAndDropsTheInspectorWhenNarrow",
+          "board": "telegramsnarrowa",
+          "failure": "An unknown type: `0xNN` in the type column and the first 8 bytes as hex"
+        },
+        {
+          "id": "S19.7",
+          "feature": "F2.6",
+          "action": "点 COT 快选「7」（确认）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Filter.HitCount",
+            "prop": "text",
+            "expect": "3"
+          },
+          "test": "TestCotQuickPickFiltersTheLedger",
+          "board": "telegramsa",
+          "failure": "点回「全部」后命中数回到账本总数；非法输入仍走 S19.4 的拒绝分支",
+          "note": "2026-12-26 第二批补：COT 七段快选（F2.6 里 quick 的那一半）此前既没有 step 也没有 observable —— 01 的 F2.6 写着 quick and advanced，S19.4 只走了 CA/IOA 那一半。可观测量取效果而不是新造一个 id：快选与高级过滤共用同一个 filter.COT，读数就是同一条命中数 Filter.HitCount（S19.4 那条，不新增 observable、不加 Go 常量）；expect 3 是样例（10 行里 3 行 COT=7），测试由 Developer 在 05 补进 ui/s19_test.go，测试名 TestCotQuickPickFiltersTheLedger。"
+        }
+      ],
+      "flowBoard": "flow-s19"
+    },
+    {
+      "id": "S20",
+      "name": "clock sync and clock read",
+      "story": "US13",
+      "steps": [
+        {
+          "id": "S20.1",
+          "feature": "F4.3",
+          "action": "同步时钟（站端偏 3 分钟）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ClockSync.Result",
+            "prop": "text",
+            "expect": "偏差 ≤ 500 ms（实测 120 ms）",
+            "comparator": {
+              "kind": "lte",
+              "value": 500,
+              "unit": "ms"
+            }
+          },
+          "test": "TestClockSyncConverges",
+          "board": "flow-s20",
+          "failure": "The station refuses: the COT cause is shown on the result line"
+        },
+        {
+          "id": "S20.2",
+          "feature": "F4.3",
+          "action": "读取站端时钟",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "ClockRead.Result",
+            "expect": "站端 2026-12-10 18:30:00 · 偏差 120 ms",
+            "scope": "clockdrawer"
+          },
+          "test": "TestClockReadShowsDeviation",
+          "board": "flow-s20",
+          "failure": "A timeout is stated; the UI never locks"
+        }
+      ],
+      "flowBoard": "flow-s20"
+    },
+    {
+      "id": "S21",
+      "name": "counters, parameters, monitoring telegram, manual hex",
+      "story": "US13",
+      "steps": [
+        {
+          "id": "S21.1",
+          "feature": "F4.7",
+          "action": "请求电度量（QCC 冻结）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Counters.Summary",
+            "prop": "text",
+            "expect": "3 points · match each frame",
+            "comparator": {
+              "kind": "count",
+              "value": 3
+            }
+          },
+          "test": "TestCounterInterrogationSums",
+          "board": "objectsa",
+          "failure": "Negative confirmation or invalid QCC: the cause is stated"
+        },
+        {
+          "id": "S21.2",
+          "feature": "F4.8",
+          "action": "写参数阈值后读回",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Params.Readback",
+            "prop": "text",
+            "expect": "threshold = 12.5"
+          },
+          "test": "TestParameterWriteReadBack",
+          "board": "objectsa",
+          "failure": "A non-parameter object is refused with the reason"
+        },
+        {
+          "id": "S21.3",
+          "feature": "F4.8",
+          "action": "激活参数集（P_AC）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Params.ActivateResult",
+            "prop": "text",
+            "expect": "activated · ACT_CON"
+          },
+          "test": "TestParameterActivation",
+          "board": "objectsa",
+          "failure": "Timeout or negative confirmation: stated, never locked"
+        },
+        {
+          "id": "S21.4",
+          "feature": "F4.9",
+          "action": "反向发一条监控报文",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "ReverseSend.Detail",
+            "expect": "M_SP_TA_1 · IOA 1001 · COT spontaneous · value 1",
+            "scope": "telegrams"
+          },
+          "test": "TestReverseMonitoringSend",
+          "board": "objectsa",
+          "failure": "A type that cannot travel in this direction is refused in place"
+        },
+        {
+          "id": "S21.5",
+          "feature": "F4.11",
+          "action": "粘贴一帧 hex 并发送",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.LastRow",
+            "expect": "68 01 06 00 01 00 2D 01 06 00",
+            "scope": "telegrams"
+          },
+          "test": "TestManualHexByteExact",
+          "board": "objectsa",
+          "failure": "Invalid hex: refused with the failing offset named"
+        }
+      ],
+      "flowBoard": "flow-s21"
+    },
+    {
+      "id": "S22",
+      "name": "link/application parameters and saved sets",
+      "story": "US14",
+      "steps": [
+        {
+          "id": "S22.1",
+          "feature": "F1.4",
+          "action": "把 K 设为 0 并提交",
+          "from": "draft",
+          "to": "draft",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Params.K",
+            "prop": "error",
+            "expect": "K 必须大于 0"
+          },
+          "test": "TestParamKZeroRefused",
+          "board": "instancesettingsa",
+          "failure": "T0 > T1 or an out-of-range field size: same refusal"
+        },
+        {
+          "id": "S22.2",
+          "feature": "F1.4",
+          "action": "改 COT 尺寸后发帧",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.LastLength",
+            "prop": "text",
+            "expect": "23 bytes"
+          },
+          "test": "TestCotSizeChangesFrameLength",
+          "board": "telegramsa",
+          "failure": "An illegal COT size: refused in place, the old value kept"
+        },
+        {
+          "id": "S22.3",
+          "feature": "F1.5",
+          "action": "存名为参数集并重启应用",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "ProfileLib.Entry",
+            "expect": "现场 A · 已保存",
+            "scope": "profiles"
+          },
+          "test": "TestProfileSetSurvivesRestart",
+          "board": "instancesettingsa",
+          "failure": "Same-name save asks for confirmation before overwriting"
+        },
+        {
+          "id": "S22.4",
+          "feature": "F1.5",
+          "action": "删除正在使用的参数集",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ProfileLib.Delete",
+            "prop": "disabled",
+            "expect": true
+          },
+          "test": "TestDeletingActiveSetRefused",
+          "board": "instancesettingsa",
+          "failure": "A corrupt entry is marked unusable without breaking the others"
+        }
+      ],
+      "flowBoard": "flow-s22"
+    },
+    {
+      "id": "S23",
+      "name": "104 TLS and automatic reconnect",
+      "story": "US14",
+      "steps": [
+        {
+          "id": "S23.1",
+          "feature": "F1.2",
+          "action": "TLS 校验开启，连自签证书端点",
+          "from": "none",
+          "to": "failed",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ConnectionBar.CertError",
+            "prop": "text",
+            "expect": "证书不受信任: self-signed"
+          },
+          "test": "TestSelfSignedCertRefused",
+          "board": "workspacea",
+          "failure": "Handshake timeout / expired cert / SNI mismatch: the reason is named per cause"
+        },
+        {
+          "id": "S23.2",
+          "feature": "F1.2",
+          "action": "关闭校验后连接",
+          "from": "none",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ConnectionBar.State",
+            "prop": "label",
+            "expect": "ready"
+          },
+          "test": "TestTlsVerifyOffConnects",
+          "board": "workspacea",
+          "failure": "N/A (server-side TLS and mTLS stay designed, not implemented)"
+        },
+        {
+          "id": "S23.3",
+          "feature": "F1.7",
+          "action": "断开链路（自动重连开）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Points.ObjectCount",
+            "prop": "text",
+            "expect": "38 objects · no duplicates"
+          },
+          "test": "TestAutoReconnectRestoresSession",
+          "board": "workspacea",
+          "failure": "Switch off: it stays closed. Server-side TLS and mTLS remain designed, not implemented"
+        }
+      ],
+      "flowBoard": "flow-s23"
+    },
+    {
+      "id": "S24",
+      "name": "directory, download, upload",
+      "story": "US15",
+      "steps": [
+        {
+          "id": "S24.1",
+          "feature": "F6.1",
+          "action": "读取目录",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Files.Entry.1",
+            "prop": "text",
+            "expect": "firmware.bin · 2097152"
+          },
+          "test": "TestDirectoryReadListsEntries",
+          "board": "filesa",
+          "failure": "Empty directory: NO_DATA is stated. Unsupported / timeout / negative confirmation: stated per cause"
+        },
+        {
+          "id": "S24.2",
+          "feature": "F6.2",
+          "action": "下载一个 2MB 文件",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Files.Checksum",
+            "prop": "text",
+            "expect": "match",
+            "comparator": {
+              "kind": "equals",
+              "value": "station checksum"
+            }
+          },
+          "test": "TestDownloadChecksumMatches",
+          "board": "filesa",
+          "failure": "Checksum failure: explicit, retryable. Link drop / disk full: transfer stops, memory does not grow with file size"
+        },
+        {
+          "id": "S24.3",
+          "feature": "F6.3",
+          "action": "上传一个被站端拒绝的文件",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Files.UploadResult",
+            "prop": "text",
+            "expect": "拒绝: F_LS_NA_1 cause 44"
+          },
+          "test": "TestUploadRefusalShowsCause",
+          "board": "filesa",
+          "failure": "Station storage full: stated, not silently truncated"
+        },
+        {
+          "id": "S24.4",
+          "feature": "F6.3",
+          "action": "再次上传，成功",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Files.Entry.New",
+            "prop": "text",
+            "expect": "firmware.bin · 2097152"
+          },
+          "test": "TestUploadVisibleInDirectory",
+          "board": "filesa",
+          "failure": "Link drop mid-transfer: the partial segment state is shown, resumable by retry"
+        }
+      ],
+      "flowBoard": "flow-s24"
+    },
+    {
+      "id": "S25",
+      "name": "redundancy switchover",
+      "story": "US15",
+      "steps": [
+        {
+          "id": "S25.1",
+          "feature": "F7.1",
+          "action": "拉掉主用平面",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Redundancy.Active",
+            "prop": "text",
+            "expect": "standby · active plane dropped · 4.2 s"
+          },
+          "test": "TestStandbyTakesOver",
+          "board": "overviewa",
+          "failure": "Repeated flapping: at most three switches per minute"
+        },
+        {
+          "id": "S25.2",
+          "feature": "F7.1",
+          "action": "两平面皆断",
+          "from": "listening",
+          "to": "failed",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "Redundancy.Overall",
+            "expect": "双平面不可用",
+            "scope": "overview"
+          },
+          "test": "TestBothPlanesDownFails",
+          "board": "overviewa",
+          "failure": "Recovery of either plane resumes the session without reconfiguring"
+        }
+      ],
+      "flowBoard": "flow-s25",
+      "prototypeBoard": "flow-s25"
+    },
+    {
+      "id": "S26",
+      "name": "a declarative plan runs and locates the failure",
+      "story": "US16",
+      "steps": [
+        {
+          "id": "S26.1",
+          "feature": "F8.1",
+          "action": "运行语法错误计划",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "PlanRun.SyntaxError",
+            "prop": "text",
+            "expect": "step 2 (line 4): unknown step type \"connnect\""
+          },
+          "test": "TestPlanSyntaxErrorBeforeRun",
+          "board": "flow-s26",
+          "failure": "An unknown step type is refused by name"
+        },
+        {
+          "id": "S26.2",
+          "feature": "F8.1",
+          "action": "运行断言失败的计划",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "PlanRun.FailedStep",
+            "prop": "text",
+            "expect": "expected 12.5 · actual 12.4"
+          },
+          "test": "TestPlanStopsAtFailedAssertion",
+          "board": "flow-s26",
+          "failure": "The run continues only when the operator chooses to",
+          "why": "[CLI 报告行（无窗口面，以报告 Detail 为据）] 计划运行是 CLI 面：失败步的 expected/actual 在报告行上，窗口只显示步骤状态字"
+        },
+        {
+          "id": "S26.3",
+          "feature": "F8.2",
+          "action": "命令行运行全通过计划",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "PlanRun.ExitCode",
+            "prop": "text",
+            "expect": "0"
+          },
+          "test": "TestPlanCliExitZero",
+          "board": "flow-s26",
+          "failure": "`-l` / `-s` / `-o` log flags accepted; `-o` replays a saved log"
+        },
+        {
+          "id": "S26.4",
+          "feature": "F8.2",
+          "action": "命令行带坏参数运行",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "PlanRun.ExitCode",
+            "prop": "text",
+            "expect": "2"
+          },
+          "test": "TestPlanCliBadArgsExit2",
+          "board": "flow-s26",
+          "failure": "A failed assertion from the CLI is exit code 1, never 0"
+        }
+      ],
+      "flowBoard": "flow-s26"
+    },
+    {
+      "id": "S27",
+      "name": "unattended master patrol",
+      "story": "US16",
+      "steps": [
+        {
+          "id": "S27.1",
+          "feature": "F10.2",
+          "action": "巡检一轮（总召+读+可选命令）",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Patrol.FailureLog",
+            "prop": "text",
+            "expect": "2 steps deviated"
+          },
+          "test": "TestPatrolLogsOnlyFailures",
+          "board": "overviewa",
+          "failure": "A stop request finishes the current step before exiting"
+        },
+        {
+          "id": "S27.2",
+          "feature": "F10.2",
+          "action": "巡检中站端重启",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Patrol.State",
+            "prop": "text",
+            "expect": "running · cycle 5"
+          },
+          "test": "TestPatrolReconnectsAfterRestart",
+          "board": "overviewa",
+          "failure": "Reconnect must not double-register objects or counters"
+        }
+      ],
+      "flowBoard": "flow-s27",
+      "prototypeBoard": "flow-s27"
+    },
+    {
+      "id": "S28",
+      "name": "agent goes connect then await then command, no window",
+      "story": "US17",
+      "steps": [
+        {
+          "id": "S28.1",
+          "feature": "F11.12",
+          "action": "用错误 token 连 agent 端点",
+          "from": "none",
+          "to": "none",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "AgentEndpoint.Status",
+            "prop": "text",
+            "expect": "401"
+          },
+          "test": "TestWrongToken401NoToolRuns",
+          "board": "settingsagenta",
+          "failure": "A missing token behaves identically"
+        },
+        {
+          "id": "S28.2",
+          "feature": "F11.13",
+          "action": "在设置里打开 agent 开关",
+          "from": "idle",
+          "to": "listening",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "AgentSwitch.Status",
+            "expect": "listening · 127.0.0.1:7700",
+            "scope": "agentswitch"
+          },
+          "test": "TestAgentSwitchStartsOwnWorkspace",
+          "board": "settingsagenta",
+          "failure": "Port 7700 taken: the status row says so, no random port is substituted; an unwritable token file: it does not start and says why"
+        },
+        {
+          "id": "S28.3",
+          "feature": "F11.13",
+          "action": "agent 自建实例连接并 await ready",
+          "from": "none",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "AgentWorkspace.LedgerRows",
+            "prop": "text",
+            "expect": "agent 42 · window 0"
+          },
+          "test": "TestAgentLedgerFillsWindowUnchanged",
+          "board": "settingsagenta",
+          "failure": "Two agents awaiting different instances resolve independently"
+        },
+        {
+          "id": "S28.4",
+          "feature": "F11.13",
+          "action": "agent 发命令并读结果",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "AgentWorkspace.Result",
+            "prop": "text",
+            "expect": "ACT_CON positive · COT 7"
+          },
+          "test": "TestAgentCommandResultLine",
+          "board": "settingsagenta",
+          "failure": "Non-loopback bind without TLS: startup refused (TLS/mTLS designed, not implemented)"
+        }
+      ],
+      "flowBoard": "flow-s28"
+    },
+    {
+      "id": "S29",
+      "name": "language, global settings, application log",
+      "story": "US18",
+      "steps": [
+        {
+          "id": "S29.1",
+          "feature": "F9.5",
+          "action": "切换语言为 English",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Language",
+            "prop": "text",
+            "expect": "English"
+          },
+          "test": "TestLanguageSwitchNoResidue",
+          "board": "settingsa",
+          "failure": "A missing translation key fails the build instead of rendering the key name"
+        },
+        {
+          "id": "S29.2",
+          "feature": "F9.6",
+          "action": "设主站上限 4，第 5 个主站连入",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "Settings.MastersCeiling",
+            "expect": "拒绝: 上限 4",
+            "scope": "settings"
+          },
+          "test": "TestFifthMasterRefusedAtCeiling",
+          "board": "settingsa",
+          "failure": "An unwritable data root: error in place, the old value kept"
+        },
+        {
+          "id": "S29.3",
+          "feature": "F9.6",
+          "action": "改数据根目录",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "Settings.DataRoot.Notice",
+            "expect": "仅新实例生效",
+            "scope": "settings"
+          },
+          "test": "TestDataRootAffectsNewOnly",
+          "board": "settingsa",
+          "failure": "A corrupt settings file: defaults restored and said so"
+        },
+        {
+          "id": "S29.4",
+          "feature": "F9.8",
+          "action": "触发一次协议错误",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "AppLog.LastError",
+            "prop": "text",
+            "expect": "protocol error: COT 47 undefined IOA"
+          },
+          "test": "TestProtocolErrorInAppLog",
+          "board": "settingsa",
+          "failure": "An unwritable log directory: the app runs anyway and says so in settings"
+        },
+        {
+          "id": "S29.5",
+          "feature": "F9.8",
+          "action": "填满日志到大小上限",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.LogRotated",
+            "prop": "text",
+            "expect": "rotated · kept 5"
+          },
+          "test": "TestLogRotationKeepsBoundedFiles",
+          "board": "settingsa",
+          "failure": "Log directory unwritable: the app runs anyway and says so in settings"
+        }
+      ],
+      "flowBoard": "flow-s29"
+    },
+    {
+      "id": "S30",
+      "name": "row fields, change highlighting, CSV export, type mapping",
+      "story": "US12",
+      "steps": [
+        {
+          "id": "S30.1",
+          "feature": "F2.2",
+          "action": "显示一条未知类型 ID 的帧",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Ledger.Row.Type",
+            "prop": "text",
+            "expect": "0x2A"
+          },
+          "test": "TestUnknownTypeRowShowsHexId",
+          "board": "telegramsa",
+          "failure": "A truncated frame: red with a length-mismatch note"
+        },
+        {
+          "id": "S30.2",
+          "feature": "F5.2",
+          "action": "同值发送十次",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Points.Row.ChangeCount",
+            "prop": "text",
+            "expect": "10"
+          },
+          "test": "TestSameValueTenTimesCount10",
+          "board": "objectsa",
+          "failure": "An identical repeat only increments the count"
+        },
+        {
+          "id": "S30.3",
+          "feature": "F5.3",
+          "action": "导出三行点表为 CSV",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Points.Export",
+            "prop": "text",
+            "expect": "4 lines"
+          },
+          "test": "TestCsvExportFourLines",
+          "board": "objectsa",
+          "failure": "An empty table writes only the header"
+        },
+        {
+          "id": "S30.4",
+          "feature": "F5.3",
+          "action": "导出到不可写目标",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Points.Export",
+            "prop": "error",
+            "expect": "error: target not writable"
+          },
+          "test": "TestCsvExportUnwritableExplicit",
+          "board": "objectsa",
+          "failure": "The existing file is left untouched and the error names the path"
+        },
+        {
+          "id": "S30.5",
+          "feature": "F13.6",
+          "action": "在 AI 块里用了 M_SP_NA_1",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "DatasetEditor.TypeError",
+            "prop": "text",
+            "expect": "合法类型: M_ME_NA_1, M_ME_NB_1, M_ME_NC_1, M_ME_TF_1"
+          },
+          "test": "TestIllegalTypeForCategoryRefused",
+          "board": "dataseteditora",
+          "failure": "An IOA beyond the instance's IOA width: refused in place; a missing category is not an error"
+        },
+        {
+          "id": "S30.6",
+          "feature": "F13.6",
+          "action": "AI 7 改回 M_ME_NA_1 致交错",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "text",
+            "measuredAt": "realappPixel",
+            "id": "DatasetEditor.Contiguity",
+            "expect": "IOA 7 断裂",
+            "scope": "dataseteditor"
+          },
+          "test": "TestInterleavedTypeSaveRefused",
+          "board": "dataseteditora",
+          "failure": "DI 1001 and AI 1001 together: allowed (different categories may share an IOA)"
+        }
+      ],
+      "flowBoard": "flow-s30"
+    },
+    {
+      "id": "S31",
+      "name": "shell frame: topbar, toolbar, status bar",
+      "story": "US1",
+      "why": "主体框架五个共享区（顶栏 / 工具条 / 侧栏 / 工作区 / 状态栏）里，这一条只管「框」上的入口与只读条；侧栏在 S14，设置窗在 S32。",
+      "flowBoard": "flow-s31",
+      "steps": [
+        {
+          "id": "S31.1",
+          "feature": "F9.1",
+          "action": "点顶栏右侧的主题钮（app.theme）",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "App.Theme",
+            "prop": "state",
+            "expect": "dark"
+          },
+          "test": "TestTopbarThemeTogglesMode",
+          "board": "workspacea",
+          "failure": "已是最深一格：再点回到浅色；主题是已提交的值，不动设置窗里的草稿"
+        },
+        {
+          "id": "S31.2",
+          "feature": "F9.1",
+          "action": "点顶栏的帮助钮（app.help）",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "App.Notice",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestTopbarHelpSaysManualPending",
+          "board": "instancesa",
+          "failure": "手册还没有：说一句「手册还没写；每个面板的说明就在面板上。」，不弹空窗、不打空链"
+        },
+        {
+          "id": "S31.3",
+          "feature": "F9.1",
+          "action": "点面包屑里的实例名（app.breadcrumb 的第一段）",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Instances.Header",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestBreadcrumbReturnsToInstanceList",
+          "board": "workspacea",
+          "failure": "本来就在列表屏：面包屑是静态文字，不是按钮，点了什么也不发生"
+        },
+        {
+          "id": "S31.4",
+          "feature": "F9.1",
+          "action": "侧栏里换选另一条连接",
+          "from": "ready",
+          "to": "ready",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "App.Breadcrumb.Tail",
+            "prop": "text",
+            "expect": "主站 2"
+          },
+          "test": "TestBreadcrumbTailFollowsChosenConn",
+          "board": "workspacea",
+          "failure": "客户端实例没有连接子行：尾节点说的是当前面板名，不跟着变"
+        },
+        {
+          "id": "S31.5",
+          "feature": "F9.2",
+          "action": "只用 Tab 走完整个窗口",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Status.Bar",
+            "prop": "focused",
+            "expect": false
+          },
+          "test": "TestStatusBarTakesNoFocus",
+          "board": "workspacea",
+          "failure": "状态栏里出现可聚焦的控件：它是只读的一行，不放按钮（骨架 §2 D 区）"
+        },
+        {
+          "id": "S31.6",
+          "feature": "F9.3",
+          "action": "把窗口拉到最小 1080×720",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "App.Help",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestTopbarIconsSurviveMinimumWidth",
+          "board": "workspacemina",
+          "failure": "再窄也不隐藏：三个图标钮都是 NoShrink，让位的是面包屑后的空白（B-5）"
+        },
+        {
+          "id": "S31.7",
+          "feature": "F9.1",
+          "action": "点工具条段选旁的「更多」（没有自己段选的面板入口）",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Toolbar.More",
+            "prop": "open",
+            "expect": true
+          },
+          "test": "TestToolbarMoreOpensPaneMenu",
+          "board": "workspacea",
+          "failure": "窄窗下溢出按钮已经开着：两个浮层不并存，先关前者（S14.14）"
+        },
+        {
+          "id": "S31.8",
+          "feature": "F9.9",
+          "action": "Tab 到顶栏的图标钮区",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "App.Settings",
+            "prop": "focused",
+            "expect": true
+          },
+          "test": "TestTabOrderReachesTopbarSettings",
+          "board": "workspacea",
+          "failure": "顺序是主题 → 帮助 → 设置：跳过的那个就是键盘到不了的（F9.9 阅读顺序）"
+        }
+      ]
+    },
+    {
+      "id": "S32",
+      "name": "settings window: open, navigate, commit",
+      "story": "US18",
+      "why": "S29 管设置窗里的语义（语言、上限、数据根、日志）；这一条管这扇窗自己的交互：怎么开、导航怎么切页、页头、步进器、键盘顺序、Esc/取消/保存、以及关窗后主窗不变。",
+      "flowBoard": "flow-s32",
+      "steps": [
+        {
+          "id": "S32.1",
+          "feature": "F9.6",
+          "action": "点顶栏的设置钮（app.settings）",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Window",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSettingsOpensFromTopbar",
+          "board": "settingsa",
+          "failure": "已经开着时再点：只有一扇设置窗，不复制第二扇"
+        },
+        {
+          "id": "S32.2",
+          "feature": "F9.6",
+          "action": "刚打开时看导航选中项",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Nav.Network",
+            "prop": "selected",
+            "expect": true
+          },
+          "test": "TestSettingsOpensOnNetworkPage",
+          "board": "settingsa",
+          "failure": "上次停在别的页：打开仍落「网络」，不记上次页（骨架 §5.1）"
+        },
+        {
+          "id": "S32.3",
+          "feature": "F9.6",
+          "action": "看每个页面的页标题与一句话说明",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Page.Title",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSettingsPageCarriesTitleAndSub",
+          "board": "settingsa",
+          "failure": "五页各有一句自己的：缺一句就是 7-1 的回归（内容列不能从组卡直接开始）"
+        },
+        {
+          "id": "S32.4",
+          "feature": "F9.6",
+          "action": "点导航第 4 项「外观与语言」",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Page",
+            "prop": "value",
+            "expect": "appearance"
+          },
+          "test": "TestSettingsNavSwitchesPage",
+          "board": "settingsappearancea",
+          "failure": "切页保留未保存的草稿：切回来还在（草稿是这扇窗自己的，不是每页重建）"
+        },
+        {
+          "id": "S32.5",
+          "feature": "F9.6",
+          "action": "在「网络」页点主站上限步进器的「−」",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.MasterCeiling",
+            "prop": "value",
+            "expect": "15"
+          },
+          "test": "TestSettingsStepperStepsAndClamps",
+          "board": "settingsa",
+          "failure": "到 1 再按「−」不动、到 64 再按「+」不动：1–64 是控件的边界，越界值打不进去（7-6）"
+        },
+        {
+          "id": "S32.6",
+          "feature": "F9.9",
+          "action": "只用 Tab 从导航走到底栏",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "by": "name",
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Foot",
+            "prop": "focused",
+            "expect": true
+          },
+          "test": "TestSettingsTabOrderReachesFooter",
+          "board": "settingsa",
+          "failure": "正文控件按行序进入，底栏最后；被跳过的那一个就是键盘到不了的（F9.9）"
+        },
+        {
+          "id": "S32.7",
+          "feature": "F1.4",
+          "action": "改一个字段后按 Esc",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Window",
+            "prop": "visible",
+            "expect": false
+          },
+          "test": "TestSettingsEscDiscardsDraft",
+          "board": "settingsa",
+          "failure": "输入法组字中按 Esc：只取消组字，窗还开着；组字取消后再按 Esc 才关窗"
+        },
+        {
+          "id": "S32.8",
+          "feature": "F1.4",
+          "action": "改一个字段后点底栏的「取消」",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Window",
+            "prop": "visible",
+            "expect": false
+          },
+          "test": "TestSettingsCancelDiscardsDraft",
+          "board": "settingsa",
+          "failure": "取消后重开：字段回到提交时的值，草稿一个字都不留",
+          "note": "口径确认（2026-12-26）：按钮没有可读的 pressed 状态（AccessInfo 只有 Checked/Focused/Disabled 等，没有 pressed），所以可观测量取效果——窗关、草稿丢弃。取消与 Esc 同一条路（settings_state.go closeSettingsWindow），与 S32.7 同形。"
+        },
+        {
+          "id": "S32.9",
+          "feature": "F1.4",
+          "action": "改一个字段后点底栏的「保存」",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Window",
+            "prop": "visible",
+            "expect": false
+          },
+          "test": "TestSettingsSaveCommitsDraft",
+          "board": "settingsa",
+          "failure": "写盘失败：窗不关，底栏就地一句原因（S32.10）",
+          "note": "口径确认（2026-12-26）：保存的可见结果是提交并关窗（saveSettingsWindow 尾部 setSettingsOpen(false)）；提交的值由测试断言（draft → global）。Settings.Foot 是这次按下的那个按钮，读法 = 它的可访问名（保存），不挂 Description。"
+        },
+        {
+          "id": "S32.10",
+          "feature": "F9.6",
+          "action": "保存被拒（设置文件写不进去）",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Footer.Error",
+            "prop": "visible",
+            "expect": true
+          },
+          "test": "TestSettingsSaveRefusalStaysInPlace",
+          "board": "settingsa",
+          "failure": "旧的设置值保留，不写成半截文件；窗口不关，指针还停在那两个按钮上"
+        },
+        {
+          "id": "S32.11",
+          "feature": "F9.6",
+          "action": "关掉设置窗",
+          "from": "idle",
+          "to": "idle",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "ViewSegment.Selected",
+            "prop": "value",
+            "expect": "commands"
+          },
+          "test": "TestSettingsCloseKeepsMainView",
+          "board": "workspacea",
+          "failure": "主窗停在原视图与原实例：关一扇窗不改另一扇窗选中的行"
+        },
+        {
+          "id": "S32.12",
+          "feature": "F9.6",
+          "action": "设置窗开着时从主窗顶栏切主题",
+          "from": "listening",
+          "to": "listening",
+          "observable": {
+            "kind": "widget",
+            "measuredAt": "realappPixel",
+            "id": "Settings.Theme",
+            "prop": "state",
+            "expect": "dark"
+          },
+          "test": "TestSettingsWindowSharesThemeWithMain",
+          "board": "settingsappearancea",
+          "failure": "跟随系统时：框架随系统、内容随 Dark 镜像同帧（F9.6 真机双窗为硬门，单窗 Tester 不算）"
         }
       ]
     }
@@ -3064,6 +5903,42 @@
     ]
   },
   "stateMatrix": [
+    {
+      "screen": "instances",
+      "state": "default",
+      "board": "instancesa"
+    },
+    {
+      "screen": "workspace",
+      "state": "default",
+      "board": "workspacea"
+    },
+    {
+      "screen": "points",
+      "state": "default",
+      "board": "objectsa"
+    },
+    {
+      "screen": "dataset-editor",
+      "state": "default",
+      "board": "dataseteditora"
+    },
+    {
+      "screen": "assets",
+      "state": "default",
+      "board": "assetsa"
+    },
+    {
+      "screen": "states",
+      "state": "default",
+      "board": "objectsa",
+      "why": "由对象页（objectsa）与 SendStates 说明板覆盖，不单独出状态屏板"
+    },
+    {
+      "screen": "commands",
+      "state": "default",
+      "board": "workspacea"
+    },
     {
       "screen": "instances",
       "state": "idle",
@@ -3092,6 +5967,12 @@
       "why": "上限提示是新建入口的行内说明"
     },
     {
+      "screen": "sidebar",
+      "state": "empty",
+      "board": null,
+      "why": "由空态文案承担：S14.21 的 Sidebar.Empty 就是这一行（侧栏还没有任何实例），不单独出图；与 instances/empty 不是一回事，那一行说的是实例屏"
+    },
+    {
       "screen": "wizard",
       "state": "default",
       "board": "wizard1a"
@@ -3099,7 +5980,7 @@
     {
       "screen": "wizard",
       "state": "error",
-      "board": "wizard1a"
+      "board": "wizardfailurea"
     },
     {
       "screen": "workspace",
@@ -3202,92 +6083,87 @@
     {
       "screen": "states",
       "state": "listening",
-      "board": "objectsa"
+      "board": "objectsa",
+      "why": "由对象页（objectsa）与 SendStates 说明板覆盖，不单独出状态屏板"
     },
     {
       "screen": "states",
       "state": "failed",
-      "board": "objectsa"
+      "board": "objectsa",
+      "why": "由对象页（objectsa）与 SendStates 说明板覆盖，不单独出状态屏板"
     },
     {
-      "screen": "instances",
-      "state": "dark",
-      "board": "instancesa"
+      "screen": "detail",
+      "state": "default",
+      "board": "detaila"
+    },
+    {
+      "screen": "agent-dialog",
+      "state": "default",
+      "board": "settingsagenta"
     },
     {
       "screen": "workspace",
-      "state": "dark",
-      "board": "workspacea"
+      "state": "min-1080x720",
+      "board": "workspacemina"
     },
     {
-      "screen": "points",
-      "state": "dark",
-      "board": "objectsa"
+      "screen": "sidebar",
+      "state": "hover-actions",
+      "board": "workspacea",
+      "why": "行上悬停时动作才显形：画板画的就是悬停态（.row-act 的 opacity 由 CSS 给），S14.1/14.3 两条读它"
     },
     {
-      "screen": "commands",
-      "state": "dark",
-      "board": "workspacea"
+      "screen": "sidebar",
+      "state": "at-ceiling",
+      "why": "到顶的说明是「实例」行的行内文字 + `+` 的禁用，不单独出图；S14.34 读 ActionNewInstance 的 disabled"
     },
     {
-      "screen": "detail",
-      "state": "default",
-      "board": "detaila"
+      "screen": "sidebar",
+      "state": "renaming",
+      "why": "行内改名框是就地一格（S14.23–14.29），只有一行的差异，不单独出图"
     },
     {
-      "screen": "detail",
-      "state": "dark",
-      "board": "detaila"
-    },
-    {
-      "screen": "assets",
-      "state": "dark",
-      "board": "assetsa"
-    },
-    {
-      "screen": "dataset-editor",
-      "state": "dark",
-      "board": "dataseteditora"
-    },
-    {
-      "screen": "instance-settings",
-      "state": "dark",
-      "board": "instancesettingsa"
+      "screen": "sidebar",
+      "state": "assets-entry",
+      "board": "workspacea",
+      "why": "侧栏脚的 list.assets 行（margin-top:auto），S14.32 读它开了资产库"
     },
     {
       "screen": "settings",
-      "state": "dark",
-      "board": "settingsa"
+      "state": "draft-dirty",
+      "why": "有未保存改动：底栏「保存」可点、Esc/取消丢弃。一个字之差，不单独出图；S32.7–32.9 三条读它"
     },
     {
       "screen": "settings",
-      "state": "appearance-dark",
-      "board": "settingsappearancea"
+      "state": "save-refused",
+      "why": "写盘失败：底栏就地一行原因，窗不关（S32.10）"
     },
     {
       "screen": "settings",
-      "state": "data-dark",
-      "board": "settingsdataa"
+      "state": "nav-hover",
+      "why": "导航项悬停只换底块不加粗；选中项只有主色文字、无底块（7-4），颜色规则在 tokens，不单独出图"
     },
     {
-      "screen": "settings",
-      "state": "agent-dark",
-      "board": "settingsagenta"
+      "screen": "shell",
+      "state": "toolbar-overflow",
+      "board": "workspacemina",
+      "why": "宽 <1180 时右半四动作收进 toolbar.overflow（S14.14），画板 Workspace-Min-1080-A 是它的样子"
     },
     {
-      "screen": "settings",
-      "state": "records-dark",
-      "board": "settingsrecordsa"
+      "screen": "telegramsa",
+      "state": "empty-ledger",
+      "why": "0 行：表头贴筛选条（3-2 的实现 bug），中间栏与右栏各一句空态（3-3 的空态重复待收口）。不单独出图；"
     },
     {
-      "screen": "agent-dialog",
-      "state": "default",
-      "board": "settingsagenta"
+      "screen": "objectsa",
+      "state": "no-selection",
+      "why": "4-6：未选中行时右栏只放「导出 / 保存点表」两钮；选中行才有检查器（Inspector.SelectedPoint…）。两个分支实现都有，缺的是夹具的选中帧，不单独出图"
     },
     {
-      "screen": "agent-dialog",
-      "state": "dark",
-      "board": "settingsagenta"
+      "screen": "filesa",
+      "state": "transfer-failed",
+      "why": "6-6：一条失败传输（对端无响应 · 段 3 重传超时）+ 「当前失败」卡的重试入口；夹具缺口，不单独出图"
     }
   ],
   "contrast": {
@@ -3405,33 +6281,354 @@
     "E-17",
     "E-18",
     "E-19",
-    "E-20"
+    "E-20",
+    "E-21"
   ],
   "why": {
     "tokens": "取自已批准画布 board.css 的 .light/.dark 两块；改值先改画布，再改这里，再 emit。",
     "geometry": "画布固定值加实现自定值（表头 28 为 E-3）；只收整数。",
-    "baseline": "none：项目自有 token，不引用 M3/HIG 或其他设计系统。",
+    "baseline": "iecscope-instrument：S2（2026-12-25）owner 选定方向 A（仪表台）的项目自有设计系统，不套 M3/HIG；参照见 reference。",
     "canvas": "一个项目一份画布：light/dark 只放实现元素，flow 页只放标注（导航图、故事板、图例），交互板同在这份画布里。",
     "annotation": "ann / ann-line / ann-bg 是标注层专用，不进 Go、不进 ui/；06 的 V14 扫到 ui/ 出现 ann* 即红。",
     "stories": "只登记 US-ID，正文在 docs/product/feature-breakdown.md 的 1.1；一条 flow 只挂一条 story。",
     "features": "本片范围的功能点；每个都有板或 noDesign 理由，MCP 那批是机器接口因此没有界面。",
-    "flows": "照抄 01 的 S1–S12 与 46 步；每步的 observable.id 就是实现里的 i18n 符号，06 会去 ui/ 里找它。",
-    "stateMatrix": "只登记有独立画面的状态；就地红框、行内文案这类写 why，不铺图。"
+    "flows": "对应 01 的 29 条场景 / 123 步；每步的 observable.id 就是实现里的 i18n 符号，06 会去 ui/ 里找它。",
+    "stateMatrix": "只登记有独立画面的状态；就地红框、行内文案这类写 why，不铺图。",
+    "themes": "亮暗只验收亮色（用户 2026-12-10 决定）：除 Workspace-Dark 外各板只声明 light，暗色由 Palettes-A 色板承载；同板双主题需要在该板文件里真的画出 .dark 渲染，未做。",
+    "boardFeatures": "板的 features = 在该屏上发生的步骤所用的功能（由 steps[].feature 并集而来，2026-12-10）；不是「这个屏属于哪个 F」。",
+    "reference": "S2 三方向整屏渲染由 owner 选定 A；reference 记选定方向、渲染、平台约定与同类真实产品，07 逐屏并排比对时以它为准。"
   },
   "observables": [
     {
       "id": "Settings.Foot",
       "kind": "widget",
-      "desc": "设置窗口底栏的「保存」按钮；点它才提交改动（F1.4 applied on commit）",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗口底栏的「保存」按钮：点它才提交改动（F1.4 applied on commit）。按可访问名读（按钮的 Label 就是它的 Name），不挂 Description。",
       "scope": "settings",
-      "prop": "pressed"
+      "prop": "label",
+      "by": "name",
+      "text": "保存（i18n ActionSaveSettings）"
     },
     {
       "id": "Settings.Discard",
       "kind": "widget",
-      "desc": "设置窗口底栏的「取消」按钮；点它丢弃本次未提交的改动",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗口底栏的「取消」按钮：点它丢弃本次未提交的改动。按可访问名读，不挂 Description。",
       "scope": "settings",
-      "prop": "pressed"
+      "prop": "label",
+      "by": "name",
+      "text": "取消（i18n ActionCancel）"
+    },
+    {
+      "id": "Settings.Window",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗自己（独立窗口；Tester 里是同一内容的 DialogBase）",
+      "scope": "settings",
+      "prop": "visible"
+    },
+    {
+      "id": "Settings.Nav.Network",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗导航第 1 项「网络」（其余四项同式：Settings.Nav.Data/Records/Appearance/Agent）",
+      "scope": "settings",
+      "prop": "selected"
+    },
+    {
+      "id": "Settings.Page",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗当前页的内容根，value 是页 id（network/data/records/appearance/agent）",
+      "scope": "settings",
+      "prop": "value"
+    },
+    {
+      "id": "Settings.Page.Title",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗页标题（骨架 §5.1 的 pane-h；7-1 缺失项）",
+      "scope": "settings",
+      "prop": "visible",
+      "note": "挂在标题那一行（u.Text + Description）。整块（标题 + 一句话说明）不成节点：MyGo 的 Column 不进可访问树，所以 id 落在这一行上，S32.3 读它在场 + 两行文案在场。口径确认：就这样，不改整块命名。"
+    },
+    {
+      "id": "Settings.MasterCeiling",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "网络页的主站上限步进器（值 + −/+ 两钮）",
+      "scope": "settings",
+      "prop": "value"
+    },
+    {
+      "id": "Settings.Footer.Error",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "底栏就地那句拒绝原因（写盘失败或校验不过）",
+      "scope": "settings",
+      "prop": "visible"
+    },
+    {
+      "id": "Settings.Theme",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "设置窗自己的主题镜像；与主窗同源（F9.6 真机双窗为硬门）",
+      "scope": "settings",
+      "prop": "state"
+    },
+    {
+      "id": "App.Theme",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "顶栏的主题钮（app.theme）",
+      "scope": "topbar",
+      "prop": "state"
+    },
+    {
+      "id": "App.Help",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "顶栏的帮助钮（app.help）",
+      "scope": "topbar",
+      "prop": "visible"
+    },
+    {
+      "id": "App.Settings",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "顶栏的设置钮（app.settings）：打开设置窗",
+      "scope": "topbar",
+      "prop": "visible"
+    },
+    {
+      "id": "App.Notice",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "一行提示（帮助的「手册还没写」与各处 a.notice）落的那一行",
+      "scope": "app",
+      "prop": "visible"
+    },
+    {
+      "id": "App.Breadcrumb.Tail",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "面包屑第二个节点：当前实例所选的连接",
+      "scope": "topbar",
+      "prop": "text"
+    },
+    {
+      "id": "Toolbar.More",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "工具条段选旁的「更多」面板入口",
+      "scope": "toolbar",
+      "prop": "open"
+    },
+    {
+      "id": "Status.Bar",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "状态栏（只读，不含按钮，Tab 不停）",
+      "scope": "statusbar",
+      "prop": "focused"
+    },
+    {
+      "id": "SidebarConn.Menu",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "连接行的菜单（右键与「更多」同一个）",
+      "scope": "sidebar",
+      "prop": "open"
+    },
+    {
+      "id": "Instances.Header",
+      "kind": "widget",
+      "measuredAt": "realappPixel",
+      "desc": "实例列表屏的页头（面包屑点实例名回到这里）",
+      "scope": "instances",
+      "prop": "visible"
+    },
+    {
+      "id": "Slice01.Metric.Contrast.Text",
+      "kind": "metric",
+      "measuredAt": "realappPixel",
+      "desc": "本片四屏的正文与次级文字对比度：沿用 contrast.pairs 的 4.5 门槛（on-surface / on-surface-var 对 surface 与 bg）。按 A 色板算得最差 6.47:1（暗色 on-surface-var #aeb9be on select #143543），亮色最差 6.59:1（#475258 on warn-container #ffe6b5），余量 ≥1.97",
+      "scope": "objects",
+      "prop": "contrast",
+      "metric": "contrastRatio",
+      "selector": "objects.points.row.cells",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": ">=",
+        "threshold": 4.5,
+        "unit": "ratio"
+      }
+    },
+    {
+      "id": "Slice01.Metric.DeltaE.StrokeRole",
+      "kind": "metric",
+      "measuredAt": "realappPixel",
+      "desc": "卡片壳 outline-var #c6d0d5 与行分隔 hair #dbe3e8 在 1x 下可区分：ΔE76 按 token 算 6.95（亮）/ 6.70（暗 #3a444a vs #2b353b），按截图像素算 7.06（截图色偏后 hair 落在 #dce3e7）；门槛 6 取这套色板可区分性的下限，余量 ≥0.70",
+      "scope": "objects",
+      "prop": "deltaE",
+      "metric": "deltaE76",
+      "selector": "objects.card.shell|objects.card.hairline",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": ">=",
+        "threshold": 6,
+        "unit": "deltaE"
+      }
+    },
+    {
+      "id": "Slice01.Metric.PointerTarget.Control",
+      "kind": "metric",
+      "measuredAt": "realappPixel",
+      "desc": "指针命中区下限（macOS 指针规范 28pt）：连接屏工具条上的文字/图标按钮 btnHeight 30、段控 segHeight 28，最小 28 正好在门槛上；44pt 是 iOS 触控值，契约 geometry 控件档为 22/26/28/30，写 44 会让四屏第一天全 fail。selector 只取工具条上的文字/图标按钮与段控，行内 22/26 紧凑档不计",
+      "scope": "connect",
+      "prop": "hitHeight",
+      "selector": "toolbar.buttons",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": ">=",
+        "threshold": 28,
+        "unit": "pt"
+      }
+    },
+    {
+      "id": "Slice01.Metric.PointerTarget.Row",
+      "kind": "metric",
+      "measuredAt": "realappPixel",
+      "desc": "对象点表行的指针命中区下限 24pt：点表行按列表行档 rowHeight=30 绘制（token-mapping §1.2 实例行 / 点表行），实测 30，余量 6；24 是 geometry.tableRowHeight 的下限",
+      "scope": "objects",
+      "prop": "hitHeight",
+      "selector": "objects.points.row",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": ">=",
+        "threshold": 24,
+        "unit": "pt"
+      }
+    },
+    {
+      "id": "Slice01.Compare.TopbarHeight",
+      "kind": "compare",
+      "measuredAt": "realappPixel",
+      "desc": "工作区顶栏高度对 geometry.topbarHeight=44；A 渲染与实现（ui/comp_surface.go#topbarBand）均 44，|Δ|=0",
+      "scope": "dashboard",
+      "prop": "height",
+      "selector": "workspace.topbar",
+      "compareTo": "contract://geometry.topbarHeight.value",
+      "authority": "design",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "tolerance": 1,
+        "unit": "pt"
+      }
+    },
+    {
+      "id": "Slice01.Compare.BtnHeight",
+      "kind": "compare",
+      "measuredAt": "realappPixel",
+      "desc": "连接屏工具条的文字/图标按钮高度对 geometry.btnHeight=30（ui/parts.go#toolbarButton 30）；段控 seg.view 28 另有 segHeight，不在本 selector 内",
+      "scope": "connect",
+      "prop": "height",
+      "selector": "toolbar.buttons",
+      "compareTo": "contract://geometry.btnHeight.value",
+      "authority": "design",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "tolerance": 1,
+        "unit": "pt"
+      }
+    },
+    {
+      "id": "Slice01.Compare.TableRowHeight",
+      "kind": "compare",
+      "measuredAt": "realappPixel",
+      "desc": "对象点表行高对 geometry.rowHeight=30（点表行按列表行档绘制：ui/panels.go#objectRow → selectRow rowHeight 30，A 渲染 30）；tableRowHeight=24 是账本 / 目录 / 数据集等 table.row 的档，不用于点表",
+      "scope": "objects",
+      "prop": "height",
+      "selector": "objects.points.row",
+      "compareTo": "contract://geometry.rowHeight.value",
+      "authority": "design",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "tolerance": 1,
+        "unit": "pt"
+      }
+    },
+    {
+      "id": "Slice01.Derived.TypeSteps",
+      "kind": "derived",
+      "measuredAt": "realappPixel",
+      "desc": "对象屏字阶档数 ≤4：只取 typography 已登记档，不许逐屏新造档。A 实现下为 2 档：data 12（点表单元格）、hint 11（时标小数行 / 详情标签 / 尾部提示）",
+      "scope": "objects",
+      "prop": "fontSize",
+      "agg": "distinct",
+      "selectors": [
+        "objects.points.row.cells",
+        "objects.detail.labels",
+        "objects.tail.hint"
+      ],
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": "<=",
+        "threshold": 4
+      }
+    },
+    {
+      "id": "Slice01.Derived.SpacingSteps",
+      "kind": "derived",
+      "measuredAt": "realappPixel",
+      "desc": "对象屏纵向间距唯一值 ≤5：gapY 取相邻盒之间的纵向空隙，贴边的行记 0，组间距与组内间距计入同一个 unique 集合；A 实现下为 2 个（0 点表行相邻 / 8 详情读数行 Column gap）",
+      "scope": "objects",
+      "prop": "gapY",
+      "agg": "distinct",
+      "selectors": [
+        "objects.card.rows",
+        "objects.detail.rows",
+        "objects.toolbar.gaps"
+      ],
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": "<=",
+        "threshold": 5
+      }
+    },
+    {
+      "id": "Slice01.Derived.AlignLines",
+      "kind": "derived",
+      "measuredAt": "realappPixel",
+      "desc": "对象屏左对齐线 ≤3 条：leftEdge 取元素盒左边 x（不含内距）；A 布局下为 2 条（点表列与卡片头同列 ≈464，检查器列 ≈1040）",
+      "scope": "objects",
+      "prop": "leftEdge",
+      "agg": "distinct",
+      "selectors": [
+        "objects.points.row",
+        "objects.detail.rows",
+        "objects.card.header"
+      ],
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": "<=",
+        "threshold": 3
+      }
+    },
+    {
+      "id": "Slice01.Metric.Registry.RowAndType",
+      "kind": "metric",
+      "measuredAt": "realappPixel",
+      "desc": "对象屏量到的盒高与字号落在契约登记集合内：盒高集合取 geometry 高度取值（去重 18 / 22 / 24 / 26 / 28 / 30 / 36 / 38 / 40 / 42 / 44 / 52，其中 paneTitleHeight 36 为卡片标题带），字号取 typography 六档（17 / 15 / 14 / 12.5 / 12 / 11）；集合外取值个数 == 0，非 0 即 fail。selector 取有固定盒高的区域加详情标签文字（objects.card.header 即 paneTitleBand 36），详情读数行高度随字号自适应、不作盒高抽样",
+      "scope": "objects",
+      "prop": "offRegistry",
+      "selector": "objects.points.row|objects.card.header|objects.toolbar|objects.detail.labels",
+      "capture": "cap-1440x900-2x",
+      "expect": {
+        "op": "==",
+        "threshold": 0,
+        "unit": "count"
+      }
     }
   ],
   "chrome": [
@@ -3447,7 +6644,7 @@
         "app.help",
         "app.settings"
       ],
-      "note": "通栏全宽；红绿灯嵌在最左，品牌紧随"
+      "note": "通栏全宽；红绿灯留白归系统，品牌紧随"
     },
     {
       "id": "toolbar",
@@ -3460,6 +6657,7 @@
         "action.clockSync",
         "action.record",
         "action.disconnect",
+        "toolbar.overflow",
         "view.overviews",
         "view.telegrams",
         "view.objects",
@@ -3477,7 +6675,8 @@
         "list.root",
         "list.new",
         "list.instance",
-        "list.connection"
+        "list.connection",
+        "list.assets"
       ],
       "note": "位于顶栏之下，不占顶栏横向"
     },
@@ -3485,12 +6684,15 @@
       "id": "workspace",
       "name": "工作区",
       "size": 0,
-      "shared": false,
+      "shared": true,
       "owns": [
+        "pane.view",
+        "pane.detail",
+        "pane.inspector",
         "pane.resident",
-        "pane.view"
+        "action.instanceSettings"
       ],
-      "note": "弹性，只换内容不改骨架",
+      "note": "弹性；详情 / 检查器 / 常驻区都在工作区内，pane.resident 只在命令视图",
       "elastic": true
     },
     {
@@ -3499,7 +6701,7 @@
       "size": 28,
       "shared": true,
       "owns": [],
-      "note": "只读，不放按钮"
+      "note": "只读，不放按钮；单行不折行"
     }
   ],
   "views": [
@@ -3521,14 +6723,19 @@
       "why": "溢出按钮是容器不是视图，归 B 工具栏"
     },
     {
-      "when": "width < 1280",
+      "when": "width < 1440",
       "do": "对象视图的右侧详情条改成行内展开",
-      "why": "工作区优先"
+      "why": "工作区优先；1280–1439 常驻 388 会把点表挤出卡外（B-3 方案A）"
     },
     {
-      "when": "height < 780",
-      "do": "状态栏折成单行省略",
-      "why": "min 高 720 起就触发；5 个计数最长一行约 420px"
+      "when": "width < 900",
+      "do": "状态栏计数从右往左省略",
+      "why": "5 个计数最长一行约 420px；状态栏永远单行，不折行"
+    },
+    {
+      "when": "width < 1280",
+      "do": "报文视图的右侧检查器改底部展开条（默认收起一行，展开最高 40% 窗口高）",
+      "why": "账本全高优先；与对象视图 1440 断点不同（报文视图独立保留 1280）"
     }
   ],
   "components": {
@@ -3537,33 +6744,74 @@
       "padX": 12,
       "radius": 6,
       "screens": 20,
-      "cls": ".btn / .btn.on"
-    },
-    "button.small": {
-      "height": 26,
-      "padX": 10,
-      "radius": 6,
-      "screens": 6,
-      "cls": ".btn.sm"
+      "cls": ".btn / .btn.on",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "impl": "ui/parts.go#primaryBtn",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ],
+      "note": "标准档 T1：所有实底/描边文本按钮一档 30（对齐 canvas ui.css「文本按钮只有一档 .btn 高 30」）"
     },
     "button.text": {
-      "height": 24,
+      "height": 26,
       "padX": 8,
       "radius": 6,
       "screens": 8,
-      "cls": ".linkbtn"
+      "cls": ".linkbtn",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "impl": "ui/parts.go#linkBtn",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ],
+      "note": "行内文字链钮从 24 收到 26（紧凑档 T2）；不是 30 —— 它长在行里，和 22 的图标钮同一行。impl 口径（2026-12-26 收口，解掉「契约写 26 却指 30 的 helper」那条矛盾）：这个组件的 impl 是 ui/parts.go#linkBtn —— Height(linkBtnHeight)=26 / PaddingX(8) / Radius(btnRadius)=6，由 Developer 在 05 新建。ui/parts.go#btn 产的是 30/12/6（T1），那是 button.primary 那一档，不是这里；geometry.linkBtnHeight 目前零调用，它唯一该出现的调用点就是 linkBtn。画布 .linkbtn 长在 5 块板上（DatasetEditor-A / InstanceSettings-A / OverviewEdit-A / Wizard3-A / Spec-Answering）。"
     },
     "button.icon": {
-      "height": 28,
+      "height": 30,
       "padX": 0,
-      "radius": 6,
+      "radius": 8,
       "screens": 20,
-      "cls": ".icon/.act/.more",
+      "cls": ".icon / .more",
       "variants": {
-        ".icon": 28,
-        ".act": 26,
-        ".more": 26
-      }
+        ".icon": 30,
+        ".more": 30,
+        ".tb": 26
+      },
+      "note": "chrome 图标钮 30（顶栏 .icon、工具条 .more）；面板头 .tb 走紧凑档 26（geometry.iconBtnHeight），不再叫「豁免」而是第二档",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "impl": "ui/parts.go#toolbarButton",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ]
     },
     "field.row": {
       "height": 0,
@@ -3571,14 +6819,38 @@
       "radius": 0,
       "screens": 5,
       "cls": ".fld",
-      "elastic": true
+      "elastic": true,
+      "custom": true,
+      "why": "板上的 .fld 行是 label/value 双列字段，16px 内边距与 MyGo Form 的 label/描述布局不同",
+      "reconcile": "mygo-components Containers/Form：原生 Form 只带 Label/Description/Error，不控制这里的双列行高与对齐",
+      "states": [
+        "default",
+        "focused",
+        "error"
+      ],
+      "impl": "ui/detail.go#fieldRow",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "table.row": {
       "height": 24,
       "padX": 8,
       "radius": 0,
       "screens": 5,
-      "cls": "tbody td"
+      "cls": "tbody td",
+      "custom": true,
+      "why": "24px 数据行由 Row 组装；MyGo Table 只用于两处数据表（assets/panels），其余表为 24px 行",
+      "reconcile": "mygo-components Collections/Table：Table 的行高与列头样式由框架控制，与板上的 24px 行不一致",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ],
+      "impl": "ui/commands.go#residentRow",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "chip.status": {
       "height": 18,
@@ -3590,14 +6862,39 @@
         ".stt": 18,
         ".pill": 20,
         ".chip": 18
-      }
+      },
+      "custom": true,
+      "why": "状态胶囊含前置状态点与 18px/20px 两档；MyGo Badge 只有文字底色",
+      "reconcile": "mygo-components Status/Badge：Badge 不承载 dot 与两档高度，按 mygo-components 对账保留自造",
+      "states": [
+        "default",
+        "ok",
+        "warn",
+        "err"
+      ],
+      "impl": "ui/chip.go#statusChip",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "tag.rule": {
       "height": 16,
       "padX": 6,
       "radius": 999,
       "screens": 3,
-      "cls": ".rtag"
+      "cls": ".rtag",
+      "custom": true,
+      "why": "规则/暂停/强制 三种语义色标签，16px 细档，Badge 无此语义色变体",
+      "reconcile": "mygo-components Status/Badge：Badge 只表达计数或短文本，无 rule/paused/forced 语义色",
+      "states": [
+        "rule",
+        "paused",
+        "forced"
+      ],
+      "impl": "ui/datasets.go#datasetRulePanel",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "card.group": {
       "height": 0,
@@ -3605,14 +6902,36 @@
       "radius": 12,
       "screens": 5,
       "cls": ".grp",
-      "elastic": true
+      "elastic": true,
+      "stack": {
+        "widget": "ui.Column"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/overview.go#overviewCard",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "row.list": {
       "height": 30,
       "padX": 8,
       "radius": 0,
       "screens": 8,
-      "cls": "rowHeight（实例卡/资产行/命令结果）"
+      "cls": "rowHeight（实例卡/资产行/命令结果）",
+      "custom": true,
+      "why": "30px 列表行是板上的统一行高，页面用 Row 组装；MyGo List 自带虚拟化与行样式不同",
+      "reconcile": "mygo-components Collections/List：List 行高与绘制归框架，板上的 30px 行由 Row 承载",
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ],
+      "impl": "ui/instances.go#instancesTable",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "seg.view": {
       "height": 28,
@@ -3624,28 +6943,337 @@
         "padding": 3,
         "gap": 2,
         "radius": 10
-      }
+      },
+      "stack": {
+        "widget": "ui.SegmentedBase"
+      },
+      "states": [
+        "default",
+        "selected",
+        "focus"
+      ],
+      "impl": "ui/parts.go#segmentedKey",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "table.head": {
       "height": 28,
       "padX": 8,
       "radius": 0,
       "screens": 5,
-      "cls": "thead th"
+      "cls": "thead th",
+      "custom": true,
+      "why": "28px 表头行与 MyGo Table 自带表头样式不同",
+      "reconcile": "mygo-components Collections/Table：Table 自带表头高度/样式，无法复现板上的 28px 行",
+      "states": [
+        "default"
+      ],
+      "impl": "ui/assets.go#assetsTable",
+      "tests": [
+        "TestContractGeometry"
+      ]
     },
     "filter.bar": {
       "height": 42,
       "padX": 14,
       "radius": 0,
       "screens": 2,
-      "cls": ".filterbar"
+      "cls": ".filterbar",
+      "custom": true,
+      "why": "账本 42px 过滤条（CA/IOA 输入 + 计数）是页面专属组合",
+      "reconcile": "mygo-components Text input/Search field：单字段搜索框不等于这组 CA/IOA/计数三件",
+      "states": [
+        "default",
+        "open"
+      ],
+      "impl": "ui/filterbar.go#filterbar",
+      "tests": [
+        "TestContractGeometry"
+      ]
+    },
+    "card.surface": {
+      "height": 0,
+      "padX": 16,
+      "radius": 12,
+      "screens": 8,
+      "cls": ".grp / .card",
+      "elastic": true,
+      "note": "卡片的填充/描边/圆角收在组件层（surfaceCard, paneCard, dialogPanel）；页面只给宽度、内距和间距",
+      "stack": {
+        "widget": "ui.Column"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#surfaceCard",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "pane.body": {
+      "height": 0,
+      "padX": 0,
+      "radius": 0,
+      "screens": 9,
+      "cls": ".workspace / .pane",
+      "elastic": true,
+      "note": "满高的面板列（panel fill + 可选 height:100%）；页面的 Grow/Basis/MinHeight 是它自己的网格",
+      "stack": {
+        "widget": "ui.Column"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#paneBody",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "band.filter": {
+      "height": 42,
+      "padX": 14,
+      "radius": 0,
+      "screens": 5,
+      "cls": ".filterbar / .strip",
+      "note": "filterHeight 的铬带：filterBand 沉底、hintBand 无底、stripBand 40、statusBandRow 28、topbarBand 44",
+      "stack": {
+        "widget": "ui.Row"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#filterBand",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "band.head": {
+      "height": 28,
+      "padX": 8,
+      "radius": 0,
+      "screens": 5,
+      "cls": "thead th",
+      "note": "表头带（headerHeight 沉底行）；与 table.head 同一几何，落在 comp_surface 的构造器上",
+      "stack": {
+        "widget": "ui.Row"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_surface.go#headBand",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "field.input": {
+      "height": 28,
+      "padX": 0,
+      "radius": 0,
+      "screens": 12,
+      "cls": ".fld input",
+      "note": "输入框 28（fieldInput/compactInput 26）；32 的值盒 boxedInput、30 的卡片输入 cardInput",
+      "stack": {
+        "widget": "ui.TextInput"
+      },
+      "states": [
+        "default",
+        "focused",
+        "error"
+      ],
+      "impl": "ui/comp_row.go#fieldInput",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "row.form": {
+      "height": 30,
+      "padX": 0,
+      "radius": 0,
+      "screens": 9,
+      "cls": ".fld row",
+      "note": "30px 表单行（fieldHeight）；同级还有 listRow 30 / tableRow 24 / captionLine 22 / noteLine 26",
+      "stack": {
+        "widget": "ui.Row"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_row.go#formRow",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "row.side": {
+      "height": 30,
+      "padX": 8,
+      "radius": 8,
+      "screens": 4,
+      "cls": ".side-item / .conn-row",
+      "note": "侧栏行：rowHeight + fieldRadius + 8 内距 + 选择态着色；hoverActions 是它 hover 时露出的 46px 动作条",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "selected"
+      ],
+      "impl": "ui/comp_row.go#sideRow",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "menu.panel": {
+      "height": 0,
+      "padX": 4,
+      "radius": 8,
+      "screens": 3,
+      "cls": ".menu",
+      "elastic": true,
+      "note": "无外观菜单弹层：三个菜单（实例/连接/视图切换）共用，最小宽 196",
+      "stack": {
+        "widget": "ui.MenuBase"
+      },
+      "states": [
+        "default"
+      ],
+      "impl": "ui/comp_menu.go#menuPanelStyle",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "menu.item": {
+      "height": 26,
+      "padX": 10,
+      "radius": 6,
+      "screens": 3,
+      "cls": ".mi",
+      "note": "菜单项：26 高（MinHeight），危险项换危险墨色",
+      "stack": {
+        "widget": "ui.MenuParts"
+      },
+      "states": [
+        "default",
+        "hover",
+        "focus"
+      ],
+      "impl": "ui/comp_menu.go#menuItemOf",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentBoundary"
+      ]
+    },
+    "button.row": {
+      "height": 22,
+      "padX": 0,
+      "radius": 4,
+      "screens": 8,
+      "cls": ".ra / .ra.danger / .add",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "danger-hover",
+        "disabled",
+        "focus"
+      ],
+      "note": "行内档 T3：30px 的侧栏行放两个 22 图标钮（2×22+1 间隙）；Alma 的行内删除钮同为 22。危险项平时中性色，只有自身 hover 转红",
+      "impl": "ui/parts.go#sideAction",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ]
+    },
+    "button.fold": {
+      "height": 26,
+      "padX": 8,
+      "radius": 6,
+      "screens": 4,
+      "cls": ".fold",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "focus",
+        "disabled"
+      ],
+      "note": "「展开其余 N 个连接…」整行按钮：高走紧凑档 26、左内缩 20 与子行对齐（data-when=\"masters>3\"）",
+      "impl": "ui/parts.go#foldBtn",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ]
+    },
+    "button.danger": {
+      "height": 30,
+      "padX": 16,
+      "radius": 6,
+      "screens": 3,
+      "cls": ".btn.err",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "disabled",
+        "focus"
+      ],
+      "note": "危险文本钮从 28 归到标准档 30：对话框里「删除」与「取消」同高（Alma mgBtn 只有一个高度）",
+      "impl": "ui/parts.go#dangerBtn",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ]
+    },
+    "button.seg": {
+      "height": 28,
+      "padX": 12,
+      "radius": 8,
+      "screens": 6,
+      "cls": ".segbtn",
+      "stack": {
+        "widget": "ui.ButtonBase"
+      },
+      "states": [
+        "default",
+        "hover",
+        "selected",
+        "focus",
+        "disabled"
+      ],
+      "track": {
+        "padding": 3,
+        "gap": 2,
+        "radius": 10
+      },
+      "note": "两段/三段开关里的段钮（合-分、开-关、重放-跳过、主题、语言）：走 seg.view 的 28 几何，不占 30/26/22 三档",
+      "impl": "ui/parts.go#segPairBtn",
+      "tests": [
+        "TestContractGeometry",
+        "TestComponentGeometryMatchesContract"
+      ]
     }
   },
   "viewNotes": {
     "overviews": {
       "name": "概览",
       "order": 1,
-      "default": false,
+      "default": true,
       "resident": null,
       "content": "只读档案卡 + 修改入口"
     },
@@ -3654,7 +7282,7 @@
       "order": 2,
       "default": false,
       "resident": null,
-      "content": "账本表 + 过滤条 + 详情抽屉"
+      "content": "账本表 + 过滤条（CA / IOA 输入框、COT 七段、高级过滤、命中/账本、暂停/清空）+ 检查器"
     },
     "objects": {
       "name": "对象",
@@ -3666,7 +7294,7 @@
     "commands": {
       "name": "命令",
       "order": 4,
-      "default": true,
+      "default": false,
       "resident": "telegrams",
       "content": "命令表单 + 十六进制预览 + 执行"
     },
@@ -3675,7 +7303,7 @@
       "order": 5,
       "default": false,
       "resident": null,
-      "content": "目录表 + 上传"
+      "content": "文件传输卡（传输表单 + 目录表 + 底条）+ 传输参数卡 + 当前失败卡 + 回放卡"
     }
   },
   "stackProfile": "project:docs/design/stack-mygo.md"

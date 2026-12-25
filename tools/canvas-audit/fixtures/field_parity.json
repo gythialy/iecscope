@@ -1,0 +1,207 @@
+{
+  "fixtures": [
+    {
+      "name": "本片全一致，片外板只有 extra → exit 0，deferred 为空",
+      "scope": ["objectsa", "workspacea"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Workspace-A.dc.html", "role": "screen", "fields": ["会话状态", "时标源"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "workspacea", "workspace": ["会话状态", "时标源"] },
+        { "panel": "overviewa", "workspace": ["对象地址", "对象描述", "事务"] }
+      ],
+      "expect": {
+        "exit": 0,
+        "errors": [],
+        "deferred": [],
+        "agree": ["objectsa", "workspacea", "overviewa"]
+      }
+    },
+    {
+      "name": "片外板缺字段 → exit 0，deferred 多一行 kind:missing",
+      "scope": ["objectsa", "workspacea"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Workspace-A.dc.html", "role": "screen", "fields": ["会话状态", "时标源"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "workspacea", "workspace": ["会话状态", "时标源"] },
+        { "panel": "overviewa", "workspace": ["对象地址"] }
+      ],
+      "expect": {
+        "exit": 0,
+        "errors": [],
+        "deferred": [{ "panel": "overviewa", "kind": "missing", "field": "对象描述" }],
+        "agree": ["objectsa", "workspacea"]
+      }
+    },
+    {
+      "name": "本片板缺字段 → 非 0，不写 deferred",
+      "scope": ["objectsa", "workspacea"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Workspace-A.dc.html", "role": "screen", "fields": ["会话状态", "时标源"] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址"] },
+        { "panel": "workspacea", "workspace": ["会话状态", "时标源"] }
+      ],
+      "expect": {
+        "exit": 1,
+        "errors": [],
+        "deferred": [],
+        "agree": ["workspacea"]
+      }
+    },
+    {
+      "name": "dump 少一块 scope 板 → 非 0，scope-uncovered",
+      "scope": ["objectsa", "workspacea"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Workspace-A.dc.html", "role": "screen", "fields": ["会话状态", "时标源"] }
+      ],
+      "panels": [{ "panel": "objectsa", "workspace": ["对象地址", "对象描述"] }],
+      "expect": {
+        "exit": 1,
+        "errors": [{ "panel": "workspacea", "error": "scope-uncovered" }],
+        "deferred": [],
+        "agree": ["objectsa"]
+      }
+    },
+    {
+      "name": "dump 多出未登记的 panel → 非 0，panel-unclassified",
+      "scope": ["objectsa"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": ["对象地址"] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "mysterya", "workspace": ["对象地址"] }
+      ],
+      "expect": {
+        "exit": 1,
+        "errors": [{ "panel": "mysterya", "error": "panel-unclassified" }],
+        "deferred": [],
+        "agree": ["objectsa"]
+      }
+    },
+    {
+      "name": "片外板 board 文件缺失 → 非 0，不当作片外欠账",
+      "scope": ["objectsa"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": ["对象地址"], "omitFile": true }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "overviewa", "workspace": ["对象地址"] }
+      ],
+      "expect": {
+        "exit": 1,
+        "errors": [{ "panel": "overviewa", "error": "board file missing" }],
+        "deferred": [],
+        "agree": ["objectsa"]
+      }
+    },
+    {
+      "name": "片外板契约漂移 → exit 0，deferred 一行 kind:drift",
+      "scope": ["objectsa"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        {
+          "file": "Overview-A.dc.html",
+          "role": "screen",
+          "fields": ["对象地址", "对象描述"],
+          "contractFields": ["对象地址", "事务"]
+        }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "overviewa", "workspace": ["对象地址", "对象描述"] }
+      ],
+      "expect": {
+        "exit": 0,
+        "errors": [],
+        "deferred": [{ "panel": "overviewa", "kind": "drift" }],
+        "agree": ["objectsa"]
+      }
+    },
+    {
+      "name": "本片板契约漂移 → 非 0",
+      "scope": ["objectsa"],
+      "boards": [
+        {
+          "file": "Objects-A.dc.html",
+          "role": "screen",
+          "fields": ["对象地址", "对象描述"],
+          "contractFields": ["对象地址", "事务"]
+        }
+      ],
+      "panels": [{ "panel": "objectsa", "workspace": ["对象地址", "对象描述"] }],
+      "expect": {
+        "exit": 1,
+        "errors": [],
+        "deferred": [],
+        "agree": []
+      }
+    },
+    {
+      "name": "片外板字段为空 → 非 0",
+      "scope": ["objectsa"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": [] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "overviewa", "workspace": ["对象地址", "对象描述"] }
+      ],
+      "expect": {
+        "exit": 1,
+        "errors": [{ "panel": "overviewa", "error": "board fields empty" }],
+        "deferred": [],
+        "agree": ["objectsa"]
+      }
+    },
+    {
+      "name": "片外名单未冻结 → 非 0，deferred-unfrozen",
+      "scope": ["objectsa"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "overviewa", "workspace": ["对象地址", "对象描述"] }
+      ],
+      "deferred": { "state": "draft" },
+      "expect": {
+        "exit": 1,
+        "stderrContains": "deferred-unfrozen"
+      }
+    },
+    {
+      "name": "片外名单文件缺失 → 非 0",
+      "scope": ["objectsa"],
+      "boards": [
+        { "file": "Objects-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] },
+        { "file": "Overview-A.dc.html", "role": "screen", "fields": ["对象地址", "对象描述"] }
+      ],
+      "panels": [
+        { "panel": "objectsa", "workspace": ["对象地址", "对象描述"] },
+        { "panel": "overviewa", "workspace": ["对象地址", "对象描述"] }
+      ],
+      "deferred": { "omit": true },
+      "expect": {
+        "exit": 1,
+        "stderrContains": "deferred list missing"
+      }
+    }
+  ]
+}

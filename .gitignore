@@ -21,3 +21,10 @@ coverage.html
 .vscode/
 *.swp
 .alma-snapshots
+
+# the screenshot tool's default output
+/screenshots
+
+# Python bytecode (tools/realapp probes)
+__pycache__/
+*.pyc

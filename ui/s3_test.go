@@ -156,6 +156,7 @@ func TestCommandDrawerPrefills(t *testing.T) {
 		t.Fatalf("open the command panel: %v", err)
 	}
 	tt.Frame()
+	tt.Frame()
 	// The form's IOA field holds it: a text field's text is its accessibility
 	// value, not one of the frame's plain texts.
 	if !formHasIOA(tt, ioa) {
@@ -184,7 +185,7 @@ func TestSelectThenExecuteGated(t *testing.T) {
 	// Before the select, execute is dead: the two halves are a gate, not a
 	// preference.
 	exec := i18n.T(i18n.Default, i18n.CommandExecute)
-	info, ok := access(t, tt, exec)
+	info, ok := accessByName(tt, exec)
 	if !ok {
 		t.Fatalf("%s is not in the drawer:\n%s", exec, strings.Join(tt.Texts(), "\n"))
 	}
@@ -346,4 +347,223 @@ func valueOf(t *testing.T, sess *session.Session, ioa uint32) string {
 		}
 	}
 	return ""
+}
+
+// TestCommandGatesWhenNotReady is the F4.5 readiness gate driven through
+// the real controls (Planner stage 2/5): with no Ready link, 选择 and 执行
+// are disabled on both the panel and the drawer, and clicking 选择 opens
+// nothing. Once Ready they enable.
+func TestCommandGatesWhenNotReady(t *testing.T) {
+	// Not ready: a fresh window whose link never connected.
+	app, _ := ledgerApp(t, 64)
+	edit(app, func() { app.lang.Set(i18n.ZH) })
+	tt := settle(t, app, app.View)
+	edit(app, func() { app.panel.Set(panelCommands) })
+	frame(app, tt)
+	frame(app, tt)
+	frame(app, tt)
+	for _, name := range []string{i18n.T(i18n.Default, i18n.CommandSelect), i18n.T(i18n.Default, i18n.CommandExecute)} {
+		info, ok := accessByName(tt, name)
+		if !ok {
+			t.Fatalf("no control named %q:\n%s", name, strings.Join(tt.Texts(), "\n"))
+		}
+		if !info.Disabled {
+			t.Fatalf("%q is enabled while the link is not Ready", name)
+		}
+	}
+	// Clicking 选择 must not open the drawer.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.CommandSelect)); err == nil {
+		if _, ok := accessByDescription(t, tt, ObsCommandDrawer); ok {
+			t.Fatal("the drawer opened from a not-ready select press")
+		}
+	}
+	// Ready: the s3 connected window enables both (执行 stays gated on the
+	// selection itself, so assert 选择 enabled and 执行 disabled-until-chosen).
+	ready, rtt := s3Ready(t)
+	edit(ready, func() {
+		ready.lang.Set(i18n.ZH)
+		ready.panel.Set(panelCommands)
+	})
+	frame(ready, rtt)
+	sel, ok := accessByName(rtt, i18n.T(i18n.Default, i18n.CommandSelect))
+	if !ok {
+		t.Fatalf("no 选择 on the ready window:\n%s", strings.Join(rtt.Texts(), "\n"))
+	}
+	if sel.Disabled {
+		t.Fatal("选择 is disabled on a Ready link")
+	}
+	_ = ready
+}
+
+// TestSettingsWindowOpensViaGear is the stage-5 e2e for the settings mount
+// fix: the gear button opens the window through the real control path, the
+// appearance page's language segment is reachable, and Esc closes it.
+func TestSettingsWindowOpensViaGear(t *testing.T) {
+	a, tt := s29App(t, pageAppearance)
+	// s29App already opens the window; close it via the cell first so the
+	// gear press is the thing that opens it.
+	edit(a, func() {
+		a.setSettingsOpen(false)
+	})
+	frame(a, tt)
+	if _, ok := accessByDescription(t, tt, ObsSettingsLanguage); ok {
+		t.Fatal("the settings window is drawn while closed")
+	}
+	gear := i18n.T(i18n.Default, i18n.ActionSettings)
+	if err := tt.Click(gear); err != nil {
+		t.Fatalf("click settings gear: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	// The gear opens on the first page (network); the language segment
+	// lives on the appearance page, so navigate there through the rail.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.SettingsTabAppearance)); err != nil {
+		t.Fatalf("open appearance page: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	waitFrame(t, tt, "the appearance page to draw", func() bool {
+		frame(a, tt)
+		return tt.HasText(i18n.T(i18n.Default, i18n.FieldLanguage))
+	})
+	if _, ok := accessByDescription(t, tt, ObsSettingsLanguage); !ok {
+		t.Fatalf("no control carries %s after the gear press:\n%s", ObsSettingsLanguage, strings.Join(tt.Texts(), "\n"))
+	}
+}
+
+// TestAppearanceAppliesOnSave is the D6 regression (SettingsAppearance-A
+// "改动需保存"): pressing a language/theme segment writes only the draft —
+// the drawn window keeps its language and theme until 保存, and nothing is
+// persisted before save; save then applies and persists, cancel discards.
+func TestAppearanceAppliesOnSave(t *testing.T) {
+	a, tt := s29App(t, pageAppearance)
+	before := a.language()
+	if err := tt.Click(i18n.T(before, i18n.LangEN)); err != nil {
+		t.Fatalf("press English: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	if a.language() == i18n.EN {
+		t.Fatal("the draft previewed: drawn language switched before save")
+	}
+	if a.settings.draft.Language != i18n.EN {
+		t.Fatalf("draft language = %q, want en (segment writes draft only)", a.settings.draft.Language)
+	}
+	if a.global.Language == i18n.EN {
+		t.Fatal("the draft persisted before save: global already EN")
+	}
+	// Dark likewise: draft only, window untouched.
+	darkBefore := state(a, func() bool { return a.Dark.Get() })
+	if err := tt.Click(i18n.T(before, i18n.ThemeDark)); err != nil {
+		t.Fatalf("press Dark: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	if a.settings.draft.Theme != "dark" {
+		t.Fatalf("draft theme=%q, want dark", a.settings.draft.Theme)
+	}
+	if got := state(a, func() bool { return a.Dark.Get() }); got != darkBefore {
+		t.Fatal("the draft previewed: drawn theme switched before save")
+	}
+	// Save applies both: language and theme take effect and persist.
+	if err := tt.Click(i18n.T(a.language(), i18n.ActionSaveSettings)); err != nil {
+		t.Fatalf("save: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	if a.language() != i18n.EN {
+		t.Fatalf("language after save = %q, want en", a.language())
+	}
+	if !state(a, func() bool { return a.Dark.Get() }) {
+		t.Fatal("theme after save is not dark")
+	}
+	if a.global.Language != i18n.EN || a.global.Theme != "dark" {
+		t.Fatalf("committed after save = %q/%q, want en/dark", a.global.Language, a.global.Theme)
+	}
+}
+
+// TestAppearanceReopenKeepsDraftInSync is the round-4 regression: after a
+// cancel and a reopen (the draft reset to committed), pressing English,
+// saving and rebuilding a window on the same store must persist EN.
+func TestAppearanceReopenKeepsDraftInSync(t *testing.T) {
+	a, tt := s29App(t, pageAppearance)
+	// Session 1: draft EN (window stays), then cancel (draft back to committed).
+	if err := tt.Click(i18n.T(i18n.Default, i18n.LangEN)); err != nil {
+		t.Fatalf("press English: %v", err)
+	}
+	waitFrame(t, tt, "draft EN", func() bool {
+		frame(a, tt)
+		return a.settings.draft.Language == i18n.EN && a.language() == i18n.Default
+	})
+	// Cancel through the footer's own button, as an operator does (the
+	// direct closeSettingsWindow call is what this regression avoids).
+	if err := tt.Click(i18n.T(a.language(), i18n.ActionCancel)); err != nil {
+		t.Fatalf("cancel: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	// Session 2: reopen through the gear, press EN again, save.
+	if err := tt.Click(i18n.T(a.language(), i18n.ActionSettings)); err != nil {
+		t.Fatalf("reopen via gear: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	if err := tt.Click(i18n.T(a.language(), i18n.SettingsTabAppearance)); err != nil {
+		t.Fatalf("open appearance after reopen: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	frame(a, tt)
+	if err := tt.Click(i18n.T(a.language(), i18n.LangEN)); err != nil {
+		t.Fatalf("press English after reopen: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	waitFrame(t, tt, "draft EN after reopen", func() bool {
+		frame(a, tt)
+		return a.settings.draft.Language == i18n.EN && a.language() == i18n.Default
+	})
+	if err := tt.Click(i18n.T(a.language(), i18n.ActionSaveSettings)); err != nil {
+		t.Fatalf("save: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(a, tt)
+	if got := a.global.Language; got != i18n.EN {
+		t.Fatalf("saved language = %q, want en (persisted in settings.json)", got)
+	}
+}
+
+// TestSettingsEscapeCancelsLikeCancel is D6/B2: Esc (the DialogBase dismiss
+// path) discards the draft exactly like 取消 — drawn language/theme unchanged,
+// settings closed, and a reopen snapshots committed again.
+func TestSettingsEscapeCancelsLikeCancel(t *testing.T) {
+	a, tt := s29App(t, pageAppearance)
+	beforeLang := a.language()
+	beforeDark := state(a, func() bool { return a.Dark.Get() })
+	if err := tt.Click(i18n.T(beforeLang, i18n.LangEN)); err != nil {
+		t.Fatalf("press English: %v", err)
+	}
+	frame(a, tt)
+	if a.settings.draft.Language != i18n.EN {
+		t.Fatalf("draft=%q, want en before Esc", a.settings.draft.Language)
+	}
+	tt.Key(0, u.KeyEscape)
+	frame(a, tt)
+	if state(a, func() bool { return a.settingsOpen() }) {
+		t.Fatal("Esc left settings.open() true")
+	}
+	if state(a, func() bool { return a.dialogCell("settings").Get() }) {
+		t.Fatal("Esc left the settings cell open")
+	}
+	if a.language() != beforeLang {
+		t.Fatalf("Esc changed the drawn language to %q", a.language())
+	}
+	if got := state(a, func() bool { return a.Dark.Get() }); got != beforeDark {
+		t.Fatalf("Esc changed the drawn theme: %v, want %v", got, beforeDark)
+	}
+	if a.settings.draft.Language != a.global.Language {
+		t.Fatalf("draft=%q after Esc, want committed %q", a.settings.draft.Language, a.global.Language)
+	}
+	// Reopen: snapshot is committed again, and discipline slices stay empty.
+	if err := tt.Click(i18n.T(a.language(), i18n.ActionSettings)); err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	frame(a, tt)
+	if !state(a, func() bool { return a.settingsOpen() }) {
+		t.Fatal("reopen did not open settings")
+	}
+	if got := tt.OwnedWrites(); len(got) != 0 {
+		t.Errorf("settings Esc path wrote in an owned scope: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) != 0 {
+		t.Errorf("settings Esc path made a static effect: %v", got)
+	}
 }

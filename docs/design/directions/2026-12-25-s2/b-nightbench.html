@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>S2 · 方向 B — 暗房控制台</title>
+<style>
+  :root{
+    --bg:#0a0f12; --surface:#11181d; --surface-2:#0d1418; --surface-3:#161f25;
+    --text:#e6edf0; --text-2:#92a2ab; --dim:#66757d;
+    --outline:#31414a; --line:#202b32; --hair:#19232a;
+    --primary:#58c8ea; --on-primary:#04212b; --primary-bg:#0e2e3a; --select:#0f2c37;
+    --ok:#52d18b; --ok-bg:#0b2b1c; --warn:#e8c274; --warn-bg:#251d0b; --err:#ff7a70;
+    --r-card:5px; --r:4px; --r-sm:3px;
+    --mono:"SF Mono",ui-monospace,Menlo,monospace;
+    --sans:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{font-family:var(--sans);font-size:14px;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;overflow:hidden;}
+  .app{width:1440px;height:900px;display:flex;background:var(--bg);}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;}
+
+  /* sidebar */
+  .sidebar{width:240px;flex:0 0 auto;background:var(--surface-2);border-right:1px solid var(--line);
+           display:flex;flex-direction:column;padding:0 8px 8px;}
+  .side-top{display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 4px;}
+  .lights{display:flex;gap:8px;}
+  .lights i{width:12px;height:12px;border-radius:50%;display:block;}
+  .lights i:nth-child(1){background:#5a2a2a;} .lights i:nth-child(2){background:#5a4620;} .lights i:nth-child(3){background:#25512f;}
+  .brand{display:flex;align-items:center;gap:7px;}
+  .brand b{width:20px;height:20px;border-radius:var(--r-sm);background:var(--primary);color:var(--on-primary);
+           display:grid;place-items:center;font-size:9.5px;font-weight:800;letter-spacing:-.02em;}
+  .brand span{font-size:14px;font-weight:650;letter-spacing:.02em;}
+  .side-head{display:flex;align-items:center;height:32px;padding:0 6px;font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;}
+  .side-head .add{margin-left:auto;width:22px;height:22px;border-radius:var(--r-sm);border:1px solid var(--outline);
+                  background:transparent;color:var(--text-2);display:grid;place-items:center;font-size:15px;line-height:1;}
+  .side-item{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 8px;border-radius:var(--r);}
+  .side-item .twist{font-size:10px;color:var(--dim);width:10px;flex:0 0 auto;}
+  .side-item .fico{width:15px;height:15px;color:var(--text-2);flex:0 0 auto;}
+  .side-item .lines{display:flex;flex-direction:column;min-width:0;}
+  .side-item .name{font-size:14px;font-weight:600;line-height:18px;}
+  .side-item .meta{font-family:var(--mono);font-size:10.5px;color:var(--text-2);line-height:15px;white-space:nowrap;}
+  .side-item.child{padding-left:24px;min-height:30px;}
+  .side-item.child .dot{width:7px;height:7px;border-radius:50%;background:var(--outline);flex:0 0 auto;}
+  .side-item.child .dot.live{background:var(--ok);}
+  .side-item.child .nm{font-size:13px;}
+  .side-item.child.on{background:var(--select);box-shadow:inset 3px 0 0 var(--primary);}
+  .side-item.child.on .nm{font-weight:600;color:var(--primary);}
+  .fold{background:transparent;border:0;color:var(--text-2);font:inherit;font-size:11.5px;text-align:left;
+        padding:4px 8px 4px 34px;height:26px;}
+
+  /* main column */
+  .main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}
+  .topbar{height:44px;flex:0 0 auto;display:flex;align-items:center;gap:16px;padding:0 14px;
+          background:var(--surface-2);border-bottom:1px solid var(--line);}
+  .crumb{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-2);}
+  .crumb .cur{color:var(--text);font-weight:600;}
+  .tb-right{margin-left:auto;display:flex;gap:4px;}
+  .icon{width:30px;height:30px;border:0;border-radius:var(--r);background:transparent;color:var(--text-2);display:grid;place-items:center;}
+  .icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+
+  .toolbar{height:40px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 14px;
+           background:var(--surface-2);border-bottom:1px solid var(--line);}
+  .seg-wrap{display:flex;align-items:center;gap:2px;height:28px;padding:3px;border-radius:var(--r-sm);background:var(--bg);border:1px solid var(--line);}
+  .seg{height:20px;padding:0 12px;border:0;border-radius:2px;background:transparent;color:var(--text-2);font:inherit;font-size:12.5px;font-weight:500;}
+  .seg.on{background:var(--primary-bg);color:var(--primary);font-weight:600;box-shadow:inset 0 0 0 1px var(--primary);}
+  .toolbar .more{margin-left:4px;width:26px;height:26px;border:0;background:transparent;color:var(--text-2);display:grid;place-items:center;}
+  .toolbar .more svg{width:15px;height:15px;fill:currentColor;}
+
+  .obj{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:200px 1fr 388px;gap:10px;padding:10px;background:var(--bg);}
+  .pane{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);
+        display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+
+  /* category pane */
+  .catpane .t{padding:12px 14px 8px;font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;}
+  .cat{display:flex;align-items:center;gap:8px;height:34px;margin:0 6px;padding:0 8px;border:0;border-radius:var(--r);
+       background:transparent;font:inherit;text-align:left;color:var(--text);}
+  .cat.on{background:var(--select);color:var(--primary);box-shadow:inset 2px 0 0 var(--primary);}
+  .cat .cic{width:16px;height:16px;display:grid;place-items:center;color:var(--text-2);}
+  .cat.on .cic{color:var(--primary);}
+  .cat .cic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+  .cat .cnm{font-family:var(--mono);font-size:12.5px;font-weight:600;width:24px;}
+  .cat .cdsc{font-size:12.5px;color:var(--text-2);}
+  .cat.on .cdsc{color:var(--primary);}
+  .cat .cnt{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--text-2);}
+
+  /* table pane */
+  .thead{display:flex;align-items:center;gap:8px;height:42px;flex:0 0 auto;padding:0 12px;
+         border-bottom:1px solid var(--line);background:var(--surface-2);}
+  .thead .cat-id{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--primary);}
+  .thead .rng{font-family:var(--mono);font-size:11.5px;color:var(--text-2);white-space:nowrap;}
+  .thead .chip{height:24px;padding:0 8px;display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r-sm);
+               font-family:var(--mono);font-size:11px;color:var(--text-2);white-space:nowrap;background:var(--bg);}
+  .thead .search{margin-left:auto;width:132px;height:28px;border:1px solid var(--outline);border-radius:var(--r-sm);background:var(--bg);
+                 display:flex;align-items:center;padding:0 9px;font-size:12px;color:var(--dim);}
+  .thead .cnt{font-family:var(--mono);font-size:11.5px;color:var(--text-2);white-space:nowrap;}
+  .tbl-wrap{flex:1 1 auto;min-height:0;overflow:hidden;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  thead th{height:28px;background:var(--bg);border-bottom:1px solid var(--line);
+           font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:0 8px;white-space:nowrap;}
+  tbody td{height:30px;padding:0 10px;font-size:12px;border-bottom:1px solid var(--hair);white-space:nowrap;}
+  tbody tr:nth-child(even){background:#0f161a;}
+  tbody td.mono{font-size:12px;}
+  tbody tr.sel{background:var(--select);box-shadow:inset 3px 0 0 var(--primary);}
+  tbody tr.sel td:first-child{font-weight:600;color:var(--primary);}
+  tbody tr.sel .num{color:var(--primary);}
+  .num{text-align:right;}
+  .dim{color:var(--dim);}
+  .tail{flex:0 0 auto;display:flex;align-items:baseline;gap:8px;padding:9px 12px;background:var(--warn-bg);
+        border-top:1px solid #3a2f12;font-size:11px;line-height:1.5;color:#c9b17c;white-space:nowrap;overflow:hidden;}
+  .tail b{color:var(--warn);font-weight:700;}
+
+  /* inspector */
+  .inspect{overflow:hidden;}
+  .ins-sec{padding:12px 14px;border-bottom:1px solid var(--hair);}
+  .ins-sec:last-child{border-bottom:0;}
+  .ins-t{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:8px;}
+  .kv{display:grid;grid-template-columns:82px 1fr;column-gap:8px;row-gap:6px;font-size:12.5px;margin:0;}
+  .kv dt{color:var(--text-2);} .kv dd{margin:0;}
+  .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+  .btn{height:30px;border-radius:var(--r);border:1px solid var(--outline);background:transparent;
+       font:inherit;font-size:12.5px;font-weight:600;color:var(--text);}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);}
+  .hint{margin-top:8px;padding:8px 10px;border-left:2px solid var(--outline);background:var(--bg);font-size:11px;line-height:1.55;color:var(--text-2);}
+
+  .status{height:28px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--surface-2);
+          border-top:1px solid var(--line);font-size:11.5px;color:var(--text-2);white-space:nowrap;}
+  .status .chip{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:var(--r-sm);
+                background:var(--ok-bg);color:var(--ok);font-weight:600;box-shadow:inset 0 0 0 1px #14432c;}
+  .status .chip i{width:6px;height:6px;border-radius:50%;background:var(--ok);}
+  .status b{color:var(--text);font-weight:600;}
+  .status .sep{color:var(--outline);}
+  .status .grow{flex:1 1 auto;}
+  .status .mono{font-size:11.5px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="side-top">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="brand"><b>is</b><span>iecscope</span></div>
+    </div>
+    <div class="side-head"><span>实例</span><button class="add">+</button></div>
+    <div class="side-item">
+      <span class="twist">▾</span>
+      <svg class="fico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+      <span class="lines"><span class="name">RTU-2</span><span class="meta">104 从站 · 2404</span></span>
+    </div>
+    <div class="side-item child on"><i class="dot live"></i><span class="nm">主站-1</span></div>
+    <div class="side-item child"><i class="dot live"></i><span class="nm">主站-2</span></div>
+    <div class="side-item child"><i class="dot"></i><span class="nm">主站-3</span></div>
+    <button class="fold">展开其余 5 个连接…</button>
+    <div class="side-item">
+      <span class="twist spacer">▾</span>
+      <svg class="fico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+      <span class="lines"><span class="name">RTU-3</span><span class="meta">104 从站 · 2405</span></span>
+    </div>
+    <div class="side-item">
+      <span class="twist spacer">▾</span>
+      <svg class="fico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+      <span class="lines"><span class="name">RTU-1</span><span class="meta">104 主站 · 192.168.5.10</span></span>
+    </div>
+    <div class="side-item">
+      <span class="twist spacer">▾</span>
+      <svg class="fico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2h7.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+      <span class="lines"><span class="name">SITE-A</span><span class="meta">101 主站 · ttyUSB0</span></span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <nav class="crumb"><span>RTU-2</span><span>/</span><span class="cur">主站-1</span></nav>
+      <div class="tb-right">
+        <button class="icon" aria-label="切换主题"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="icon" aria-label="帮助"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.4v.4"/></svg></button>
+        <button class="icon" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.3"/><circle cx="15" cy="16" r="2.3"/></svg></button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <div class="seg-wrap">
+        <button class="seg">概览</button><button class="seg">报文</button><button class="seg on">对象</button><button class="seg">命令</button><button class="seg">文件</button>
+      </div>
+      <button class="more" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button>
+    </div>
+
+    <main class="obj">
+      <section class="pane catpane">
+        <div class="t">类别</div>
+        <button class="cat on"><span class="cic"><svg viewBox="0 0 24 24"><path d="M3.5 15.5 8 8.5l4 5 3.2-4 4.3 6.5"/></svg></span><span class="cnm">AI</span><span class="cdsc">模拟量输入</span><span class="cnt">6</span></button>
+        <button class="cat"><span class="cic"><svg viewBox="0 0 24 24"><rect x="4.5" y="9.5" width="5.5" height="5" rx="1"/><path d="M10 12h9"/></svg></span><span class="cnm">DI</span><span class="cdsc">数字量输入</span><span class="cnt">18</span></button>
+        <button class="cat"><span class="cic"><svg viewBox="0 0 24 24"><path d="M4 16.5 9 9l3.4 4.6L16 8l4 8.5"/></svg></span><span class="cnm">AO</span><span class="cdsc">模拟量输出</span><span class="cnt">2</span></button>
+        <button class="cat"><span class="cic"><svg viewBox="0 0 24 24"><circle cx="7" cy="12" r="2.5"/><path d="M9.5 12H19"/></svg></span><span class="cnm">DO</span><span class="cdsc">数字量输出</span><span class="cnt">8</span></button>
+      </section>
+
+      <section class="pane">
+        <div class="thead">
+          <span class="cat-id">AI</span>
+          <span class="rng">2001–2014</span>
+          <span class="chip">块 2001–2002 / 2003–2004 / 2005–2008</span>
+          <span class="search">搜 IOA</span>
+          <span class="cnt">14 行</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <colgroup><col style="width:88px"><col style="width:44px"><col style="width:48px"><col style="width:56px"><col style="width:44px"><col style="width:52px"><col style="width:106px"><col style="width:68px"><col style="width:36px"></colgroup>
+            <thead><tr><th>名称</th><th>IOA</th><th>类型</th><th class="num">值</th><th>来源</th><th>品质</th><th>时标</th><th>COT</th><th class="num">更新</th></tr></thead>
+            <tbody>
+              <tr><td>母线电压</td><td class="mono">2001</td><td class="mono">NA_1</td><td class="mono num">12.48</td><td>总召</td><td class="mono">—</td><td class="mono">10:24:31.512</td><td class="mono">周期 20</td><td class="mono num">3</td></tr>
+              <tr><td>母线电压 B</td><td class="mono">2002</td><td class="mono">NA_1</td><td class="mono num">12.51</td><td>总召</td><td class="mono">—</td><td class="mono">10:24:31.512</td><td class="mono">周期 20</td><td class="mono num">3</td></tr>
+              <tr><td>有功功率</td><td class="mono">2003</td><td class="mono">NC_1</td><td class="mono num">-1204</td><td>总召</td><td class="mono">NT</td><td class="mono">10:25:12.004</td><td class="mono">周期 20</td><td class="mono num">2</td></tr>
+              <tr class="sel"><td>无功功率</td><td class="mono">2004</td><td class="mono">NC_1</td><td class="mono num">0.00</td><td>规则</td><td class="mono">—</td><td class="mono">10:25:12.006</td><td class="mono">周期 1</td><td class="mono num">48</td></tr>
+              <tr><td>油温</td><td class="mono">2005</td><td class="mono">NB_1</td><td class="mono num">12.48</td><td>总召</td><td class="mono">—</td><td class="mono">10:25:12.010</td><td class="mono">周期 20</td><td class="mono num">2</td></tr>
+              <tr><td class="dim">绕组温度</td><td class="mono">2006</td><td class="mono">NB_1</td><td class="mono num dim">—</td><td class="dim">—</td><td class="mono">—</td><td class="mono">—</td><td class="mono">—</td><td class="mono num">0</td></tr>
+              <tr><td>频率</td><td class="mono">2007</td><td class="mono">NB_1</td><td class="mono num">51.20</td><td>总召</td><td class="mono">—</td><td class="mono">10:25:12.010</td><td class="mono">周期 20</td><td class="mono num">1</td></tr>
+              <tr><td>功率因数</td><td class="mono">2008</td><td class="mono">NB_1</td><td class="mono num">0.98</td><td>规则</td><td class="mono">—</td><td class="mono">10:25:12.012</td><td class="mono">周期 3</td><td class="mono num">36</td></tr>
+              <tr><td>档位</td><td class="mono">2009</td><td class="mono">NC_1</td><td class="mono num">3</td><td>强制</td><td class="mono">SB</td><td class="mono">10:25:12.014</td><td class="mono">强制 6</td><td class="mono num">1</td></tr>
+              <tr><td>无功设定</td><td class="mono">2010</td><td class="mono">NC_1</td><td class="mono num">0.00</td><td>总召</td><td class="mono">—</td><td class="mono">10:25:12.016</td><td class="mono">周期 20</td><td class="mono num">1</td></tr>
+              <tr><td>母联电压</td><td class="mono">2011</td><td class="mono">NA_1</td><td class="mono num">12.50</td><td>总召</td><td class="mono">—</td><td class="mono">10:25:12.018</td><td class="mono">周期 20</td><td class="mono num">1</td></tr>
+              <tr><td>备用进线</td><td class="mono">2012</td><td class="mono">NA_1</td><td class="mono num">12.49</td><td>总召</td><td class="mono">—</td><td class="mono">10:25:12.020</td><td class="mono">周期 20</td><td class="mono num">1</td></tr>
+              <tr><td>相角</td><td class="mono">2013</td><td class="mono">NC_1</td><td class="mono num">-87</td><td>总召</td><td class="mono">NT|IV</td><td class="mono">10:25:12.022</td><td class="mono">周期 20</td><td class="mono num">1</td></tr>
+              <tr><td class="dim">谐波 THD</td><td class="mono">2014</td><td class="mono">NB_1</td><td class="mono num dim">—</td><td class="dim">—</td><td class="mono">—</td><td class="mono">—</td><td class="mono">—</td><td class="mono num">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tail"><b>未在点表中 · 3 点</b><span>IOA 2015 / 2016 / 2018 站上有、点表里没有</span></div>
+      </section>
+
+      <aside class="pane inspect">
+        <div class="ins-sec">
+          <div class="ins-t">选中 2004 · 无功功率</div>
+          <dl class="kv">
+            <dt>值</dt><dd class="mono">0.00</dd>
+            <dt>来源</dt><dd>规则 · 周期 +0.5</dd>
+            <dt>品质</dt><dd class="mono">— 干净</dd>
+            <dt>COT</dt><dd class="mono">周期 1</dd>
+            <dt>更新</dt><dd class="mono">48 次</dd>
+            <dt>时标</dt><dd class="mono">10:25:12.006 UTC</dd>
+          </dl>
+          <div class="acts"><button class="btn primary">强制…</button><button class="btn">取消强制</button></div>
+          <div class="hint">强制将广播给当前 2 个主站。强制后该点值固定，它的规则暂停，其他点照常运行。</div>
+        </div>
+        <div class="ins-sec">
+          <div class="ins-t">本类别块</div>
+          <dl class="kv">
+            <dt class="mono">2001–2004</dt><dd class="mono">M_ME_NA_1 · 4 点</dd>
+            <dt class="mono">2005–2010</dt><dd class="mono">M_ME_NC_1 · 6 点</dd>
+            <dt class="mono">2011–2014</dt><dd class="mono">M_ME_NB_1 · 4 点</dd>
+          </dl>
+        </div>
+        <div class="ins-sec">
+          <div class="ins-t">导出</div>
+          <div class="acts" style="grid-template-columns:1fr"><button class="btn">保存为点表…</button><button class="btn">导出 CSV</button></div>
+          <div class="hint">点表为空时无法保存。CSV 含固定表头与 RFC 3339 时标。</div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="status">
+      <span class="chip"><i></i>listening</span>
+      <span class="sep">|</span><span><b>RTU-2</b> · 104 从站 · 2404</span>
+      <span class="sep">|</span><span><b>2 个主站已连接</b></span>
+      <span class="sep">|</span><span class="mono">CA 1 · K 12 · W 8 · T0 30s</span>
+      <span class="grow"></span>
+      <span class="mono">收发 1 284 / 2 016 · 错误 3 · 账本 4 812/50 000</span>
+      <span class="sep">|</span><span class="mono">UTC 10:26:04</span>
+    </footer>
+  </div>
+</div>
+</body>
+</html>

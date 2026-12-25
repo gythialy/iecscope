@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
@@ -11,6 +12,11 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// ErrRemoteBind is the refusal of a non-loopback bind. The endpoint speaks
+// plain HTTP, so a remote agent's bearer token would cross the network in the
+// clear; AllowRemote is the caller saying it accepts that.
+var ErrRemoteBind = errors.New("mcp: refusing a non-loopback bind without TLS")
 
 // HTTPOptions is the streamable-HTTP transport of F11.12. A token is required:
 // an endpoint that can touch a station must not be open to whoever finds the
@@ -46,7 +52,7 @@ func (o HTTPOptions) Start(ctx context.Context, srv *mcpsdk.Server) (string, err
 		host = "127.0.0.1"
 	}
 	if !loopback(host) && !o.AllowRemote {
-		return "", errors.New("mcp: refusing to bind " + host + "; pass --allow-remote to mean it")
+		return "", fmt.Errorf("%w (%s); pass --allow-remote to mean it", ErrRemoteBind, host)
 	}
 
 	handler := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return srv }, nil)

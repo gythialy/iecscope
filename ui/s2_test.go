@@ -154,6 +154,9 @@ func s2App(t *testing.T, addr string) *App {
 	app.openID.Set(inst.ID)
 	app.sessionFor(inst)
 	app.screen.Set(screenWorkspace)
+	// S2 checks the commands pane's recipient chip, so land there explicitly
+	// (entering an instance now lands on 概览, batch C1).
+	app.panel.Set(panelCommands)
 	app.mu.Unlock()
 	return app
 }
@@ -241,8 +244,9 @@ func silentPeer(t *testing.T) string {
 	return ln.Addr().String()
 }
 
-// TestConnectShowsEndpoint is S2.2: once the link is up the connection bar names
-// the endpoint it is talking to.
+// TestConnectShowsEndpoint is S2.2: once the link is up the send-row recipient
+// chip names the connection it would send to (by logical name, not the
+// ephemeral port).
 func TestConnectShowsEndpoint(t *testing.T) {
 	addr := s2Station(t)
 	app := s2App(t, addr)
@@ -260,10 +264,18 @@ func TestConnectShowsEndpoint(t *testing.T) {
 		return st == session.Ready
 	})
 
-	// The endpoint is the instance's own address, so the expectation is built
-	// from the harness rather than from the contract's sample.
-	if !tt.HasText(addr) {
-		t.Fatalf("the connection bar does not read %q:\n%s", addr, strings.Join(tt.Texts(), "\n"))
+	// The chip names the instance by its logical name; the ephemeral port is
+	// not part of the identity an operator checks before sending (S2.2).
+	want := i18n.Tf(i18n.Default, i18n.CommandSendTo, "RTU-1")
+	info, ok := accessByDescription(t, tt, ObsCommandTarget)
+	if !ok {
+		t.Fatalf("no chip announced %s:\n%s", ObsCommandTarget, strings.Join(tt.Texts(), "\n"))
+	}
+	if info.Name != want {
+		t.Fatalf("%s reads %q, want %q", ObsCommandTarget, info.Name, want)
+	}
+	if strings.Contains(info.Name, addr) {
+		t.Fatalf("%s reads %q, which carries the ephemeral endpoint %q", ObsCommandTarget, info.Name, addr)
 	}
 }
 
@@ -301,7 +313,7 @@ func TestInterrogateShowsPending(t *testing.T) {
 	// The click set the sent milestone before the request went out; a station
 	// answering in microseconds must not be able to hide it.
 	app.mu.Lock()
-	sent := app.reached[session.PhaseSent]
+	sent := app.reachedPhase(session.PhaseSent)
 	app.mu.Unlock()
 	if !sent {
 		t.Fatalf("the window never recorded the sent milestone (contract step S2.3):\n%s", strings.Join(tt.Texts(), "\n"))
@@ -311,9 +323,7 @@ func TestInterrogateShowsPending(t *testing.T) {
 	// ledger is the view this assertion is about — the window opens on 命令.
 	// Set outside the lock: a signal's Set runs what reads it.
 	app.panel.Set(panelLedger)
-	app.mu.Lock()
-	app.phase, app.phaseSeen = session.PhaseSent, true
-	app.mu.Unlock()
+	app.phaseSeq.Set(phaseState{phase: session.PhaseSent, seen: true})
 	want := observableText(i18n.Default, ObsActionInterrogateHint)
 	tt.Frame()
 	if !tt.HasText(want) {
@@ -364,14 +374,11 @@ func TestInterrogateAckThenObjects(t *testing.T) {
 	// is the step's subject — a station that answered was confirmed — and the
 	// second proves the line exists rather than only the flag.
 	waitFrame(t, tt, "the answer to finish", func() bool {
-		app.mu.Lock()
-		defer app.mu.Unlock()
-		return app.phaseSeen && app.phase == session.PhaseDone
+		st := app.phaseState()
+		return st.seen && st.phase == session.PhaseDone
 	})
 
-	app.mu.Lock()
-	confirmed := app.reached[session.PhaseConfirmed]
-	app.mu.Unlock()
+	confirmed := app.reachedPhase(session.PhaseConfirmed)
 	if !confirmed {
 		t.Fatalf("the window never reached ACT_CON (contract step S2.4):\n%s", strings.Join(tt.Texts(), "\n"))
 	}
@@ -379,9 +386,7 @@ func TestInterrogateAckThenObjects(t *testing.T) {
 	// The line itself: drawn by the points pane, from the same catalogue key the
 	// confirmed phase uses. Asserting it here is what keeps the flag from being
 	// the only proof.
-	app.mu.Lock()
-	app.phase = session.PhaseConfirmed
-	app.mu.Unlock()
+	app.phaseSeq.Set(phaseState{phase: session.PhaseConfirmed, seen: true})
 	want := observableText(i18n.Default, ObsInterrogateState)
 	if !tt.HasText(want) {
 		tt.Frame()

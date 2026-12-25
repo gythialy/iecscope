@@ -8,8 +8,12 @@ package ui
 import (
 	"math"
 	"testing"
+	"time"
 
 	u "github.com/egoist/mygo/ui"
+
+	"github.com/gythialy/iecscope/internal/i18n"
+	"github.com/gythialy/iecscope/internal/ledger"
 )
 
 // minTarget is the desktop pointer floor this sheet is held to. WCAG 2.2 AA
@@ -133,6 +137,65 @@ func TestSettingsRowsRunTopToBottom(t *testing.T) {
 			t.Errorf("%q at y=%.1f, above the row before it at %.1f", row, box.Y, prev)
 		}
 		prev = box.Y
+	}
+}
+
+// TestViewSwitchFollowsThePane: SelectView moves the pane, so the segmented
+// switch must move with it. The switch used to be a mirror kept in step by hand
+// at every setter; a path that forgot left 命令 lit under the 报文 table.
+func TestViewSwitchFollowsThePane(t *testing.T) {
+	app := panelApp()
+	app.SelectView(1)
+	tt := u.NewTester(app.View, 1440, 900)
+	tt.Frame()
+	info, ok := tt.AccessByRole(u.RoleRadio, "报文")
+	if !ok {
+		t.Fatal("no 报文 segment")
+	}
+	if !info.Checked {
+		t.Error("报文 segment is not checked after SelectView(1)")
+	}
+	if cmd, ok := tt.AccessByRole(u.RoleRadio, "命令"); ok && cmd.Checked {
+		t.Error("命令 segment is still checked under the 报文 pane")
+	}
+}
+
+// TestLedgerKeepsItsColumnsAndDropsTheInspectorWhenNarrow is the 1024×640
+// regression: the table's eight fixed columns plus its summary floor and the
+// 388px inspector cannot all fit. The inspector used to be pushed past the
+// window edge (clipped) while the columns squeezed into ellipses. The columns
+// must survive intact and the inspector must be the one that goes.
+func TestLedgerKeepsItsColumnsAndDropsTheInspectorWhenNarrow(t *testing.T) {
+	app := panelApp()
+	app.Rows.Append(ledger.Row{
+		Seq: 1, At: time.Now(), Dir: ledger.Rx, Path: "1", Type: "M_SP_NA_1",
+		Cause: "总召 · 20", CA: "1", IOA: "1001", Length: 14, Summary: "合",
+	})
+	app.SelectView(1)
+	app.selSeq = 1 // the inspector draws the picked row, not the empty state
+
+	narrow := u.NewTester(app.View, 1024, 640)
+	narrow.Frame()
+	// 序号 and 摘要 are the two the squeezed table lost first; 长度 sits just
+	// before the summary floor.
+	for _, col := range []string{"#", "时间", "向", "类型", "COT", "长度", "摘要"} {
+		if _, ok := narrow.Find(col); !ok {
+			t.Errorf("column %q is missing at 1024 wide", col)
+		}
+	}
+	// Narrow: the inspector is not beside the table; its collapsed strip bar
+	// (one line, expandable) is the only trace of it below the table.
+	if !narrow.HasText(i18n.T(i18n.Default, i18n.InspectorSelected)) {
+		t.Error("the narrow inspector strip title is missing at 1024")
+	}
+	if narrow.HasText("打开详情") {
+		t.Error("the expanded inspector body is drawn at 1024 while collapsed")
+	}
+
+	wide := u.NewTester(app.View, 1440, 900)
+	wide.Frame()
+	if !wide.HasText(i18n.T(i18n.Default, i18n.InspectorSelected)) {
+		t.Error("the inspector is gone at 1440, where it has room")
 	}
 }
 

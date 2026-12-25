@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -20,11 +21,14 @@ import (
 )
 
 func (a *App) inspector(p palette, rows []ledger.Row) {
+	a.inspectorSized(p, rows, inspectorWide)
+}
+
+// inspectorSized is inspector at a caller-chosen width: the narrow ledger
+// strip reuses the same content full-width instead of a clipped 388 column.
+func (a *App) inspectorSized(p palette, rows []ledger.Row, width float32) {
 	row, _, ok := a.pickRow(rows)
-	u.Column().Style(
-		s.Width(inspectorWide), s.NoShrink(true),
-		s.Height(s.Percent(100)), s.MinHeight(0),
-		s.Background(p.Panel),
+	paneBody(p, s.Width(width), s.NoShrink(true), s.MinHeight(0),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 	).Children(func() {
 		u.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
@@ -33,8 +37,6 @@ func (a *App) inspector(p palette, rows []ledger.Row) {
 					u.Column().Style(s.Padding(14, 14), s.Gap(4)).Children(func() {
 						u.Text(i18n.T(a.language(), i18n.EmptyLedger)).Style(
 							s.FontSize(typeBody), s.FontWeight(s.Bold), s.TextColor(p.Text))
-						u.Text(i18n.T(a.language(), i18n.EmptyLedgerHint)).Style(
-							s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 					})
 					return
 				}
@@ -105,13 +107,11 @@ func (a *App) inspectorFrame(p palette, row ledger.Row) {
 		inspectorReadout(p, l, i18n.ColLength, fmt.Sprintf("%d", row.Length), typeData, true)
 		inspectorReadout(p, l, i18n.ColStamp, row.At.UTC().Format("2006-01-02 15:04:05.000"), typeData, true)
 
-		u.Text(hexLine(row.Raw)).Style(
+		well(p, btnRadius, u.Text(hexLine(row.Raw)).Style(
 			s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"),
-			s.Padding(8, 9), s.Radius(7), s.Background(p.Sunken),
-			s.BorderWidth(1), s.BorderColor(p.Hairline))
+			s.SingleLine(true), s.Ellipsis("…")), s.Padding(8, 9))
 
-		open := u.Button(i18n.T(l, i18n.ActionOpenDetail)).Style(s.NoShrink(true))
+		open := btn(i18n.T(l, i18n.ActionOpenDetail)).Style(s.NoShrink(true))
 		open.OnClick(func() {
 			a.selSeq = row.Seq
 			a.panel.Set(panelDetail)
@@ -132,9 +132,6 @@ func (a *App) inspectorResults(p palette) {
 		if len(results) == 0 {
 			u.Text(i18n.T(l, i18n.EmptyResults)).Style(
 				s.FontSize(typeHint), s.TextColor(p.TextMuted))
-			u.Text(i18n.T(l, i18n.EmptyResultsHint)).Style(
-				s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…"))
 			return
 		}
 		for _, r := range results {
@@ -146,8 +143,7 @@ func (a *App) inspectorResults(p palette) {
 				ink = p.Warning
 			}
 			u.Row().Style(s.Width(s.Percent(100)), s.Gap(7), s.Align(s.Center)).Children(func() {
-				u.Row().Style(s.Width(6), s.Height(6), s.NoShrink(true),
-					s.Radius(3), s.Background(ink))
+				stateDot(ink, 6)
 				u.Text(resultKind(l, r.Kind)+" · "+r.Target).Style(
 					s.FontSize(typeHint), s.TextColor(p.Text),
 					s.SingleLine(true), s.Ellipsis("…"))
@@ -205,9 +201,9 @@ func (a *App) inspectorActions(p palette, row ledger.Row) {
 		// hands the rest back to the gap.
 		u.Column().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
 			u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
-				read := u.Button(i18n.T(l, i18n.ActionReadPoint)).Style(s.NoShrink(true))
+				read := btn(i18n.T(l, i18n.ActionReadPoint)).Style(s.NoShrink(true))
 				read.OnClick(func() { a.readRow(row) })
-				filterBtn := u.Button(i18n.T(l, i18n.ActionFilterIOA)).Style(s.NoShrink(true))
+				filterBtn := btn(i18n.T(l, i18n.ActionFilterIOA)).Style(s.NoShrink(true))
 				filterBtn.OnClick(func() {
 					// The cell is set first and the field after it: applyFilter
 					// copies the cells into the fields, so a field written before
@@ -220,15 +216,75 @@ func (a *App) inspectorActions(p palette, row ledger.Row) {
 				})
 			})
 			u.Row().Style(s.Width(s.Percent(100)), s.Gap(6)).Children(func() {
-				snap := u.Button(i18n.T(l, i18n.ActionSnapshot)).Style(s.NoShrink(true))
+				snap := btn(i18n.T(l, i18n.ActionSnapshot)).Style(s.NoShrink(true))
 				snap.OnClick(func() { u.Current().Clipboard().SetText(row.Summary) })
-				copyHex := u.Button(i18n.T(l, i18n.ActionCopyHex)).Style(s.NoShrink(true))
+				copyHex := btn(i18n.T(l, i18n.ActionCopyHex)).Style(s.NoShrink(true))
 				copyHex.OnClick(func() {
-					u.Current().Clipboard().SetText(hex.EncodeToString(row.Raw))
+					text := a.ledgerCopyText(row)
+					u.Current().Clipboard().SetText(text)
+					if a.copiedSig != nil {
+						a.copiedSig.Set(text)
+					}
 				})
+			})
+			// What the copy took, in the canvas's spaced hex (S19.3). It is a
+			// signal so the line follows the press without the ledger being
+			// rebuilt, and it is named by the flow's id rather than by a tooltip
+			// an operator would have to read.
+			u.Show(func() bool { return a.copiedSig != nil && a.copiedSig.Get() != "" }, func() {
+				u.Text(func() string {
+					if a.copiedSig == nil {
+						return ""
+					}
+					return a.copiedSig.Get()
+				}).Style(
+					s.Font("monospace"), s.FontSize(typeHint), s.TextColor(p.TextMuted),
+					s.SingleLine(true), s.Ellipsis("…")).
+					Description(ObsLedgerCopy)
 			})
 		})
 	})
+}
+
+// ledgerCopyText is what the copy action takes: every row chosen in the table,
+// in ledger order, as hex; the row the inspector shows when nothing else is
+// chosen (S19.3's failure branch). One frame keeps the long-standing continuous
+// form the inspector's tools expect; several are written byte by byte, the way
+// the canvas draws hex, so the rows stay readable apart.
+func (a *App) ledgerCopyText(current ledger.Row) string {
+	picked := map[uint64]bool{}
+	if a.ledgerPicked != nil {
+		for _, seq := range a.ledgerPicked.PeekKeys() {
+			picked[seq] = true
+		}
+	}
+	var chosen []ledger.Row
+	for _, r := range a.Rows.Snapshot() {
+		if picked[r.Seq] {
+			chosen = append(chosen, r)
+		}
+	}
+	if len(chosen) == 0 {
+		chosen = []ledger.Row{current}
+	}
+	if len(chosen) == 1 {
+		return hex.EncodeToString(chosen[0].Raw)
+	}
+	parts := make([]string, 0, len(chosen))
+	for _, r := range chosen {
+		parts = append(parts, spacedHex(r.Raw))
+	}
+	return strings.Join(parts, " ")
+}
+
+// spacedHex is hexadecimal with one space between the bytes, upper case: the
+// form S19.3's observable is written in (68 01 06 00 …).
+func spacedHex(raw []byte) string {
+	parts := make([]string, len(raw))
+	for i, b := range raw {
+		parts[i] = fmt.Sprintf("%02X", b)
+	}
+	return strings.Join(parts, " ")
 }
 
 // readRow reads one object on a goroutine; the result line is what the inspector

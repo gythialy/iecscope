@@ -38,23 +38,26 @@ func TestRailSaysWhichPanelIsOpen(t *testing.T) {
 			t.Fatal("no 报文 segment")
 		}
 		// A radio's state is Checked, not Selected (tester_access.go: Selected
-		// is for tabs and list rows).
+		// is for tabs and list rows). Counted per group: the window now has
+		// two radio groups (view switch + command-kind segments), so the
+		// view group's five segments are identified by name.
+		viewNames := map[string]bool{"概览": true, "报文": true, "对象": true, "命令": true, "文件": true}
 		var chosen, total int
 		for _, a := range tt.AccessAll() {
-			if a.Role != u.RoleRadio {
+			if a.Role != u.RoleRadio || !viewNames[a.Name] {
 				continue
 			}
 			total++
 			if a.Checked {
 				chosen++
-				// The canvas opens an instance on 命令 (viewNotes' default).
-				if a.Name != "命令" {
-					t.Fatalf("dark=%v: checked %q, want 命令 (the canvas's default view)", dark, a.Name)
+				// The canvas opens an instance on 概览 (viewNotes' default).
+				if a.Name != "概览" {
+					t.Fatalf("dark=%v: checked %q, want 概览 (the canvas's default view)", dark, a.Name)
 				}
 			}
 		}
 		if chosen != 1 || total != 5 {
-			t.Fatalf("dark=%v: %d checked of %d radios, want 1 of 5", dark, chosen, total)
+			t.Fatalf("dark=%v: %d checked of %d view radios, want 1 of 5", dark, chosen, total)
 		}
 
 		if err := tt.Click("命令"); err != nil {
@@ -64,11 +67,12 @@ func TestRailSaysWhichPanelIsOpen(t *testing.T) {
 		if app.panel.Get() != panelCommands {
 			t.Fatalf("dark=%v: panel = %v, want commands", dark, app.panel.Get())
 		}
-		// After the click exactly one segment is checked, and it is 命令 — the
-		// switch is a single-choice group, so two checked would be a bug.
+		// After the click exactly one view segment is checked, and it is
+		// 命令 — the switch is a single-choice group (the command-kind
+		// segments are a separate group and out of scope here).
 		var checked []string
 		for _, a := range tt.AccessAll() {
-			if a.Role == u.RoleRadio && a.Checked {
+			if a.Role == u.RoleRadio && a.Checked && viewNames[a.Name] {
 				checked = append(checked, a.Name)
 			}
 		}

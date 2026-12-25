@@ -50,6 +50,8 @@ func s11App(t *testing.T) (*App, *instance.Manager, *u.Tester) {
 	}
 
 	app := New(ledger.New(64), session.New(ledger.New(64)), nil, m)
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	tt := u.NewTester(app.View, 1440, 900)
 	tt.Frame()
 	app.mu.Lock()
@@ -60,18 +62,13 @@ func s11App(t *testing.T) (*App, *instance.Manager, *u.Tester) {
 	return app, m, tt
 }
 
-// forceLabel is the checkbox's name for one address.
-func forceLabel(l i18n.Lang, ioa uint32) string {
-	return i18n.Tf(l, i18n.PointsForceLabel, ioa)
-}
-
 // TestForcePinsValue is S11.1: pinning an analog point makes its source read 强制
 // and holds the value its rule would have moved.
 func TestForcePinsValue(t *testing.T) {
 	app, m, tt := s11App(t)
 
 	// The rule is running: row 1001 reads the rule source.
-	if !waitRowSource(t, app, tt, 1001, i18n.SourceRule) {
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceRulePeriodic) {
 		t.Fatalf("row 1001 does not read the rule source before the force:\n%s",
 			strings.Join(tt.Texts(), "\n"))
 	}
@@ -109,7 +106,7 @@ func TestForceDiBoolean(t *testing.T) {
 	}
 	tt.Frame()
 
-	// The manager's answer is the checkbox's state; the frame is what draws it.
+	// The manager's answer is the state; the frame is what draws it.
 	if !m.Forced(id, 1001) {
 		t.Fatalf("the station does not report 1001 as forced")
 	}
@@ -117,14 +114,26 @@ func TestForceDiBoolean(t *testing.T) {
 		t.Fatalf("row 1001 does not read %q:\n%s",
 			i18n.T(i18n.Default, i18n.SourceForced), strings.Join(tt.Texts(), "\n"))
 	}
-	// The box exists and is checked: the tester's own view of it.
-	label := forceLabel(i18n.Default, 1001)
-	info, ok := access(t, tt, label)
-	if !ok {
-		t.Fatalf("the force box %q is not drawn:\n%s", label, strings.Join(tt.Texts(), "\n"))
+	// N1=B: forcing goes through the inspector buttons only — select the row
+	// so the column carries its pair, then with 1001 forced 取消强制 is
+	// pressable and 强制… is dead.
+	if err := tt.Click(i18n.Tf(i18n.Default, i18n.PointsRowLabel, 1001)); err != nil {
+		t.Fatalf("click row 1001: %v", err)
 	}
-	if !info.Checked {
-		t.Fatalf("%q is not checked while 1001 is forced", label)
+	frame(app, tt)
+	force, ok := access(t, tt, i18n.T(i18n.Default, i18n.ActionForcePoint))
+	if !ok {
+		t.Fatalf("the inspector force button is not drawn:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if !force.Disabled {
+		t.Fatal("强制… is pressable while 1001 is already forced")
+	}
+	release, ok := access(t, tt, i18n.T(i18n.Default, i18n.ActionReleaseForce))
+	if !ok {
+		t.Fatalf("the inspector release button is not drawn:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if release.Disabled {
+		t.Fatal("取消强制 is dead while 1001 is forced")
 	}
 
 	// The value stays where the pin put it even though the rule fires every
@@ -163,7 +172,7 @@ func TestForceReleased(t *testing.T) {
 	// screen". S11's three steps are one point's story, and a search for the word
 	// anywhere passes on the other row's rule while the released one is still
 	// stuck.
-	if !waitRowSource(t, app, tt, 1001, i18n.SourceRule) {
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceRulePeriodic) {
 		t.Fatalf("row 1001 does not read the rule source after the release:\n%s",
 			strings.Join(tt.Texts(), "\n"))
 	}
@@ -237,4 +246,48 @@ func openInstanceIDFor(m *instance.Manager) string {
 		return ""
 	}
 	return list[0].ID
+}
+
+// TestForceInspectorClickReachesStation is N1=B: pressing the inspector's
+// 强制… / 取消强制 buttons (not a per-row box) must reach the station, and the
+// source column follows. It also pins the Tester discipline on this path.
+func TestForceInspectorClickReachesStation(t *testing.T) {
+	app, m, tt := s11App(t)
+	id := openInstanceID(app)
+
+	// Select the row so the inspector carries its force pair.
+	if err := tt.Click(i18n.Tf(i18n.Default, i18n.PointsRowLabel, 1001)); err != nil {
+		t.Fatalf("click row 1001: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	frame(app, tt)
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionForcePoint)); err != nil {
+		t.Fatalf("click inspector force: %v\n%s", err, strings.Join(tt.Texts(), "\n"))
+	}
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceForced) {
+		t.Fatalf("row 1001 does not read the forced source after the inspector press:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if !m.Forced(id, 1001) {
+		t.Fatal("the station does not hold the force after the inspector press")
+	}
+	// And back off through the same pair.
+	if err := tt.Click(i18n.T(i18n.Default, i18n.ActionReleaseForce)); err != nil {
+		t.Fatalf("click inspector release: %v", err)
+	}
+	if !waitRowSource(t, app, tt, 1001, i18n.SourceRulePeriodic) {
+		t.Fatalf("row 1001 does not return to the rule source after release:\n%s", strings.Join(tt.Texts(), "\n"))
+	}
+	if m.Forced(id, 1001) {
+		t.Fatal("the station still holds the force after the release press")
+	}
+	// Tester discipline on the inspector path: no owned writes, no static
+	// effects. (FrameRequested stays true while the live dot pulses, so it is
+	// not asserted here — the two slices above are the discipline that the
+	// force path itself owes.)
+	if got := tt.OwnedWrites(); len(got) != 0 {
+		t.Errorf("inspector force path wrote in an owned scope: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) != 0 {
+		t.Errorf("inspector force path made a static effect: %v", got)
+	}
+	_ = app
 }

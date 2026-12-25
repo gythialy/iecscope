@@ -68,13 +68,15 @@ type Item struct {
 // Store is a directory of parameter set files.
 type Store struct{ dir string }
 
-// DefaultDir is the per-OS configuration directory for this app.
+// DefaultDir is the per-OS configuration directory for this app: AppDir/sets.
+// Its parent is the single app root (see AppDir) — the instance manager root
+// and settings.json live there too, so the three stores share one tree.
 func DefaultDir() (string, error) {
-	base, err := os.UserConfigDir()
+	root, err := AppDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "iecscope", "sets"), nil
+	return filepath.Join(root, "sets"), nil
 }
 
 // Open prepares dir, creating it when missing.

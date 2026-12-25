@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S17 · locate a frame's byte offset</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S17</span>
+    <span class="t">locate a frame's byte offset</span>
+    <span class="sub">US12 · 5 步 · 板 flow-s17</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Detail-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S17.1</div>
+      <div>账本里打开一帧<div class="ann-note mono">TestFrameDetailLinkLayer</div></div>
+      <div class="state">ready → ready</div>
+      <div>FrameDetail.LinkLayer visible = true<div class="ann-note">板 detaila</div></div>
+      <div class="ann-note">A truncated frame: a partial tree plus the first failing offset</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S17.2</div>
+      <div>展开 ASDU 头<div class="ann-note mono">TestFrameDetailAsduHeader</div></div>
+      <div class="state">ready → ready</div>
+      <div>FrameDetail.AsduHeader visible = true<div class="ann-note">板 detaila</div></div>
+      <div class="ann-note">The object count disagrees with the payload: the point where they diverge is marked</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S17.3</div>
+      <div>展开一个信息对象<div class="ann-note mono">TestFrameDetailObjectExpands</div></div>
+      <div class="state">ready → ready</div>
+      <div>FrameDetail.Object.1 visible = true<div class="ann-note">板 detaila</div></div>
+      <div class="ann-note">An unknown type degrades to raw bytes, labelled unknown</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S17.4</div>
+      <div>把一帧的十六进制粘进随手解析<div class="ann-note mono">TestAdHocHexDissects</div></div>
+      <div class="state">ready → ready</div>
+      <div>HexInput.Tree visible = true<div class="ann-note">板 detaila</div></div>
+      <div class="ann-note">An odd number of hex characters: flagged in place</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S17.5</div>
+      <div>与原帧对比<div class="ann-note mono">TestCompareMarksOnlyDiff</div></div>
+      <div class="state">ready → ready</div>
+      <div>Compare.Field.TimeTag marked = true<div class="ann-note">板 detaila</div></div>
+      <div class="ann-note">A fifth window: refused with the limit stated</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">5 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

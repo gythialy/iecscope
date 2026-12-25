@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "note": "Machine-readable hard rules for tools/rules-audit/rules-audit.mjs. Mirrors the 47-49 yaml block in ~/.config/alma/FLOW.md; rule 57 v4 gates the fields.",
+  "rules": [
+    {
+      "id": 47,
+      "tier": "B",
+      "slice": "slice-01",
+      "runner": "macos",
+      "fail-sample": null,
+      "unblock": {
+        "channel": "implTree",
+        "owner": "developer",
+        "to-a": "build/gate/<sha>/tree/slice-01.json exists and its first frame carries an empty-*/error-* id"
+      },
+      "artifact": "tree/slice-01.json"
+    },
+    {
+      "id": 48,
+      "tier": "B",
+      "slice": "slice-01",
+      "runner": "macos",
+      "fail-sample": null,
+      "unblock": {
+        "channel": "implTree",
+        "owner": "developer",
+        "to-a": "same tree; alignment lines <=3 / vertical spacing unique values <=5 / row height and type steps in the contract registry"
+      },
+      "artifact": "tree/slice-01.json"
+    },
+    {
+      "id": 49,
+      "tier": "A",
+      "runner": "ubuntu",
+      "fail-sample": "printf '{\"baseline\":\"none\"}' | jq -er '.baseline | select(. != \"none\")'",
+      "expect-exit": "nonzero"
+    }
+  ]
+}

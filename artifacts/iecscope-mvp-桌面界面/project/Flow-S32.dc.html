@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S32 · settings window: open, navigate, commit</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S32</span>
+    <span class="t">settings window: open, navigate, commit</span>
+    <span class="sub">US18 · 12 步 · 板 flow-s32</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Settings-A <span class="ann-note">→</span> SettingsAppearance-A <span class="ann-note">→</span> Settings-A <span class="ann-note">→</span> Workspace-A <span class="ann-note">→</span> SettingsAppearance-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.1</div>
+      <div>点顶栏的设置钮（app.settings）<div class="ann-note mono">TestSettingsOpensFromTopbar</div></div>
+      <div class="state">listening → listening</div>
+      <div>Settings.Window visible = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.2</div>
+      <div>刚打开时看导航选中项<div class="ann-note mono">TestSettingsOpensOnNetworkPage</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Nav.Network selected = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.3</div>
+      <div>看每个页面的页标题与一句话说明<div class="ann-note mono">TestSettingsPageCarriesTitleAndSub</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Page.Title visible = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.4</div>
+      <div>点导航第 4 项「外观与语言」<div class="ann-note mono">TestSettingsNavSwitchesPage</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Page value = "appearance"<div class="ann-note">板 settingsappearancea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.5</div>
+      <div>在「网络」页点主站上限步进器的「−」<div class="ann-note mono">TestSettingsStepperStepsAndClamps</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.MasterCeiling value = "15"<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.6</div>
+      <div>只用 Tab 从导航走到底栏<div class="ann-note mono">TestSettingsTabOrderReachesFooter</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Foot focused = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.7</div>
+      <div>改一个字段后按 Esc<div class="ann-note mono">TestSettingsEscDiscardsDraft</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Window visible = false<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.8</div>
+      <div>改一个字段后点底栏的「取消」<div class="ann-note mono">TestSettingsCancelDiscardsDraft</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Discard pressed = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.9</div>
+      <div>改一个字段后点底栏的「保存」<div class="ann-note mono">TestSettingsSaveCommitsDraft</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Foot pressed = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.10</div>
+      <div>保存被拒（设置文件写不进去）<div class="ann-note mono">TestSettingsSaveRefusalStaysInPlace</div></div>
+      <div class="state">idle → idle</div>
+      <div>Settings.Footer.Error visible = true<div class="ann-note">板 settingsa</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.11</div>
+      <div>关掉设置窗<div class="ann-note mono">TestSettingsCloseKeepsMainView</div></div>
+      <div class="state">idle → idle</div>
+      <div>ViewSegment.Selected value = "commands"<div class="ann-note">板 workspacea</div></div>
+      <div class="ann-note"></div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S32.12</div>
+      <div>设置窗开着时从主窗顶栏切主题<div class="ann-note mono">TestSettingsWindowSharesThemeWithMain</div></div>
+      <div class="state">listening → listening</div>
+      <div>Settings.Theme state = "dark"<div class="ann-note">板 settingsappearancea</div></div>
+      <div class="ann-note"></div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">12 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

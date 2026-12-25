@@ -63,6 +63,11 @@ type builderForm struct {
 	listenAddr *u.Signal[string]
 	listener   *session.ReverseListener
 
+	// monDetail is the last monitoring telegram sent, field by field, as the
+	// pane draws it. It is the contract's ReverseSend.Detail: the frame's type,
+	// the address, the cause of transmission and the value that went out.
+	monDetail string
+
 	err  string
 	note string
 }
@@ -75,13 +80,9 @@ func (a *App) BuilderPane(p palette) {
 	l := a.language()
 	f := a.builder()
 
-	u.Column().Style(
-		s.Grow(1), s.Basis(0), s.MinHeight(0), s.Width(s.Percent(100)),
-		s.Background(p.Surface),
-	).Children(func() {
-		u.Row().Style(
-			s.Height(filterHeight), s.NoShrink(true), s.Width(s.Percent(100)),
-			s.Background(p.Panel),
+	pagePane(p, s.Grow(1), s.Basis(0), s.MinHeight(0),
+		s.Width(s.Percent(100))).Children(func() {
+		paneFilterBand(p,
 			s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline), s.Padding(0, 14),
 		).Children(func() {
 			u.Text(i18n.T(l, i18n.BuilderTitle)).Style(
@@ -98,9 +99,6 @@ func (a *App) BuilderPane(p palette) {
 			case f.note != "":
 				u.Text(f.note).Style(s.FontSize(typeLabel), s.TextColor(p.Success),
 					s.SingleLine(true), s.Ellipsis("…"))
-			default:
-				u.Text(i18n.T(l, i18n.BuilderHint)).Style(
-					s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 			}
 		})
 
@@ -138,18 +136,15 @@ func (a *App) builder() *builderForm {
 	return f.(*builderForm)
 }
 
-// builderHeading draws the heading every block of the pane shares. Both arguments
-// are keys rather than text: the heading and its hint are drawn from the catalogue
-// like every other label.
-func (a *App) builderHeading(p palette, title, hint i18n.Key) {
+// builderHeading draws the heading every block of the pane shares. The argument
+// is a key rather than text: the heading is drawn from the catalogue like every
+// other label.
+func (a *App) builderHeading(p palette, title i18n.Key) {
 	l := a.language()
-	u.Row().Style(s.Height(6), s.NoShrink(true))
-	u.Row().Style(s.Height(22), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	spacerRow()
+	captionLine().Children(func() {
 		u.Text(i18n.T(l, title)).Style(
 			s.FontSize(typeLabel), s.FontWeight(s.Bold), s.TextColor(p.Text))
-		u.Text("  "+i18n.T(l, hint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 	})
 }
 
@@ -157,10 +152,10 @@ func (a *App) builderHeading(p palette, title, hint i18n.Key) {
 // exactly those bytes on the wire.
 func (a *App) hexSection(p palette, f *builderForm) {
 	l := a.language()
-	a.builderHeading(p, i18n.BuilderHex, i18n.BuilderHexHint)
+	a.builderHeading(p, i18n.BuilderHex)
 
 	u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		u.TextArea(f.hex).Style(s.Height(96), s.Width(s.Percent(100)), s.Font("monospace"))
+		codeArea(u.TextArea(f.hex), hexAreaHeight)
 	})
 
 	// The preview is computed from the text on every frame: parsing a frame is
@@ -187,8 +182,8 @@ func (a *App) hexSection(p palette, f *builderForm) {
 		}
 	}
 
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		sendBytes := u.Button(i18n.T(l, i18n.ActionSendBytes)).Style(s.NoShrink(true))
+	fieldLine().Children(func() {
+		sendBytes := btn(i18n.T(l, i18n.ActionSendBytes)).Style(s.NoShrink(true))
 		sendBytes.OnClick(func() {
 			// A refusal is kept in place; nothing is sent, so the operator can
 			// fix the hex in the same pane.
@@ -203,8 +198,6 @@ func (a *App) hexSection(p palette, f *builderForm) {
 			a.setBusy(true)
 			go a.sendHex(f.hex.Get())
 		})
-		u.Text(i18n.T(l, i18n.BuilderSendHint)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 	})
 }
 
@@ -212,21 +205,21 @@ func (a *App) hexSection(p palette, f *builderForm) {
 // JSON and registered for the whole process.
 func (a *App) descriptorSection(p palette, f *builderForm) {
 	l := a.language()
-	a.builderHeading(p, i18n.BuilderDescriptor, i18n.BuilderDescHint)
+	a.builderHeading(p, i18n.BuilderDescriptor)
 
 	u.Row().Style(s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		u.TextArea(f.desc).Style(s.Height(120), s.Width(s.Percent(100)), s.Font("monospace"))
+		codeArea(u.TextArea(f.desc), descriptorAreaHeight)
 	})
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		reg := u.Button(i18n.T(l, i18n.ActionRegisterType)).Style(s.NoShrink(true))
+	fieldLine().Children(func() {
+		reg := btn(i18n.T(l, i18n.ActionRegisterType)).Style(s.NoShrink(true))
 		reg.OnClick(func() { a.registerDescriptor(f) })
-		fmtBtn := u.Button(i18n.T(l, i18n.ActionFormatJSON)).Style(s.NoShrink(true))
+		fmtBtn := btn(i18n.T(l, i18n.ActionFormatJSON)).Style(s.NoShrink(true))
 		fmtBtn.OnClick(func() { a.formatDescriptor(f) })
 	})
 
 	if list := session.Descriptors(); len(list) > 0 {
 		for _, d := range list {
-			u.Row().Style(s.Height(20), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+			registryRow().Children(func() {
 				u.Text(i18n.Tf(l, i18n.BuilderTypeRow, uint8(d.Type))).Style(
 					s.Width(72), s.NoShrink(true), s.Font("monospace"),
 					s.FontSize(typeData), s.TextColor(p.Text))
@@ -290,7 +283,7 @@ func (a *App) formatDescriptor(f *builderForm) {
 // makes this window the receiving end of a reverse session.
 func (a *App) monitorSection(p palette, f *builderForm) {
 	l := a.language()
-	a.builderHeading(p, i18n.BuilderMonitor, i18n.BuilderMonitorHint)
+	a.builderHeading(p, i18n.BuilderMonitor)
 
 	options := make([]string, 0, len(session.MonitoringTypes))
 	for _, t := range session.MonitoringTypes {
@@ -298,16 +291,16 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 	}
 	u.Select(f.monType, options).Style(s.Width(s.Percent(100)))
 
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text("CA").Style(s.Width(28), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.monCA).Style(s.Width(64), s.Height(28))
+		fieldInput(f.monCA, s.Width(64))
 		u.Text(" IOA").Style(s.Width(38), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.monIOA).Style(s.Width(80), s.Height(28))
+		fieldInput(f.monIOA, s.Width(80))
 		u.Text(" "+i18n.T(l, i18n.ColValue)).Style(s.Width(26), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.monValue).Style(s.Grow(1), s.Basis(0), s.Height(28))
+		fieldInput(f.monValue, s.Grow(1), s.Basis(0))
 	})
 
 	spec, specErr := f.monitoringSpec(l)
@@ -327,8 +320,8 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 			s.SingleLine(true), s.Ellipsis("…"))
 	}
 
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
-		sendMon := u.Button(i18n.T(l, i18n.ActionSendMonitor)).Style(s.NoShrink(true))
+	fieldLine().Children(func() {
+		sendMon := btn(i18n.T(l, i18n.ActionSendMonitor)).Style(s.NoShrink(true))
 		sendMon.OnClick(func() {
 			if specErr != nil {
 				f.err = specErr.Error()
@@ -343,20 +336,28 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 		})
 	})
 
+	// What the last telegram carried. The id rides the description: the
+	// visible words are the frame's own fields.
+	if f.monDetail != "" {
+		u.Text(f.monDetail).Description(ObsReverseSendDetail).Style(
+			s.Font("monospace"), s.FontSize(typeData), s.TextColor(p.TextMuted),
+			s.SingleLine(true), s.Ellipsis("…"))
+	}
+
 	// The listening end. It is a receiving end, not a simulation: the point table
 	// stays empty and an incoming telegram is counted and shown, not answered.
-	a.builderHeading(p, i18n.BuilderReceiver, i18n.BuilderReceiverHint)
-	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	a.builderHeading(p, i18n.BuilderReceiver)
+	formRow(s.Width(s.Percent(100))).Children(func() {
 		u.Text(i18n.T(l, i18n.FieldListen)).Style(s.Width(34), s.NoShrink(true),
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
-		u.TextInput(f.listenAddr).Style(s.Grow(1), s.Basis(0), s.Height(28))
+		fieldInput(f.listenAddr, s.Grow(1), s.Basis(0))
 	})
-	u.Row().Style(s.Height(28), s.NoShrink(true), s.Width(s.Percent(100))).Children(func() {
+	fieldLine().Children(func() {
 		if f.listener == nil {
-			start := u.Button(i18n.T(l, i18n.ActionStartListen)).Style(s.NoShrink(true))
+			start := btn(i18n.T(l, i18n.ActionStartListen)).Style(s.NoShrink(true))
 			start.OnClick(func() { a.startListening(f) })
 		} else {
-			stop := u.Button(i18n.T(l, i18n.ActionStopListen)).Style(s.NoShrink(true))
+			stop := btn(i18n.T(l, i18n.ActionStopListen)).Style(s.NoShrink(true))
 			stop.OnClick(func() {
 				_ = f.listener.Close()
 				f.listener = nil
@@ -369,11 +370,6 @@ func (a *App) monitorSection(p palette, f *builderForm) {
 				s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 		}
 	})
-	if f.listener == nil {
-		u.Text(i18n.T(l, i18n.BuilderListenerLimit)).Style(
-			s.FontSize(typeLabel), s.TextColor(p.TextMuted),
-			s.SingleLine(true), s.Ellipsis("…"))
-	}
 }
 
 // monitoringSpec turns the pane's text fields into the intent the session sends.
@@ -432,9 +428,15 @@ func (a *App) sendMonitoring(spec session.MonitoringSpec) {
 	a.mu.Lock()
 	if err != nil {
 		f.err = err.Error()
+		f.monDetail = ""
 	} else {
+		l := a.language()
 		f.err = ""
-		f.note = i18n.Tf(a.language(), i18n.NoticeSentIOA, frame.Type, spec.IOA)
+		f.note = i18n.Tf(l, i18n.NoticeSentIOA, frame.Type, spec.IOA)
+		// The four fields of the telegram that left: type, address, cause of
+		// transmission and the value the operator typed.
+		f.monDetail = f.note + " · " + frame.Cause.String() +
+			" · " + i18n.T(l, i18n.ColValue) + " " + strings.TrimSpace(spec.Value)
 	}
 	a.mu.Unlock()
 }

@@ -197,7 +197,6 @@ type Instance struct {
 	State    State
 	Endpoint string
 	Points   int
-	Tx, Rx   uint64
 	Masters  int
 	// Rules is how many rules this instance's dataset configured and the station
 	// is running (S5.1). Zero means the points only move when a master writes.
@@ -244,6 +243,16 @@ func (r *runtime) masters() int {
 		return 0
 	}
 	return r.sim.Sessions()
+}
+
+// points is how many information objects the station holds. Read from the
+// simulator for the same reason as masters: the station's table is the truth,
+// and a copy of its size goes stale the moment a point is added.
+func (r *runtime) points() int {
+	if r == nil || r.sim == nil {
+		return 0
+	}
+	return len(r.sim.Points())
 }
 
 // Manager owns the list. It is the only writer of an instance's state, and every
@@ -313,6 +322,31 @@ func (m *Manager) Root() string {
 	return m.root
 }
 
+// SetRoot points the list at another data root (F9.6). Instances that already
+// exist keep the directory they were made in: it is stored with the row, not
+// recomputed from the root, so a root change reaches the next create only.
+// The list itself moves to the new root, so the next start reads it there.
+//
+// An unusable root is refused and the old one kept: a settings file that points
+// at a directory the app cannot write would otherwise lose the list.
+func (m *Manager) SetRoot(dir string) error {
+	if strings.TrimSpace(dir) == "" {
+		return fmt.Errorf("%w: the data root cannot be empty", ErrSpec)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("instance: %w", err)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old := m.root
+	m.root = dir
+	if err := m.persist(); err != nil {
+		m.root = old
+		return err
+	}
+	return nil
+}
+
 // Ceiling is how many instances may exist at once.
 func (m *Manager) Ceiling() int {
 	m.mu.Lock()
@@ -379,6 +413,76 @@ func (m *Manager) Create(spec Spec) (*Instance, error) {
 	return inst.clone(), nil
 }
 
+// Duplicate copies an instance's specification into a new idle row. The role is
+// fixed at creation (F12.4), so a copy is the only way to get a second instance
+// of the same shape: the copy gets a name of its own, and a station's listening
+// port moves to one no other instance holds, so both can run at once. A master
+// keeps its host and port — it dials the same station.
+//
+// The ceiling is the window's to enforce, as it is for the plus and the wizard.
+func (m *Manager) Duplicate(id string) (*Instance, error) {
+	m.mu.Lock()
+	src := m.findByID(id)
+	if src == nil {
+		m.mu.Unlock()
+		return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+	spec := copySpec(src.Spec)
+	spec.Name = m.uniqueName(src.Spec.Name)
+	if spec.Proto == Proto104 && spec.Role == Slave {
+		spec.Port = m.freePortFrom(src.Spec.Port)
+	}
+	m.mu.Unlock()
+	return m.Create(spec)
+}
+
+// copySpec copies the slices: two instances may not share a point table, or an
+// edit of one would change the other behind the manager's back.
+func copySpec(spec Spec) Spec {
+	spec.Rules = slices.Clone(spec.Rules)
+	blocks := spec.Blocks
+	spec.Blocks = make([]Block, len(blocks))
+	for i, b := range blocks {
+		b.Points = slices.Clone(b.Points)
+		spec.Blocks[i] = b
+	}
+	return spec
+}
+
+// uniqueName is name, or the first "name N" no instance has. The caller holds
+// m.mu.
+func (m *Manager) uniqueName(name string) string {
+	if m.find(name) == nil {
+		return name
+	}
+	for n := 2; ; n++ {
+		cand := name + " " + strconv.Itoa(n)
+		if m.find(cand) == nil {
+			return cand
+		}
+	}
+}
+
+// freePortFrom is the first port above from that no instance holds, wrapping
+// once. It only knows the list: a port another program holds is refused at
+// start, with its own message. The caller holds m.mu.
+func (m *Manager) freePortFrom(from int) int {
+	for off := 1; off < 65536; off++ {
+		p := (from+off-1)%65535 + 1
+		taken := false
+		for _, inst := range m.list {
+			if inst.Spec.Proto == Proto104 && inst.Spec.Port == p {
+				taken = true
+				break
+			}
+		}
+		if !taken {
+			return p
+		}
+	}
+	return from
+}
+
 // List is the whole list in creation order, as snapshots.
 func (m *Manager) List() []*Instance {
 	m.mu.Lock()
@@ -410,6 +514,10 @@ func (m *Manager) snapshot(inst *Instance) *Instance {
 	if rt := m.run[inst.ID]; rt != nil {
 		c.Masters = rt.masters()
 		c.Rules = rt.rules
+		// The point count lives on the running station, not on the row: a
+		// snapshot that left it zero made the overview read "0 点" for a
+		// station answering with a full table.
+		c.Points = rt.points()
 	}
 	return c
 }
@@ -452,6 +560,11 @@ func (m *Manager) Remove(id string) error {
 		return fmt.Errorf("%w: %s is %s", ErrRunning, inst.Spec.Name, inst.State)
 	}
 	m.list = slices.DeleteFunc(m.list, func(other *Instance) bool { return other.ID == id })
+	// A removed row cannot stay the remembered one: LastOpen must never name a
+	// row Get cannot return, in this run or the next (restore drops it too).
+	if m.lastOpen == id {
+		m.lastOpen = ""
+	}
 	return m.persist()
 }
 
@@ -522,6 +635,20 @@ func (m *Manager) StationPoints(id string) []sim.Point {
 		return nil
 	}
 	return rt.sim.Points()
+}
+
+// StationPoint is one point of a running station, by address. The points pane
+// reads one row per frame to keep its values live, and a whole-table copy per
+// row would be the table's size against itself; the second return is false when
+// the instance is not a running station or holds no such address.
+func (m *Manager) StationPoint(id string, ioa uint32) (sim.Point, bool) {
+	m.mu.Lock()
+	rt := m.run[id]
+	m.mu.Unlock()
+	if rt == nil || rt.sim == nil {
+		return sim.Point{}, false
+	}
+	return rt.sim.Point(ioa)
 }
 
 // observeFn binds the manager's observer to one instance, so the window receives

@@ -30,6 +30,8 @@ func agentApp(t *testing.T) *App {
 		t.Fatalf("config: %v", err)
 	}
 	app := New(ledger.New(64), session.New(ledger.New(64)), sets, testManager())
+	// Seed is System now; pin concrete default for host independence.
+	app.lang.Set(i18n.Default)
 	t.Cleanup(func() {
 		app.mu.Lock()
 		defer app.mu.Unlock()
@@ -78,12 +80,11 @@ func TestAgentSwitchStartsAndStops(t *testing.T) {
 		t.Errorf("token mode = %o, want 600", perm)
 	}
 
+	// The status line is the contract's AgentSwitch.Status: the listening
+	// word, then the address the kernel bound.
 	tt := settle(t, app, agentFrame(app, false))
-	if _, ok := tt.Find(i18n.T(i18n.Default, i18n.MCPListening)); !ok {
-		t.Error("the pane does not say listening")
-	}
-	if _, ok := tt.Find(got.addr); !ok {
-		t.Error("the pane does not show the address")
+	if want := observableText(i18n.Default, ObsAgentSwitchStatus) + " · " + got.addr; !tt.HasExactText(want) {
+		t.Errorf("the pane does not read %q", want)
 	}
 
 	edit(app, func() { app.setAgentEnabled(false) })

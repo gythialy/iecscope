@@ -37,6 +37,11 @@ type editorForm struct {
 	dirty bool
 	// dirtySig is dirty as a signal: the unsaved mark follows it.
 	dirtySig *u.Signal[bool]
+	// revSig counts the edits that change what the editor draws: the tabs, the
+	// type row, the blocks and the refusal lines are made from plain fields, so
+	// the body is remade when this moves. It is a counter rather than a bool
+	// because two edits in a row both have to redraw.
+	revSig *u.Signal[int]
 
 	// The add-block row: the type, and the address range as typed.
 	typeName  dataset.TypeID
@@ -49,6 +54,12 @@ type editorForm struct {
 	// at once is a screen with no single subject.
 	editingBlock int
 	lastNotice   string
+
+	// problems is what dataset.Validate last said about the draft. It is the
+	// model's answer, kept rather than recomputed per frame, so the editor's
+	// own lines (F13.6's type and contiguity refusals) and the save button all
+	// read one result.
+	problems []dataset.Problem
 }
 
 // emptyDraft is what the editor opens on: a dataset with no name and no blocks.
@@ -67,6 +78,8 @@ func (f *editorForm) resetDraft() {
 	f.name = ""
 	f.lastError = ""
 	f.lastNotice = ""
+	f.problems = nil
+	f.touch()
 }
 
 // loadDraft opens an existing dataset for editing. Copying it here is what makes
@@ -81,23 +94,29 @@ func (f *editorForm) loadDraft(d dataset.Dataset) {
 	f.name = d.Name
 	f.lastError = ""
 	f.lastNotice = ""
+	f.refreshProblems()
 }
 
 // addBlock appends one block to the current category from the add-block fields.
 // A range that does not parse is a message in the footer, not a silent no-op.
 func (f *editorForm) addBlock() {
+	// A refusal is drawn in the footer, so it too has to redraw it.
+	refuse := func(key i18n.Key) {
+		f.lastError = i18n.T(i18n.Default, key)
+		f.touch()
+	}
 	from, err := parseAddr(f.from)
 	if err != nil {
-		f.lastError = i18n.T(i18n.Default, i18n.ErrBadIOA)
+		refuse(i18n.ErrBadIOA)
 		return
 	}
 	to, err := parseAddr(f.to)
 	if err != nil {
-		f.lastError = i18n.T(i18n.Default, i18n.ErrBadIOA)
+		refuse(i18n.ErrBadIOA)
 		return
 	}
 	if to < from {
-		f.lastError = i18n.T(i18n.Default, i18n.DatasetErrRange)
+		refuse(i18n.DatasetErrRange)
 		return
 	}
 	if f.draft.Blocks == nil {
@@ -109,9 +128,40 @@ func (f *editorForm) addBlock() {
 
 	// A refusal is shown the moment the block lands, not at save: the operator
 	// is looking at the block they just made.
-	if problems := dataset.Validate(f.draft); len(problems) > 0 {
-		f.lastError = problems[0].String()
+	f.refreshProblems()
+}
+
+// refreshProblems asks the model what is wrong with the draft now, and keeps
+// the answer for the editor's lines and the save button.
+func (f *editorForm) refreshProblems() {
+	f.problems = dataset.Validate(f.draft)
+	f.touch()
+}
+
+// revCell is the editor's revision counter as a signal: the body follows it, so
+// a block added after the editor was drawn is drawn.
+func (f *editorForm) revCell() *u.Signal[int] {
+	// Made by New, never here: a signal made inside a binding is a new one each
+	// time the binding runs, and the value it held is lost.
+	return f.revSig
+}
+
+// touch says the editor's state changed in a way the body has to redraw for.
+func (f *editorForm) touch() {
+	if f.revSig != nil {
+		f.revSig.Update(func(n int) int { return n + 1 })
 	}
+}
+
+// firstProblem returns the first problem of one kind, and false when there is
+// none.
+func (f *editorForm) firstProblem(k dataset.Kind) (dataset.Problem, bool) {
+	for _, p := range f.problems {
+		if p.Kind == k {
+			return p, true
+		}
+	}
+	return dataset.Problem{}, false
 }
 
 // setRule applies one rule to every point of every block in the current
@@ -127,9 +177,7 @@ func (f *editorForm) setRule(rule dataset.Rule) {
 	}
 	f.setDirty(true)
 	f.lastError = ""
-	if problems := dataset.Validate(f.draft); len(problems) > 0 {
-		f.lastError = problems[0].String()
-	}
+	f.refreshProblems()
 }
 
 // clearRules removes every rule from the current category.
@@ -141,7 +189,13 @@ func (f *editorForm) clearRules() {
 		}
 	}
 	f.setDirty(true)
+	f.refreshProblems()
 }
+
+// maxIOA is the widest address an instance's IOA field holds: three octets, as
+// the protocol writes them. A longer number is refused where it is typed
+// rather than stored and truncated on the wire.
+const maxIOA = 0xFFFFFF
 
 // parseAddr reads an address field.
 func parseAddr(s string) (uint32, error) {
@@ -149,42 +203,59 @@ func parseAddr(s string) (uint32, error) {
 	if err != nil {
 		return 0, err
 	}
+	if v > maxIOA {
+		return 0, strconv.ErrRange
+	}
 	return uint32(v), nil
 }
 
 // datasetScreen is the editor.
 func (a *App) datasetScreen() {
 	p := paletteFor(a.Dark.Peek())
-	u.Current().SetTheme(theme(a.Dark.Peek()))
 	l := a.language()
 
 	u.Column().Style(
 		s.Grow(1), s.Basis(0), s.Height(s.Percent(100)),
 		s.Width(s.Percent(100)), s.Background(p.Surface),
 	).Children(func() {
-		a.datasetTopbar(p, l)
-		u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
-			s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
-			u.Column().Style(
-				s.Width(560), s.NoShrink(true), s.Height(s.Percent(100)), s.MinHeight(0),
-				s.Background(p.Panel), s.Radius(cardRadius),
-				s.BorderWidth(1), s.BorderColor(p.Hairline), s.Padding(14, 14), s.Gap(8),
-			).Children(func() {
-				a.datasetTabs(p, l)
-				a.datasetAddRow(p, l)
-				a.datasetBlocks(p, l)
-			})
+		a.shell(p, func() {
+			// The top bar stays outside: its name field is typed in, and a
+			// field remade on every edit is a field that loses the caret.
+			a.datasetTopbar(p, l)
+			// Everything below reads the draft's plain fields, so it is remade
+			// when the editor says the draft changed (see editorForm.touch):
+			// the tabs, the type row, the blocks and the refusal lines are one
+			// body, because a refusal is about the blocks above it.
+			u.DynamicOn(func() int { return a.ds.revCell().Get() }, func(int) {
+				u.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0),
+					s.Width(s.Percent(100)), s.Padding(16, 18)).Children(func() {
+					u.Column().Style(
+						s.Width(560), s.NoShrink(true), s.Height(s.Percent(100)), s.MinHeight(0),
+						s.Background(p.Panel), s.Radius(cardRadius),
+						s.BorderWidth(1), s.BorderColor(p.Hairline), s.Padding(14, 14), s.Gap(8),
+					).Children(func() {
+						a.datasetTabs(p, l)
+						a.datasetAddRow(p, l)
+						a.datasetBlocks(p, l)
+						a.datasetProblems(p, l)
+					})
 
-			u.Row().Style(s.Width(16), s.NoShrink(true))
-			u.Column().Style(
-				s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinHeight(0),
-				s.Background(p.Panel), s.Radius(cardRadius),
-				s.BorderWidth(1), s.BorderColor(p.Hairline), s.Padding(14, 14), s.Gap(8),
-			).Children(func() {
-				a.datasetRulePanel(p, l)
+					u.Row().Style(s.Width(16), s.NoShrink(true))
+					u.Column().Style(
+						s.Grow(1), s.Basis(0), s.Height(s.Percent(100)), s.MinHeight(0),
+						s.Background(p.Panel), s.Radius(cardRadius),
+						s.BorderWidth(1), s.BorderColor(p.Hairline), s.Padding(14, 14), s.Gap(8),
+					).Children(func() {
+						a.datasetRulePanel(p, l)
+					})
+				})
 			})
 		})
-		a.datasetStatus(p, l)
+		// The footer is the draft's counts and the last refusal, so it follows
+		// the same counter as the body above it.
+		u.DynamicOn(func() int { return a.ds.revCell().Get() }, func(int) {
+			a.datasetStatus(p, l)
+		})
 	})
 }
 
@@ -196,10 +267,6 @@ func (a *App) datasetTopbar(p palette, l i18n.Lang) {
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.Hairline),
 		s.Padding(0, 12), s.Gap(14), s.Align(s.Center),
 	).Children(func() {
-		back := u.Button(i18n.T(l, i18n.ActionBack)).Style(s.NoShrink(true))
-		back.OnClick(func() {
-			a.screen.Set(screenAssets)
-		})
 		u.Text(i18n.T(l, i18n.PageDataset)).Style(
 			s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
 		u.Row().Style(s.Grow(1), s.Basis(0))
@@ -215,7 +282,7 @@ func (a *App) datasetTopbar(p palette, l i18n.Lang) {
 			s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		in := u.TextInput(a.textCell(&a.ds.name, "ds.name")).Style(s.Width(160), s.Height(28))
 		in.Label(observableText(l, ObsDatasetName))
-		save := u.PrimaryButton(i18n.T(l, i18n.ActionSaveDataset)).Style(s.NoShrink(true)).
+		save := primaryBtn(i18n.T(l, i18n.ActionSaveDataset)).Style(s.NoShrink(true)).
 			Tooltip(observableText(l, ObsDatasetSave))
 		// An empty draft is a save an instance cannot start from, and a draft with
 		// problems is a save the library would have to refuse anyway. A binding,
@@ -240,7 +307,7 @@ func (a *App) datasetTabs(p palette, l i18n.Lang) {
 				if blocks := a.ds.draft.Blocks[cat]; len(blocks) > 0 {
 					label = i18n.Tf(l, i18n.DatasetTabCount, string(cat), len(blocks))
 				}
-				b := u.Button(label).Style(s.NoShrink(true))
+				b := btn(label).Style(s.NoShrink(true))
 				if a.ds.cat == cat {
 					b = b.Style(s.BorderWidth(1), s.BorderColor(p.Accent))
 				}
@@ -249,6 +316,7 @@ func (a *App) datasetTabs(p palette, l i18n.Lang) {
 					if types := dataset.Allowed(cat); len(types) > 0 {
 						a.ds.typeName = types[0]
 					}
+					a.ds.touch()
 				})
 			}
 		})
@@ -267,8 +335,11 @@ func (a *App) datasetAddRow(p palette, l i18n.Lang) {
 			if a.ds.typeName == t {
 				label = "· " + label
 			}
-			b := u.Button(label).Style(s.NoShrink(true))
-			b.OnClick(func() { a.ds.typeName = t })
+			b := btn(label).Style(s.NoShrink(true))
+			b.OnClick(func() {
+				a.ds.typeName = t
+				a.ds.touch()
+			})
 		}
 	})
 	u.Row().Style(s.Height(30), s.NoShrink(true), s.Width(s.Percent(100)),
@@ -280,7 +351,7 @@ func (a *App) datasetAddRow(p palette, l i18n.Lang) {
 		u.Text("–").Style(s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 		to := u.TextInput(a.textCell(&a.ds.to, "ds.to")).Style(s.Width(72), s.Height(28))
 		to.Label(observableText(l, ObsDatasetTo))
-		add := u.Button(i18n.T(l, i18n.ActionAddBlock)).Style(s.NoShrink(true)).
+		add := linkBtn(i18n.T(l, i18n.ActionAddBlock)).Style(s.NoShrink(true)).
 			Label(observableText(l, ObsDatasetAddBlock))
 		add.OnClick(func() { a.ds.addBlock() })
 	})
@@ -320,7 +391,7 @@ func (a *App) datasetBlocks(p palette, l i18n.Lang) {
 						to := u.TextInput(a.textCell(&a.ds.to, "ds.to")).
 							Style(s.Width(64), s.Height(24))
 						to.Label(observableText(l, ObsDatasetTo))
-						save := u.Button(i18n.T(l, i18n.ActionSaveSettings)).Style(s.NoShrink(true))
+						save := btn(i18n.T(l, i18n.ActionSaveSettings)).Style(s.NoShrink(true))
 						save.OnClick(func() {
 							f, err1 := parseAddr(a.ds.from)
 							tt, err2 := parseAddr(a.ds.to)
@@ -329,17 +400,30 @@ func (a *App) datasetBlocks(p palette, l i18n.Lang) {
 								a.ds.editingBlock = -1
 							}
 						})
-						cancel := u.Button(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
-						cancel.OnClick(func() { a.ds.editingBlock = -1 })
+						cancel := btn(i18n.T(l, i18n.ActionCancel)).Style(s.NoShrink(true))
+						cancel.OnClick(func() {
+							a.ds.editingBlock = -1
+							a.ds.touch()
+						})
 					} else {
-						edit := u.Button(i18n.T(l, i18n.ActionEditRange)).Style(s.NoShrink(true))
+						edit := linkBtn(i18n.T(l, i18n.ActionEditRange)).Style(s.NoShrink(true))
 						edit.OnClick(func() {
 							a.ds.editingBlock = i
 							a.ds.from, a.ds.to = fmt.Sprint(b.From), fmt.Sprint(b.To)
+							// The cells keep their own values from the add-block
+							// row above: flushCells would copy them back over
+							// the range just written, so seed them too.
+							if cell, ok := a.textCells["ds.from"]; ok {
+								cell.Set(a.ds.from)
+							}
+							if cell, ok := a.textCells["ds.to"]; ok {
+								cell.Set(a.ds.to)
+							}
+							a.ds.touch()
 						})
 						// F13.2: the block's own batch, narrower than the
 						// category-wide one the right column applies.
-						rule := u.Button(i18n.T(l, i18n.ActionBlockRule)).Style(s.NoShrink(true)).
+						rule := linkBtn(i18n.T(l, i18n.ActionBlockRule)).Style(s.NoShrink(true)).
 							Label(observableText(l, ObsBlockRule))
 						rule.OnClick(func() {
 							a.ds.setBlockRule(a.ds.cat, i,
@@ -374,9 +458,24 @@ func (a *App) datasetPointRow(p palette, l i18n.Lang, block int, pt dataset.Poin
 		val := u.TextInput(a.textCell(&pt.Value, fmt.Sprintf("ds.pt.%d", pt.IOA))).
 			Style(s.Width(120), s.Height(24))
 		val.Label(observableText(l, ObsDatasetInitial))
-		a.deferred(func() {
-			if v := a.textCell(&pt.Value, fmt.Sprintf("ds.pt.%d", pt.IOA)).Get(); v != pt.Value {
-				a.ds.setInitialValue(a.ds.cat, block, pt.IOA, v)
+		// The user's edit, not a deferred copy: the deferred queue runs at
+		// the start of a frame, before the typed value has had a frame to
+		// land in, and its comparison was against this row's copy — which
+		// flushCells had already overwritten with the cell. OnChange runs
+		// inside the input handler, with the new text already in the cell,
+		// so the refusal sees exactly what was typed.
+		val.OnChange(func() {
+			v := a.textCell(&pt.Value, fmt.Sprintf("ds.pt.%d", pt.IOA)).Peek()
+			a.ds.setInitialValue(a.ds.cat, block, pt.IOA, v)
+			// A refusal leaves the typed text in the cell but not in the
+			// draft: put the draft's standing value back so the cell stops
+			// showing a value the type cannot hold.
+			if a.ds.lastError != "" {
+				for _, p := range a.ds.draft.Blocks[a.ds.cat][block].Points {
+					if p.IOA == pt.IOA {
+						a.textCell(&pt.Value, fmt.Sprintf("ds.pt.%d", pt.IOA)).Set(p.Value)
+					}
+				}
 			}
 		})
 		if pt.Rule != nil {
@@ -393,21 +492,19 @@ func (a *App) datasetPointRow(p palette, l i18n.Lang, block int, pt dataset.Poin
 func (a *App) datasetRulePanel(p palette, l i18n.Lang) {
 	u.Text(i18n.T(l, i18n.DatasetRuleTitle)).Style(
 		s.FontSize(typeTitle), s.FontWeight(s.Bold), s.TextColor(p.Text))
-	u.Text(i18n.T(l, i18n.DatasetRuleHint)).Style(
-		s.FontSize(typeLabel), s.TextColor(p.TextMuted))
 
 	// The digital pair is the one the contract names, and it is the one an
 	// operator reaches for: 2s 翻转 is how a DI point behaves in the field.
-	flip2 := u.Button(i18n.T(l, i18n.DatasetRuleFlip2s)).Style(s.NoShrink(true)).
+	flip2 := btn(i18n.T(l, i18n.DatasetRuleFlip2s)).Style(s.NoShrink(true)).
 		Label(observableText(l, ObsDatasetRuleFlip))
 	flip2.OnClick(func() {
 		a.ds.setRule(dataset.Rule{Every: int64(2 * time.Second), Op: dataset.RuleToggle})
 	})
-	flip5 := u.Button(i18n.T(l, i18n.DatasetRuleFlip5s)).Style(s.NoShrink(true))
+	flip5 := btn(i18n.T(l, i18n.DatasetRuleFlip5s)).Style(s.NoShrink(true))
 	flip5.OnClick(func() {
 		a.ds.setRule(dataset.Rule{Every: int64(5 * time.Second), Op: dataset.RuleToggle})
 	})
-	clr := u.Button(i18n.T(l, i18n.DatasetRuleClear)).Style(s.NoShrink(true))
+	clr := btn(i18n.T(l, i18n.DatasetRuleClear)).Style(s.NoShrink(true))
 	clr.OnClick(func() { a.ds.clearRules() })
 
 	// Every distinct rule the category carries, once each, with the number of
@@ -437,10 +534,47 @@ func (a *App) datasetRulePanel(p palette, l i18n.Lang) {
 			s.FontSize(typeHint), s.TextColor(p.TextMuted))
 		return
 	}
-	for _, line := range lines {
-		u.Text(line).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
+	for i, line := range lines {
+		el := u.Text(line).Style(s.FontSize(typeHint), s.TextColor(p.TextMuted),
 			s.SingleLine(true), s.Ellipsis("…"))
+		if i == 0 {
+			el.Description(ObsDatasetRules)
+		}
 	}
+}
+
+// datasetProblems draws F13.6's refusals where the blocks are: a type the
+// category does not accept, with the ones it does, and a type another one broke.
+// Their text comes from observableText, so the line on screen is the contract's
+// id in the contract's words rather than a second wording written here.
+func (a *App) datasetProblems(p palette, l i18n.Lang) {
+	if prob, ok := a.ds.firstProblem(dataset.KindType); ok {
+		line := observableText(l, ObsDatasetEditorTypeError, typeList(prob.Category))
+		u.Text(line).Style(s.FontSize(typeLabel), s.TextColor(p.Danger)).Label(line)
+	}
+	if prob, ok := a.ds.firstProblem(dataset.KindContiguity); ok {
+		line := observableText(l, ObsDatasetEditorContiguity, prob.IOA)
+		u.Text(line).Style(s.FontSize(typeLabel), s.TextColor(p.Danger)).Label(line)
+	}
+	for _, prob := range a.ds.problems {
+		// Everything without a line of its own (an overlap, a rule that cannot
+		// run) is said once, in the model's words.
+		if prob.Kind != dataset.KindOther {
+			continue
+		}
+		u.Text(prob.String()).Style(s.FontSize(typeLabel), s.TextColor(p.Danger))
+		break
+	}
+}
+
+// typeList renders a category's legal types the way a refusal names them.
+func typeList(cat dataset.Category) string {
+	types := dataset.Allowed(cat)
+	names := make([]string, len(types))
+	for i, t := range types {
+		names[i] = string(t)
+	}
+	return strings.Join(names, ", ")
 }
 
 // datasetStatus is the footer: the draft's counts, and whatever the last action
@@ -473,6 +607,7 @@ func (a *App) saveDraft(overwrite bool) {
 	name := strings.TrimSpace(a.ds.name)
 	if name == "" {
 		a.ds.lastError = i18n.T(a.language(), i18n.DatasetErrName)
+		a.ds.touch()
 		return
 	}
 	d := a.ds.draft.Clone()
@@ -482,9 +617,10 @@ func (a *App) saveDraft(overwrite bool) {
 		// press takes it.
 		if errors.Is(err, dataset.ErrDuplicate) {
 			a.ds.lastError = i18n.Tf(a.language(), i18n.DatasetErrExists, name)
-			return
+		} else {
+			a.ds.lastError = err.Error()
 		}
-		a.ds.lastError = err.Error()
+		a.ds.touch()
 		return
 	}
 	a.ds.setDirty(false)
@@ -512,9 +648,7 @@ func (f *editorForm) setBlockRule(cat dataset.Category, at int, rule dataset.Rul
 	}
 	f.setDirty(true)
 	f.lastError = ""
-	if problems := dataset.Validate(f.draft); len(problems) > 0 {
-		f.lastError = problems[0].String()
-	}
+	f.refreshProblems()
 }
 
 // retypeBlock changes a block's address range, rebuilding its points.
@@ -527,6 +661,7 @@ func (f *editorForm) retypeBlock(cat dataset.Category, at int, from, to uint32) 
 	blocks := f.draft.Blocks[cat]
 	if at < 0 || at >= len(blocks) || to < from {
 		f.lastError = i18n.T(i18n.Default, i18n.DatasetErrRange)
+		f.touch()
 		return
 	}
 	kept := make(map[uint32]dataset.Point, len(blocks[at].Points))
@@ -546,8 +681,50 @@ func (f *editorForm) retypeBlock(cat dataset.Category, at int, from, to uint32) 
 	f.draft.Blocks[cat] = blocks
 	f.setDirty(true)
 	f.lastError = ""
-	if problems := dataset.Validate(f.draft); len(problems) > 0 {
-		f.lastError = problems[0].String()
+	f.refreshProblems()
+}
+
+// retypePoint gives one address another type, splitting its block when the
+// address sits inside one. F13.6's second rule is about one address coming
+// back to an earlier type between two addresses of another, so the operator
+// changes that address, not the whole block: the block is split around it and
+// the points keep their names, values and rules.
+func (f *editorForm) retypePoint(cat dataset.Category, ioa uint32, t dataset.TypeID) {
+	blocks := f.draft.Blocks[cat]
+	for i, b := range blocks {
+		if ioa < b.From || ioa > b.To {
+			continue
+		}
+		if b.Type == t {
+			return
+		}
+		kept := make(map[uint32]dataset.Point, len(b.Points))
+		for _, pt := range b.Points {
+			kept[pt.IOA] = pt
+		}
+		var out []dataset.Block
+		add := func(typ dataset.TypeID, from, to uint32) {
+			nb := dataset.NewBlock(typ, from, to)
+			for j := range nb.Points {
+				if old, ok := kept[nb.Points[j].IOA]; ok {
+					nb.Points[j] = old
+				}
+			}
+			out = append(out, nb)
+		}
+		if b.From < ioa {
+			add(b.Type, b.From, ioa-1)
+		}
+		add(t, ioa, ioa)
+		if ioa < b.To {
+			add(b.Type, ioa+1, b.To)
+		}
+		blocks = append(blocks[:i], append(out, blocks[i+1:]...)...)
+		f.draft.Blocks[cat] = blocks
+		f.setDirty(true)
+		f.lastError = ""
+		f.refreshProblems()
+		return
 	}
 }
 
@@ -569,12 +746,14 @@ func (f *editorForm) setInitialValue(cat dataset.Category, at int, ioa uint32, v
 		}
 		if err := dataset.CheckValue(kindOfType(typeIDOf(string(blocks[at].Type))), value); err != nil {
 			f.lastError = err.Error()
+			f.touch()
 			return
 		}
 		blocks[at].Points[j].Value = value
 		f.draft.Blocks[cat] = blocks
 		f.setDirty(true)
 		f.lastError = ""
+		f.refreshProblems()
 		return
 	}
 }
@@ -584,6 +763,7 @@ func (f *editorForm) setInitialValue(cat dataset.Category, at int, ioa uint32, v
 func newEditorForm() *editorForm {
 	f := &editorForm{}
 	f.dirtySig = u.NewSignal(false)
+	f.revSig = u.NewSignal(0)
 	return f
 }
 

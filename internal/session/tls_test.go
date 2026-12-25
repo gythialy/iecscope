@@ -295,4 +295,33 @@ func TestTLSSettingsRefuseHalfAClientCertificate(t *testing.T) {
 	if _, err := (session.TLSSettings{CAFile: missing}).Config(); err == nil {
 		t.Fatalf("a CA file that does not exist was accepted")
 	}
+
+	// Skipping the peer's check must not skip our own certificate either:
+	// half a pair is still refused with verification off.
+	if _, err := (session.TLSSettings{SkipVerify: true, CertFile: certPath}).Config(); err == nil {
+		t.Fatalf("half a client certificate was accepted with verification skipped")
+	}
+
+	// And a whole pair still lands in the config with verification off: the
+	// skip drops the peer's check, never our identity.
+	material := newTestCert(t, []string{"localhost"}, []net.IP{net.ParseIP(loopbackHost)})
+	keyPath := filepath.Join(dir, "client-key.pem")
+	keyDER, err := x509.MarshalECPrivateKey(material.cert.PrivateKey.(*ecdsa.PrivateKey))
+	if err != nil {
+		t.Fatalf("marshal client key: %v", err)
+	}
+	keyBody := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	if err := os.WriteFile(keyPath, keyBody, 0o600); err != nil {
+		t.Fatalf("write client key: %v", err)
+	}
+	cfg, err := (session.TLSSettings{SkipVerify: true, CertFile: material.pemPath, KeyFile: keyPath}).Config()
+	if err != nil {
+		t.Fatalf("a whole pair with verification skipped: %v", err)
+	}
+	if !cfg.InsecureSkipVerify {
+		t.Fatal("verification was not skipped")
+	}
+	if len(cfg.Certificates) != 1 {
+		t.Fatalf("the client certificate was dropped with verification skipped: %d pair(s)", len(cfg.Certificates))
+	}
 }

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>流程 S25 · redundancy switchover</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body class="light ann-page">
+<x-dc>
+<div class="app" style="grid-template-rows:auto 1fr auto">
+
+  <header class="ann-head">
+    <span class="ann-chip">S25</span>
+    <span class="t">redundancy switchover</span>
+    <span class="sub">US15 · 2 步 · 板 flow-s25 · 原型 flow-s25</span>
+  </header>
+  <main class="main" style="padding:18px 24px;gap:12px;overflow:hidden">
+    <div class="ann-note">路径：Overview-A</div>
+    <div class="ann-step" style="border-bottom:0;border-top:1px solid var(--ann-line);position:sticky;top:0">
+      <div class="id">Step</div><div class="ann-chip" style="height:18px;justify-self:start">动作 · 断言</div><div class="ann-chip" style="height:18px;justify-self:start">状态</div><div class="ann-chip" style="height:18px;justify-self:start">可观察结果 · 板</div><div class="ann-chip" style="height:18px;justify-self:start">失败 / 取消 / 回退</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S25.1</div>
+      <div>拉掉主用平面<div class="ann-note mono">TestStandbyTakesOver</div></div>
+      <div class="state">listening → listening</div>
+      <div>Redundancy.Active text = "standby · active plane dropped · 4.2 s"<div class="ann-note">板 overviewa</div></div>
+      <div class="ann-note">Repeated flapping: at most three switches per minute</div>
+    </div>
+    <div class="ann-step">
+      <div class="id">S25.2</div>
+      <div>两平面皆断<div class="ann-note mono">TestBothPlanesDownFails</div></div>
+      <div class="state">listening → failed</div>
+      <div>双平面不可用<div class="ann-note">板 overviewa</div></div>
+      <div class="ann-note">Recovery of either plane resumes the session without reconfiguring</div>
+    </div>
+  </main>
+
+  <footer class="status"><span class="ann-note">标注页 · 不进实现 · 颜色只用 ann-* 与 app token</span><span class="grow"></span><span class="ann-note">2 步 · 来自 contract.flows</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1100}}'>
+class Component extends DCLogic {}
+</script>
+</body>
+</html>

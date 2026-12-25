@@ -34,17 +34,37 @@ func TestCreateNotBlockedByCount(t *testing.T) {
 	tt := u.NewTester(app.View, 1440, 900)
 	tt.Frame()
 
+	// Two create entries are drawn now, by design: the rail's plus follows the
+	// ceiling (F12.3) and disables itself past it, while the strip's button is
+	// the manager's door. This test is about the manager, so it reads the one
+	// right of the rail.
 	create := observableText(i18n.Default, ObsActionNewInstance)
-	if in, ok := access(t, tt, create); !ok {
-		t.Fatalf("%q not found:\n%s", create, strings.Join(tt.Texts(), "\n"))
-	} else if in.Disabled {
+	in, ok := accessRightOf(t, tt, create, sidebarWidth)
+	if !ok {
+		t.Fatalf("%q not found right of the sidebar:\n%s", create, strings.Join(tt.Texts(), "\n"))
+	}
+	if in.Disabled {
 		t.Fatalf("create should not be disabled when count exceeds old ceiling")
 	}
-	if err := tt.Click(create); err != nil {
-		t.Fatalf("click create: %v", err)
-	}
+	// By point, not by name: Click takes the first element showing the words,
+	// and the rail's disabled plus comes first.
+	tt.ClickAt(in.Bounds.Center())
 	tt.Frame()
 	if _, ok := accessByRole(t, tt, u.RoleRadioGroup, observableText(i18n.Default, ObsWizardStep1Protocol)); !ok {
 		t.Fatalf("wizard did not open:\n%s", strings.Join(tt.Texts(), "\n"))
 	}
+}
+
+// accessRightOf is access, but only for a node starting right of x: the rail
+// draws a create entry of its own, and the ceiling disables that one (F12.3), so
+// a test about the manager's door has to say which one it means.
+func accessRightOf(t *testing.T, tt *u.Tester, name string, x float32) (accessInfo, bool) {
+	t.Helper()
+	for _, n := range tt.AccessAll() {
+		if n.Name != name || n.UnclippedBounds.X <= x {
+			continue
+		}
+		return readAccess(n), true
+	}
+	return accessInfo{}, false
 }

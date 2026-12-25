@@ -340,7 +340,7 @@ type MonitoringSpec struct {
 // MonitoringTypes is the monitoring palette the builder offers, in the order the
 // pane shows it: the value each type carries, with and without a time tag.
 var MonitoringTypes = []iec.TypeID{
-	iec.MSPNA1, iec.MSPTB1,
+	iec.MSPNA1, iec.MSPTA1, iec.MSPTB1,
 	iec.MDPNA1, iec.MDPTB1,
 	iec.MSTNA1, iec.MSTTB1,
 	iec.MMENC1, iec.MMETF1,

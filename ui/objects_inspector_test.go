@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	u "github.com/egoist/mygo/ui"
+
 	"github.com/gythialy/iecscope/internal/i18n"
 )
 
@@ -31,7 +33,6 @@ func TestObjectInspectorForces(t *testing.T) {
 	for _, want := range []string{
 		i18n.T(i18n.Default, i18n.ActionForcePoint),
 		i18n.T(i18n.Default, i18n.ActionReleaseForce),
-		i18n.T(i18n.Default, i18n.ForceHint),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("the inspector does not show %q:\n%s", want, strings.Join(tt.Texts(), "\n"))
@@ -120,5 +121,33 @@ func TestFileExportWritesCSV(t *testing.T) {
 	}
 	if !strings.Contains(lines[1], "失败") {
 		t.Fatalf("the refused listing did not reach the export: %q", lines[1])
+	}
+}
+
+// TestObjectsNarrowExpandsInline is the <1280 objects path: no 388 column —
+// pressing a row expands its inspector content under the row instead.
+func TestObjectsNarrowExpandsInline(t *testing.T) {
+	app, _, _ := s11App(t)
+	narrow := u.NewTester(app.View, 1180, 900)
+	narrow.Frame()
+	narrow.Resize(1180, 900)
+	narrow.Frame()
+	row := i18n.Tf(i18n.Default, i18n.PointsRowLabel, 1001)
+	r, ok := narrow.Find(row)
+	if !ok {
+		t.Fatalf("row 1001 not found at 1180:\\n%s", strings.Join(narrow.Texts(), "\\n"))
+	}
+	narrow.ClickAt(u.Point{X: r.X + 40, Y: r.Y + r.H/2})
+	narrow.Frame()
+	if !narrow.HasText(i18n.T(i18n.Default, i18n.ActionForcePoint)) {
+		t.Fatalf("inline expansion has no force button:\\n%s", strings.Join(narrow.Texts(), "\\n"))
+	}
+	rel, ok := access(t, narrow, i18n.T(i18n.Default, i18n.ActionReleaseForce))
+	if !ok {
+		t.Fatalf("inline release button missing:\\n%s", strings.Join(narrow.Texts(), "\\n"))
+	}
+	// Inline means under the row, inside the table's width — not a right rail.
+	if rel.Bounds.X > 900 {
+		t.Fatalf("release at x=%v looks like the 388 rail, want inline under row", rel.Bounds.X)
 	}
 }

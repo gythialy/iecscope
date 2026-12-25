@@ -1,0 +1,94 @@
+{
+  "captures": {
+    "cap-1440x900-1x": {
+      "viewport": "1440x900",
+      "scale": 1,
+      "png": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "cap-2880-1x": {
+      "viewport": "1440x900",
+      "scale": 1,
+      "png": {
+        "width": 2880,
+        "height": 1722
+      }
+    }
+  },
+  "artboardValues": {
+    "overview-a": {
+      "kv-row": 41,
+      "segmin": 64,
+      "segmin-updated": 268
+    }
+  },
+  "measurements": {
+    "FX.01#Fix.Metric.Contrast": {
+      "value": 5.2,
+      "source": "realappPixel"
+    },
+    "FX.02#Fix.Metric.DeltaE": {
+      "value": 4.7,
+      "source": "realappPixel"
+    },
+    "FX.03#Fix.Compare.KvRowHeight": {
+      "value": 41,
+      "source": "realappPixel"
+    },
+    "FX.04#Fix.Compare.RowHeightMatch": {
+      "value": 40,
+      "source": "implTree"
+    },
+    "FX.05#Fix.Compare.AuthorityImplementation": {
+      "value": 268,
+      "source": "realappPixel"
+    },
+    "FX.06#Fix.Compare.AuthorityImplementationUpdated": {
+      "value": 268,
+      "source": "realappPixel"
+    },
+    "FX.07#Fix.Compare.ArtboardTarget": {
+      "value": 41,
+      "source": "realappPixel"
+    },
+    "FX.08#Fix.Derived.ButtonTiers": {
+      "values": [
+        32,
+        28,
+        24
+      ],
+      "source": "realappPixel"
+    },
+    "FX.09#Fix.Derived.SelectorZeroHits": {
+      "values": [],
+      "hits": 0,
+      "source": "realappPixel"
+    },
+    "FX.16#Fix.Err.CaptureScaleMismatch": {
+      "value": 44,
+      "source": "realappPixel"
+    },
+    "FX.19#Fix.Err.DeltaENoMetric": {
+      "value": 7.06,
+      "source": "realappPixel"
+    },
+    "FX.17#Fix.Err.UnresolvedCompareTo": {
+      "value": 40,
+      "source": "realappPixel"
+    },
+    "FX.21#Settings.Foot": {
+      "value": 48,
+      "source": "realappPixel"
+    },
+    "FX.22#Settings.Foot": {
+      "value": 30,
+      "source": "realappPixel"
+    },
+    "Fix.Err.BareKey": {
+      "value": 48,
+      "source": "realappPixel"
+    }
+  }
+}

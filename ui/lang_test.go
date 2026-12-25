@@ -8,15 +8,41 @@ import (
 	"strings"
 	"testing"
 
+	u "github.com/egoist/mygo/ui"
 	"github.com/gythialy/iecscope/internal/i18n"
+	"github.com/gythialy/iecscope/internal/ledger"
+	"github.com/gythialy/iecscope/internal/session"
 )
 
 // TestWindowOpensInTheDefaultLanguage pins the starting point: a window built by
-// New draws Chinese, which is what the other pane tests assert their literals in.
+// New follows the system (empty tag), which resolves to the default in tests
+// (no Tester locale set), which is what the other pane tests assert in.
 func TestWindowOpensInTheDefaultLanguage(t *testing.T) {
-	a := panelApp()
-	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.Default {
-		t.Fatalf("the window opens in %q, want the default %q", got, i18n.Default)
+	// Built through New directly, not panelApp: panelApp pins the concrete
+	// default for host independence, this test needs the raw System seed.
+	a := New(ledger.New(256), session.New(ledger.New(256)), nil, testManager())
+	// The seed is System (the fresh default): language() resolves it live
+	// against the framework locale, and with no Tester locale pinned the
+	// resolution is the default — which is what the other pane tests assert in.
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.System {
+		t.Fatalf("the window seeds %q, want System %q", got, i18n.System)
+	}
+	// With no Tester locale pinned yet, resolution follows the host
+	// framework locale (en on an English host): it must be one of the two
+	// shipped concrete tags, never the empty System tag itself.
+	if got := a.language(); got != i18n.EN && got != i18n.ZH {
+		t.Fatalf("the window resolves to %q, want a concrete shipped tag", got)
+	}
+	// The System seed follows the framework locale on the first frame:
+	// en opens English, zh opens the default — the S29.1 first-launch path.
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.SetLocale("en")
+	if got := a.language(); got != i18n.EN {
+		t.Fatalf("System under en locale resolves to %q, want %q", got, i18n.EN)
+	}
+	tt.SetLocale("zh")
+	if got := a.language(); got != i18n.ZH {
+		t.Fatalf("System under zh locale resolves to %q, want %q", got, i18n.ZH)
 	}
 }
 
@@ -111,5 +137,32 @@ func TestLedgerChromeFollowsTheSwitch(t *testing.T) {
 		if !en.HasText(want) {
 			t.Fatalf("the window chrome has no %q in Chinese:\n%s", want, strings.Join(en.Texts(), "\n"))
 		}
+	}
+}
+
+// TestSeedSystemLanguageSeedsConcreteTag is the production entry's half of
+// the language choice: with System selected, seeding writes the resolved
+// concrete tag into the cell — en locale to EN, zh locale to the default.
+// An explicit saved choice is never overwritten.
+func TestSeedSystemLanguageSeedsConcreteTag(t *testing.T) {
+	a := panelApp()
+	tt := u.NewTester(a.View, 1440, 900)
+	tt.SetLocale("en")
+	edit(a, func() { a.lang.Set(i18n.System) })
+	a.SeedSystemLanguage()
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.EN {
+		t.Fatalf("seeded %q under en locale, want %q", got, i18n.EN)
+	}
+	tt.SetLocale("zh")
+	edit(a, func() { a.lang.Set(i18n.System) })
+	a.SeedSystemLanguage()
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.ZH {
+		t.Fatalf("seeded %q under zh locale, want %q", got, i18n.ZH)
+	}
+	// Explicit choice survives seeding untouched.
+	edit(a, func() { a.lang.Set(i18n.EN) })
+	a.SeedSystemLanguage()
+	if got := state(a, func() i18n.Lang { return a.lang.Get() }); got != i18n.EN {
+		t.Fatalf("explicit choice was overwritten to %q", got)
 	}
 }

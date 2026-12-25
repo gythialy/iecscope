@@ -106,5 +106,13 @@ func theme(dark bool) *u.Theme {
 		Accent:         p.Accent,
 		AccentText:     p.OnAccent,
 		Danger:         p.Danger,
+		// The focus ring is the accent, 2 DIPs wide, 1 DIP outside the edge: the
+		// framework's own default width and offset, in this window's primary
+		// rather than in the blue it ships with. Without Focus the ring draws in
+		// nothing at all, so a row reached by Tab was a row nothing showed — and
+		// the sidebar's rows are the first things Tab reaches (S14.18).
+		Focus:           p.Accent,
+		FocusRingWidth:  2,
+		FocusRingOffset: 1,
 	}
 }
